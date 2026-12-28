@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wayline · M40 delay</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:24px 20px 48px;max-width:490px;color:#eef7ff;background:linear-gradient(158deg,#253d58,#091421 50%,#02070e) fixed;font:17px/1.45 system-ui,sans-serif}
+header{font-size:22px;font-weight:650;border-bottom:1px solid #5099cd;padding-bottom:14px}em{color:#83d4ff;font-style:normal;font-size:14px;letter-spacing:.08em;float:right;margin-top:6px}
+h1{font-size:30px;margin:30px 0 0}p,li{color:#c1d4e8}label{display:block;margin:16px 0 7px}input,button{border:1px solid #6486a6;background:#081422;color:inherit;padding:13px 15px;font:inherit;width:100%;border-radius:6px}
+button{cursor:pointer;font-weight:bold;margin:25px 0 8px;background:linear-gradient(#2774b9,#17578d 48%,#0b427a 49%,#072949);border-color:#69bcf3}
+output{display:block;color:#ffca81}ol{padding-left:20px}li{margin-top:10px}
+</style>
+<header>Wayline <em>OFFLINE TEST</em></header>
+<h1>London to Oxford</h1>
+<p>Mark one delay on the M40 demo. Mile zero is the start of the sample route in London. Use only while parked.</p>
+<form>
+<label for="a">Delay starts at mile</label>
+<input id="a" type="number" inputmode="decimal" min="0" max="54.23" step=".01" required value="12">
+<label for="z">Delay ends at mile</label>
+<input id="z" type="number" inputmode="decimal" min=".01" max="54.24" step=".01" required value="24">
+<label for="d">Extra minutes</label>
+<input id="d" type="number" inputmode="numeric" min="1" max="180" required value="17">
+<button>Save delay snapshot</button>
+<output aria-live="polite"></output>
+</form>
+<ol><li>Save as <b>m40.wltraf</b>. Remove any number your browser adds to the filename.</li>
+<li>Send the file through NBT Manager to Wayline. Replace the previous snapshot.</li>
+<li>Open Journey. The orange section expires after 15 minutes. The displayed trip duration excludes the delay.</li></ol>
+<p>This page uses manual inputs. No network requests or access to your location.</p>
+<script>
+function snapshot(a,z,d,now){
+  const data=new Uint8Array(24), view=new DataView(data.buffer)
+  data.set(new TextEncoder().encode('WLT40V01'))
+  const fields=[now,Math.round(a*100),Math.round(z*100),d]
+  fields.forEach((n,i)=>view.setUint32(8+4*i,n,true))
+  return data
+}
+document.querySelector('form').onsubmit=e=>{
+  e.preventDefault()
+  const [a,z,d]=Array.from(document.querySelectorAll('input'),i=>i.valueAsNumber)
+  const out=document.querySelector('output')
+  if(z<=a){out.value='The end mile must be after the start.';return}
+  const data=snapshot(a,z,d,Math.floor(Date.now()/1000))
+  const link=document.createElement('a')
+  link.href=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'}))
+  link.download='m40.wltraf'
+  document.body.append(link)
+  link.click()
+  link.remove()
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+  out.value='Look for m40.wltraf in Downloads. Send it now to test the overlay.'
+}
+</script>
+</html>

@@ -1,0 +1,14 @@
+/build/
+/deps/
+/.codex-attachments/
+*.zip
+core
+core.*
+__pycache__/
+*.pem
+!release/wayline-public.pem
+*.key
+.env*
+release/*.nbt
+*.wltraf
+assets/DejaVu.txt

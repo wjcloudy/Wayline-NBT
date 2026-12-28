@@ -1,0 +1,57 @@
+Wayline 0.3.0 for NBT EVO  |  Private developer build  |  Parked use only
+
+This package needs NBT Manager already installed and paired to your phone.
+It targets nbt_6.5_armv7 with bridge 1.10, controller, show and runner support.
+It does not install NBT Manager or change the firmware. Head unit software
+changes carry risk. Check your car's compatibility before doing anything.
+https://nbtfoundry.github.io/install.html
+
+1. Extract the ZIP. Copy wayline-public.pem and wayline-0.3.0.nbt to your phone.
+2. In NBT Manager, open Car > Tools > Developer keys. Pick the .pem file.
+   Compare the fingerprint on BOTH screens with the value below before
+   approving on iDrive. Trust allows packages signed by this developer key.
+   Cancel if the fingerprint differs. Never import a private key.
+
+   aac9 9184 8083 eb97
+
+3. In Downloads, use Add file to select wayline-0.3.0.nbt. Choose Install.
+   Check the app name and version, then confirm on the parked car's display.
+4. Open App Manager in iDrive and select Wayline. If the app fails to start,
+   check NBT Manager's logs and remove the app from the phone if necessary.
+   Do not override compatibility or verification failures.
+
+First check
+
+Vehicle information is read-only. Compare the range and reported charge
+with the cluster. Unsupported or stale values display dashes. The meaning of
+reported charge has not been verified on this i3. Do not rely on it for a trip.
+Turn the dial to see the Journey, Battery and Energy plan demos. Press to pause.
+OPTION opens settings. BACK returns to Vehicle, then exits.
+
+The demo uses synthetic readings and a fixed London to Oxford map. There is
+no live navigation or traffic. Tested on the desktop with simulated car data.
+The package passed NBT Manager verification. No in-car test has been done.
+
+Optional map and manual traffic test
+
+Use the Files page for Wayline in NBT Manager. Send m40.wlmap from the
+optional folder, then reopen Wayline. Journey shows M40 pack. The test
+pack matches the built-in London to Oxford map.
+Open traffic.html on your phone or PC. Save a test delay and send the
+resulting m40.wltraf using the same Files page. Keep both names exact.
+The amber delay appears on Journey and expires after 15 minutes. It does
+not change the demo trip duration. Neither file is needed for installation.
+
+Package SHA-256
+6ea1f7491f1abca97a65d1cc8fbe77240c21dd09151fbce8ea75e28a399a5565
+
+Public key SHA-256 (DER SubjectPublicKeyInfo)
+aac991848083eb978e957c8964a44aea0a13569039e07f48cea303796c622595
+
+Independent app. No affiliation with BMW or NBTFoundry.
+Map data © OpenStreetMap contributors, ODbL
+https://www.openstreetmap.org/copyright
+NBTFoundry SDK source (MPL 2.0)
+https://github.com/NBTFoundry/sdk/tree/cc79fbdf0afd2ec16b7bcc3ea38d1556feef0e24
+Toolchain notices and Lato licence are included under licences.
+https://github.com/NBTFoundry/toolchains/releases/tag/v1.6.0

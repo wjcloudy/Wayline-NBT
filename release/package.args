@@ -1,0 +1,30 @@
+--app
+wayline
+--compat
+nbt_6.5_armv7
+--bridge
+1.10
+--bridge-uses
+show,controller,runner
+--bridge-optional
+status,files,car-data
+--bridge-files
+wlmap,wltraf|1|4
+--bridge-cds
+driving.displayRangeElectricVehicle,driving.odometer,sensors.SOCBatteryHybrid,sensors.temperatureExterior,sensors.temperatureInterior
+--name
+Wayline
+--icon
+build/icon.png
+--property
+Vehicle|BMW i3 / NBT EVO
+--property
+Mode|Parked preview
+--text
+Vehicle data is read only, where available. Use only while parked.
+--text
+Journey, Battery and Plan simulate a London to Oxford trip. No navigation guidance or vehicle commands.
+--text
+Optional M40 map and delay snapshots from the Files page. No automatic traffic feed.
+--text
+Includes OpenStreetMap data (ODbL), NBTFoundry SDK (MPL-2.0) and Lato (OFL).
