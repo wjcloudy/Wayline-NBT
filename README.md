@@ -67,7 +67,7 @@ The simulated trip covers 54.24 miles at 54 mph. The model assumes 37.9 kWh when
 
 ## Run on WSL or Linux
 
-Extract the desktop ZIP and double-click **Launch Wayline.cmd** on the configured WSLg machine. Alternatively, run `bash run.sh` from the extracted directory. Use the [private release](https://github.com/wjcloudy/Wayline-NBT/releases/tag/v0.4.0) for the precompiled version. The bundled x86-64 executable uses X11 and software OpenGL ES. It starts on Journey with no car attached. If an extractor drops execute permissions, run `chmod +x build/wayline`.
+Extract `Wayline-0.4.0-Desktop-Source.zip` and double-click **Launch Wayline.cmd** on the configured WSLg machine. Alternatively, run `bash run.sh` from the extracted directory. To review all seven screens without launching WSL, open `previews/index.html` in the extracted folder or local checkout. The bundled x86-64 executable uses X11 and software OpenGL ES. It starts on Journey with no car attached. If an extractor drops execute permissions, run `chmod +x build/wayline`.
 
 ## Build and test
 
