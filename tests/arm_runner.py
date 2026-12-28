@@ -1,0 +1,101 @@
+"""Exercise the ARM payload in the SDK Linux runner under qemu-arm.
+
+Use the SDK's fake GL and audio. This covers ABI, file access, control events
+and the *submission* of a perspective scene, not GPU output or QNX.
+"""
+from pathlib import Path
+import os, re, socket, struct, subprocess as sp, tempfile, time
+
+root=Path.cwd()
+runner=root/'deps/sdk/build/nbt-runner-linux'
+module=root/'build/wayline.so'
+pack=root/'build/pack'
+# Use either an ARM hard-float Linux host or a local user-mode QEMU prefix
+# containing its sysroot, e.g. qemu-arm -L ... -E LD_LIBRARY_PATH=...
+import shlex
+command=shlex.split(os.environ.get('WAYLINE_ARM_EXEC',''))+[str(runner),'--nbt-payload',str(module)]
+assert runner.is_file() and module.is_file()
+for name in ('gb.wlx','uk.wlc','uk.wlv'):
+    assert (pack/name).is_file()
+with tempfile.TemporaryDirectory(dir=pack.parent) as d:
+    folder=Path(d)
+    data=folder/'private'
+    data.mkdir()
+    for name in ('uk.wlc','uk.wlv','gb.wlx'):
+        os.link(pack/name,folder/name)
+    for name in ('route0.wlr','updates.wlf'):
+        (folder/name).write_bytes((root/'assets/replay'/name).read_bytes())
+    route=(folder/'route0.wlr').read_bytes()
+    points=[struct.unpack_from('<iiI',route,43+route[42]+i*12) for i in range(struct.unpack_from('<I',route,20)[0])]
+    lon,lat,at=min(points,key=lambda p:abs(p[2]-76000))
+    def report(i):
+        for name,value in [('navigation.GPSPosition','{"latitude":%.6f,"longitude":%.6f}'%(lat/1e6,lon/1e6)),
+                           ('sensors.temperatureExterior',7.5),('driving.speedActual',0),('sensors.SOCBatteryHybrid',71)]:
+            tmp=folder/'item'
+            tmp.write_text('%d {"%s":%s}\n'%(i,name.split('.')[1],value))
+            tmp.replace(folder/('nbt-bridge1-cds-'+name))
+    report(1)
+    dial,client=socket.socketpair(socket.AF_UNIX,socket.SOCK_DGRAM)
+    dial.settimeout(2)
+    os.dup2(client.fileno(),8)
+    page=(folder/'page').open('w+b')
+    os.dup2(page.fileno(),11)
+    env=dict(os.environ,NBT_APP_ID='wayline',NBT_LAUNCH='user',NBT_ROLE='app',
+        NBT_SURFACE='5',NBT_RUNNER_FAKE_GL='1',NBT_RUNNER_FAKE_AUDIO='1',
+        NBT_DATA_DIR=str(data),NBT_FILES_DIR=str(folder),NBT_CDS_DIR=str(folder),
+        NBT_ASSETS_DIR=str(root/'build/resources'),NBT_COMPANION_FD='11',
+        NBT_COMPANION_EVENTS=str(folder/'events'),NBT_CONTROLLER_FD='8',
+        NBT_BRIDGE_CAPS='show,controller,runner,files,car-data,companion,number-keys')
+    log=root/'build/arm-runner.log'
+    with log.open('wb') as stream:
+        proc=sp.Popen(command,env=env,stdout=stream,stderr=sp.STDOUT,pass_fds=(8,11))
+        seq=rotation=0
+        def turn(delta=0,button=0):
+            global seq,rotation
+            assert proc.poll() is None
+            rotation+=delta
+            seq+=1
+            dial.send(struct.pack('<4BIIi',67,1,1,0,seq,button,rotation))
+            if button:turn()
+            time.sleep(.10)
+        def btn(mask):turn(0,mask)
+        def enter(delta=0):
+            if delta:turn(delta)
+            btn(1)
+        try:
+            deadline=time.monotonic()+12
+            while 'fake-gl: swap:' not in log.read_text() and time.monotonic()<deadline and proc.poll() is None:
+                time.sleep(.1)
+            assert proc.poll() is None and 'fake-gl: swap:' in log.read_text()
+            turn();btn(256) # side preference survives the exit
+            for i in range(2,5):
+                report(i)
+                if i==2:btn(128)
+                time.sleep(1.10)
+            # OPTION from Journey targets the map marker in the ARM app too.
+            btn(8);enter();turn(1);enter();btn(4)
+            btn(64);enter()
+            enter(-12);enter(9);enter(1);enter();enter(3)
+            btn(2048);turn(1);btn(2048);time.sleep(.8)
+            tmp=folder/'message'
+            tmp.write_text('1\tdesk\t%08x0000000002\n'%int(time.time()))
+            tmp.replace(folder/'events')
+            time.sleep(1.2)
+            enter();time.sleep(1.1)
+            content=(folder/'page').read_text()
+            btn(2)
+            assert proc.wait(7)==0
+            saved=(data/'settings.bin').read_bytes()
+            assert len(saved)==12 and saved[:4]==b'WLS1' and saved[5]==1 and saved[7]&8
+            assert re.search(r' G 5175102[0-9],-12588[0-9][0-9]',content),content
+        finally:
+            if proc.poll() is None:
+                proc.terminate();proc.wait(5)
+            os.close(8);os.close(11)
+            for obj in (dial,client,page):obj.close()
+    output=log.read_text()
+    match=re.search(r'fake-gl: closed: (\d+) frames, (\d+) draws',output)
+    assert match and 'application ended, status 0' in output,output[-800:]
+    frames,draws=map(int,match.groups())
+    assert draws>frames+2,(frames,draws)
+    print('PASS ARMv7 module, %d frames, %d extra map draw calls, full UK pack, postal selection, Companion, side view and arrow preferences'%(frames,draws-frames))

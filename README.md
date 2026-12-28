@@ -1,105 +1,68 @@
-# Wayline 0.4.0 for BMW i3 · NBT EVO
+# Wayline · BMW i3 · NBT EVO
 
-A 1440 × 540 native NBTFoundry developer app and Linux simulator build. The interface uses a dark glass finish, blue focus highlights and a horizontal tab bar. It is an independent interpretation of iDrive styling. Use only while parked.
+**0.5.0 · Parked developer preview.** Native ARMv7 app for NBT Manager, Linux desktop simulator and a companion link in the separate Wayline Android 0.76 project. Designed for the dark blue 120 Ah i3, a 1440 × 540 display and the physical iDrive dial. The build also adapts to 960 × 540.
 
-![Vehicle display using test readings](previews/vehicle.png)
+**Prefer an arrow?** From Journey or Overview press **OPTION → Map marker**, press the controller, turn to **Arrow**, then press to save. BACK cancels an edit. The setting follows the 3D map, north-up route and lane guidance, including the compact layout. The dark blue i3 is the default. With no reliable heading the north-up map shows a position dot.
 
-The values above were supplied by the desktop test fixture. No vehicle was connected.
+[![Arrow marker in 3D Journey and suggested lane](previews/arrow.png)](previews/index.html#arrow)
 
-## Selected layouts
+[Compare the two markers](previews/index.html#lanes) · [Charging](previews/charging.png) · [Rotary postcode entry](previews/keyboard.png) · [Vehicle](previews/side.png) · [Tests](release/results.txt)
 
-Every page uses the Panoramic top bar and panel finish. The Vehicle profile keeps the original aspect ratio, with both wheels on one baseline. Select a page to open its native desktop capture.
+## Try it on the desktop
 
-| Page | Main view | Readings |
-| --- | --- | --- |
-| [Vehicle](previews/vehicle.png) | Panoramic | Hybrid |
-| [Overview](previews/overview.png) | Hybrid | QuickSelect |
-| [Journey](previews/journey.png) | Hybrid | Hybrid |
-| [Battery](previews/battery.png) | Hybrid | Hybrid |
-| [Charging](previews/charging.png) | QuickSelect | Hybrid |
-| [Energy plan](previews/plan.png) | Hybrid | Hybrid |
-| [Settings](previews/options.png) | Hybrid | Hybrid |
-
-## On the car
-
-See [INSTALL.txt](release/INSTALL.txt) in the install kit for the key fingerprint and installation steps. A paired, compatible NBT Manager is required. The signed ARMv7 module targets nbt_6.5_armv7 and requests bridge 1.10 with show, controller and runner. Status, files and car-data are optional. No QNX firmware image or head unit was used in testing.
-
-**Vehicle information** opens first on the head unit. It asks iDrive for electric range, odometer, reported charge and inside and outside temperatures. Distances assume kilometres at the source and display miles. Availability, units and the meaning of sensors.SOCBatteryHybrid require confirmation on your i3. Compare with the cluster before trusting any value. Data that is invalid, missing or unchanged in sequence for 60 seconds shows as unavailable. An infrequently updated field can time out even while parked. There are no vehicle commands, diagnostic writes or external network requests.
-
-**Overview, Journey, Battery and Energy plan** share a simulation. The demo clock starts at 09:36 and advances with playback. **Charging** opens an independent DC session during Motorway or Winter and holds the driving simulation until you return. Choose DC charging under Settings to share the charging session across the demo pages. These screens use no live telemetry. The offline map shows Wayline's existing London to Oxford sample. Place labels are approximate. The app does not provide route search, live traffic, UK-wide maps, Android Auto or turn-by-turn navigation.
-
-![Journey preview](previews/journey.png)
-
-## Try a phone update while parked
-
-![Demo with an imported M40 map and a manually entered delay](previews/traffic.png)
-
-The [Files bridge](https://github.com/NBTFoundry/manager/blob/main/docs/files-bridge.md) lets the phone or a USB import store files on the head unit. Wayline requests read access only. The app already contains a fallback map. Use the optional files from the install ZIP to test updates.
-
-1. Send **m40.wlmap** using Wayline's Files page in NBT Manager. Keep the exact lower-case filename. Reopen Wayline and turn to Journey. Look for **M40 pack**. This pack demonstrates replacement of the fixed map, with the same map as the fallback.
-2. Open **traffic.html** in a browser on the phone or computer. Enter one test delay and save **m40.wltraf**. Send it through the same Files page, replacing the previous file. The HTML helper stays on the phone or PC.
-3. Journey checks for a new delay every three seconds. Look for an amber section with the delay and observation time in UTC. This overlay leaves the demo trip time unchanged. A snapshot disappears once passed or after 15 minutes. Misaligned clocks can cause immediate rejection.
-4. Remove the map from the Files page and restart to return to the built-in layer. Only import map packs from a trusted source. The app checks format and length, not the truth of a report or the contents of an image.
-
-In WSL after building, copy build/m40.wlmap into a new temporary directory. Run `python3 tools/traffic.py 12 24 17` to create a sample report in the current folder and move it beside the map. Launch with `NBT_FILES_DIR=/path/to/that/directory bash run.sh`.
-
-### Scope of this prototype
-
-The head unit keeps a 920 × 540 rendered M40 layer with the fixed Wayline route. It does not contain a routable UK map. Only that extent and projection are supported. The map begins with WLM40V02 followed by 993,600 bytes of little-endian RGB565 pixels. Wayline draws attribution separately. It also accepts the older 672 × 363 WLM40V01 format with 975,744 bytes of BGRX pixels. The report starts with WLT40V01 followed by four little-endian unsigned 32-bit integers representing observation time in Unix seconds, start and end in hundredths of a mile along the route and extra minutes. See tools/traffic.py. This build limits each import to 1 MiB and total storage to 4 MiB.
-
-An automated version would need a phone-side service to retrieve licensed traffic, match it to the active route and transfer fresh observations via an authenticated integration. NBT Manager's [companion bridge](https://github.com/NBTFoundry/manager/blob/main/docs/companion-bridge.md) supplies phone controls. It does not run arbitrary Wayline phone code. For nationwide offline use, split licensed vector maps into regional packs with an index, stream visible tiles and keep the routing graph separate. Check actual free storage on the car before choosing a quota. These are future features.
-
-## Controls
-
-| iDrive | Desktop | Action |
-| --- | --- | --- |
-| Rotate | Left / Right | Switch views, move through settings or adjust a value |
-| Press | Enter / Space | Open settings from Vehicle, select or finish editing a setting, pause or resume the demo |
-| OPTION | O | Open or close settings |
-| BACK | Backspace | Leave editing, return from settings, go to Vehicle or exit from Vehicle |
-| Tilt up / down | Up / Down | Change the demo reserve or move through settings |
-
-Rotate through Vehicle, Overview, Journey, Battery, Charging and Energy plan. The tab bar shows three at a time. In Settings, select Route to return to the fixed London to Oxford demo. Restart demo restarts the active simulation and closes Settings.
-
-Desktop shortcuts include Tab to cycle demo scenarios, R to restart a demo and Esc to quit. In Settings, choose Motorway, Winter, DC charging or Signal lost. Set the reserve from 5 to 40 percent and playback to 1×, 10× or 30×.
-
-The simulated trip covers 54.24 miles at 54 mph. The model assumes 37.9 kWh when new, 90% health, 3.7 mi/kWh and 12% reserve by default. Winter starts at 61% with 3.0 mi/kWh. DC charging uses a constant 43 kW from 24% to 80%. Regeneration and charging use positive power. Estimates are illustrative and ignore real charging taper.
-
-## Run on WSL or Linux
-
-Extract `Wayline-0.4.0-Desktop-Source.zip` and double-click **Launch Wayline.cmd** on the configured WSLg machine. Alternatively, run `bash run.sh` from the extracted directory. To review all seven screens without launching WSL, open `previews/index.html` in the extracted folder or local checkout. The bundled x86-64 executable uses X11 and software OpenGL ES. It starts on Journey with no car attached. If an extractor drops execute permissions, run `chmod +x build/wayline`.
-
-## Build and test
-
-Use a directory without spaces. The tested system was Ubuntu 26.04 on WSL2. The desktop needs git, ca-certificates, make, g++, libx11-dev, libegl-dev, libgles-dev, libgl1-mesa-dri, python3, python3-pil, python3-numpy, fonts-lato, xvfb, xauth and xdotool. For the EVO module and packaging also install openssl, libssl-dev, zstd, libzstd-dev and python3-zstandard.
+Extract the Desktop-Source ZIP on Windows and open **Launch Wayline.cmd** with WSLg available. From a Linux shell use the following commands in the extracted folder.
 
 ```sh
-bash tools/sdk.sh
-make test
 bash run.sh
+bash run.sh --lane
+bash run.sh --compact --lane
 ```
 
-The fixed visual layers are included under assets/. To regenerate them after changing the i3 artwork or map, use Node.js with Playwright and Edge and run `node tools/render.cjs` from the repository root. Set PW to an alternate Playwright module path or BROWSER_CHANNEL to another installed Chromium channel if needed. Then run `make test` to rebuild the resources and desktop previews.
+The desktop replays a London–Oxford route. **L** jumps to an exit with lane data. Use **O, Enter, →, Enter, Backspace** there to change the marker. Repeat to change it back. The launcher remembers this choice under `$XDG_CONFIG_HOME/wayline-nbt` or `~/.config/wayline-nbt`. Open `previews/index.html` directly for the offline gallery. **M** switches marker in the gallery and **C** switches width.
 
-The setup scripts fetch pinned public dependencies on first use. To build the EVO module and check the original package, place the .nbt from the install kit under release/ and run the following.
+The car package starts on Vehicle, uses available inputs and leaves missing values blank. The replay and its example observations run only in the desktop build. Captures labelled READ ONLY use test signals in the desktop bridge harness. All timings, temperatures, positions and occupancy examples are for development.
 
-```sh
-bash tools/evo.sh
-make verify
-```
+## Use the dial
 
-For updates, increment VER and SEQ in the Makefile, then run `make package` with the original private signing key available at `~/.nbt/wayline-key.pem` in WSL or specify `KEY=/secure/path/to/key.pem`. The matching public key is in release/. Keep a secure backup of the original private key. Never ship it. If changing keys, export a matching public key and recheck the fingerprint before trusting it on the car. Refresh the installation notes and package digest before running `python3 tools/package.py`.
+| iDrive | Desktop app | Action |
+| --- | --- | --- |
+| Turn / press | ← → / Enter | Browse pages, pick a row, commit a choice |
+| Tilt up or down | ↑ ↓ | Change the current view or value |
+| Tilt left or right | A / D | Delete or search during text entry. Right from the map opens Places |
+| OPTION / BACK | O / Backspace | Settings / cancel or return |
+| NAV / MAP / MEDIA | P / J / M | Places / Journey / Music |
+| MENU | Escape | Leave Wayline |
+| Replay only | Space / Tab / R / L | Pause / next scenario / restart / lane example |
 
-The [test record](release/results.txt) includes 4,004 simulation samples, invalid inputs, expiry and reconnection, headless startup, controller datagrams, keyboard events, heartbeat, Xvfb screenshots, bridge fixtures, the module checker and signed package verification. For the optional 300-case Android comparison, set WAYLINE to the original Android checkout and use a JDK after make test.
+Open **Settings → How to use** for a five-page controller guide. Turn once backwards from Diagnostics for the shortcut. These controls require no touchscreen. Keep the car parked when using third-party apps.
 
-```sh
-javac -d build "$WAYLINE/app/src/main/java/dev/wayline/Energy.java" tests/Parity.java
-java -cp build dev.wayline.Parity
-```
+## What works
 
-## Credits and sources
+| Area | Behaviour |
+| --- | --- |
+| Journey and Overview | Native vector map, north up, perspective following, route progress, timed lane prompts, ETA and altitude or weather-aware energy sections when the phone supplies them |
+| Places and Chargers | Circular selector, GB postcode prefix search, result pins, paired Android search, BMW destination when exposed, three stored routes, planned and nearby chargers |
+| Vehicle, Tyres and Cabin | Four dark blue illustrations, reported range and charge, per-wheel pressure and temperature, climate readings and moving trip totals |
+| Battery and Charging | Power over time, cell voltage spread, temperature extremes and mean, observed energy and estimated time to target |
+| Efficiency and Energy plan | Temperature comparisons in four speed bands, energy forecast, reserve and planned stops |
+| Music | Optional previous, play/pause and next requests to an Android player. Use the BMW audio source for sound |
 
-- Wayline Android energy calculations and offline example data. The Android checkout is unchanged. The dark blue i3 illustration was generated for this preview.
-- Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL.
-- [Unmodified SDK](https://github.com/NBTFoundry/sdk/tree/cc79fbdf0afd2ec16b7bcc3ea38d1556feef0e24), [Manager packaging tools](https://github.com/NBTFoundry/manager/tree/107cb9595957fd72d36453b900face69227aedc1) and [toolchain](https://github.com/NBTFoundry/toolchains/releases/tag/v1.6.0).
-- See assets/NBTFoundry-NOTICE.txt, assets/MPL-2.0.txt, assets/Lato.txt and the enclosed toolchain licences. BMW and iDrive are trademarks of BMW AG. This project is independent of BMW and NBTFoundry.
+## Which package fits?
+
+- **Wayline-EVO-0.5.0-Core.zip** for Manager 0.43.0 with bridge 1.23. Includes standard iDrive signals and optional battery readings from the Android OBD reader.
+- **Wayline-EVO-0.5.0.zip** for bridge 1.26 as in Manager 0.57.2 prerelease. Adds the option of direct SME battery and DSC tyre requests, subject to permissions and vehicle support.
+
+Choose one. They share the same app identity and signing key. Core uses sequence 5, Full uses 6. Both have the marker setting, map, dial and phone controls. Neither requires changing the Manager version just to use the arrow.
+
+## Installation and reference
+
+1. Open the [installation guide](release/START.html) and read the [rollback and verification notes](release/INSTALL.txt) before trusting a developer key. Use only with a compatible NBT Manager. No BMW firmware ships here.
+2. Follow [the phone and controller guide](docs/Setup.md) to pair, change the marker, send a route and check vehicle readings.
+3. Import the [offline map files](docs/Maps.md) separately. The desktop kit contains a small example area. New route calculation needs the phone.
+4. For [rebuilding and testing](docs/Testing.md), including the actual firmware simulator, use the pinned SDK, Manager and toolchain versions. See [compatibility and remaining checks](docs/Compatibility.md) and [artwork](docs/Artwork.md).
+
+The signed module has passed package verification and an ARM Linux runner check. A real QNX session, the car's signals and GPU, background lifetime and a physical Android link still require testing. This independent project has no BMW endorsement. Use BMW instruments and established navigation for driving.
+
+## Credits
+
+© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. GB postcode data from OS Code-Point Open. See [Maps.md](docs/Maps.md) for all map credits. The i3 illustrations were generated for this project. SDK source and licences are referenced in [Testing.md](docs/Testing.md) and included licence notices. BMW and iDrive are trademarks of BMW AG.

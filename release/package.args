@@ -3,15 +3,17 @@ wayline
 --compat
 nbt_6.5_armv7
 --bridge
-1.10
+1.26
 --bridge-uses
 show,controller,runner
 --bridge-optional
-status,files,car-data
+status,files,car-data,diag,companion,service,number-keys
 --bridge-files
-wlmap,wltraf|1|4
+wlmap,wltraf,wlr,wlf,wlv,wlc,wlp,wlx|512|1024
 --bridge-cds
-driving.displayRangeElectricVehicle,driving.odometer,sensors.SOCBatteryHybrid,sensors.temperatureExterior,sensors.temperatureInterior
+driving.displayRangeElectricVehicle,driving.odometer,sensors.SOCBatteryHybrid,sensors.temperatureExterior,sensors.temperatureInterior,driving.speedActual,navigation.GPSPosition,navigation.finalDestination,climate.driverSettings,climate.seatHeatDriver
+--bridge-diag
+07:read,29:read
 --name
 Wayline
 --icon
@@ -21,10 +23,10 @@ Vehicle|BMW i3 / NBT EVO
 --property
 Mode|Parked preview
 --text
-Vehicle data is read only, where available. Use only while parked.
+Read-only i3 data where available. Diagnostics require opt-in. Parked testing only.
 --text
-Trip, charging and battery pages are demos. No navigation guidance or vehicle commands.
+UK offline map and phone route preview. Check with BMW instruments. No vehicle commands.
 --text
-Optional M40 map and delay snapshots from the Files page. No automatic traffic feed.
+Wayline Android supplies routes and updates. Check age, availability and coverage.
 --text
 Includes OpenStreetMap data (ODbL), NBTFoundry SDK (MPL-2.0) and Lato (OFL).

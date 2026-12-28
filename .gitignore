@@ -4,6 +4,7 @@
 *.zip
 core
 core.*
+!release/core.args
 __pycache__/
 *.pem
 !release/wayline-public.pem
@@ -12,3 +13,8 @@ __pycache__/
 release/*.nbt
 *.wltraf
 assets/DejaVu.txt
+*.apk
+*.aab
+*.keystore
+*.jks
+release/SHA256SUMS.txt

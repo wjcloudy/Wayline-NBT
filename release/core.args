@@ -1,0 +1,30 @@
+--app
+wayline
+--compat
+nbt_6.5_armv7
+--bridge
+1.23
+--bridge-uses
+show,controller,runner
+--bridge-optional
+status,files,car-data,companion,service
+--bridge-files
+wlmap,wltraf,wlr,wlf,wlv,wlc,wlp,wlx|512|1024
+--bridge-cds
+driving.displayRangeElectricVehicle,driving.odometer,sensors.SOCBatteryHybrid,sensors.temperatureExterior,sensors.temperatureInterior,driving.speedActual,navigation.GPSPosition,navigation.finalDestination,climate.driverSettings,climate.seatHeatDriver
+--name
+Wayline
+--icon
+build/icon.png
+--property
+Vehicle|BMW i3 / NBT EVO
+--property
+Mode|Core / Parked preview
+--text
+Core edition. Standard iDrive readings only. No diagnostic access. Parked testing only.
+--text
+UK offline map and phone route preview. Check with BMW instruments. No vehicle commands.
+--text
+Wayline Android supplies routes and updates. Check age, availability and coverage.
+--text
+Includes OpenStreetMap data (ODbL), NBTFoundry SDK (MPL-2.0) and Lato (OFL).

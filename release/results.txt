@@ -1,22 +1,64 @@
-PASS iDrive parser, invalid data, expiry and reconnection
-PASS 4 scenarios, 4004 samples, bounds, invalid data, pause, arrival, charge target
-OK: build/wayline.so is a valid NBT module (ABI 1.1)
-app=wayline
-version=0.4.0
-sequence=4
-package_sha256=4f4b55ac582010bdf22d81b12f0326aaf00b524647cc2860eee5b308ae189271
-stored_size=1172208
-assets_size=7516160
-bridge=1.10
-bridge-uses=show,controller,runner
-bridge-optional=status,files,car-data
-bridge-files=wlmap,wltraf|1|4
-bridge-cds=driving.displayRangeElectricVehicle,driving.odometer,sensors.SOCBatteryHybrid,sensors.temperatureExterior,sensors.temperatureInterior
-PASS headless lifecycle
-PASS 1440x540, all seven layouts, controller, heartbeat, pause, settings and exit
-PASS separate charge preview, linked charge session, reserve, signal loss and recovery
-PASS vehicle bridge fixtures, unavailable fields, invalid charge removal
-PASS fallback map, imported M40 pack, traffic overlay, expiry, refresh and malformed file
-status=0
-PASS 300 comparisons against Android Energy.java
-PASS 375px phone layout, invalid segment, snapshot download and wire format
+Wayline 0.5.0 for NBT EVO and Wayline Android 0.76
+Local validation on 28 December 2026, WSL2 Ubuntu 26.04 x86-64
+Private parked developer preview
+
+PASS  Linux desktop, SDK and Xvfb with Mesa
+      Lifecycle, 4 replay scenarios, 4,004 samples, input, pause and recovery.
+      1440 x 540 and 960 x 540 layouts, right-third reserve, all vehicle views.
+      BMW i3 and Arrow choices, dial commit, BACK cancel, launcher preferences,
+      relaunch, perspective and north-up maps, lane panel and compact mode.
+      Extracted kit, run.sh and keyboard input tested both widths. Saved
+      Arrow, restarted, cancelled an edit and restored the BMW i3.
+      GPU-path shader via software Mesa vs CPU map, mean error under 1/255.
+      Rotary GB and address entry, corrections, search, pin and BMW destination.
+      Preview rejection and explicit acceptance, movement guard, expiry,
+      wrong request ID, three music keys, service and foreground paths.
+      Offline gallery and marker toggle tested in Chromium, 54 PNG captures.
+
+PASS  Data, service and simulated telemetry
+      58 recorded OBDb 2021 i3 frames, including 9 unavailable pairs.
+      60 min unchanged outside temperature, stale speed and reconnection.
+      Pack voltage/current freshness, net power, charging history, cell spread,
+      tyre validity and order, taper estimate and speed/temperature profile.
+      Nine read identifiers only, no diagnostic writes. Restart resets consent.
+      Background samples continued with display process closed. Reopen, pause,
+      resume and foreground fallback tested. Phone meter requires consent,
+      expires cleanly and clears on revocation with and without the service.
+
+PASS  Real data files and fixture route
+      37,030 UK tiles, 8,013 charge locations, 1,748,497 GB postcodes,
+      13,661 postcode pages. Corrupt page and index rejected.
+      London, Oxford, Cardiff, Edinburgh, Belfast, Lerwick and Penzance.
+      198 replay tiles and 50,611 sample postcodes.
+      London to Oxford, 1,200 points, 87,287 m, 9 lane junctions.
+      14.440 kWh in the route fixture on Android and NBT.
+      300 independent comparisons with Android Energy.java.
+
+PASS  Linux ARMv7 and Manager
+      SDK Linux runner under qemu-arm, fake graphics and audio. 65 frames,
+      20 additional ground draw calls. Real UK files, controls and settings.
+      ARM service with desktop viewer and simulated diagnostic transport.
+      Simulator's standalone host window and input suite passed.
+      Signed packages verified for wayline, nbt_6.5_armv7.
+      Manager 0.43.0 grants Core and correctly rejects Full.
+      Manager 0.57.2 grants both editions. Missing controller refused.
+      Both Manager versions paired a JVM client on loopback. Unpaired access
+      refused. Seven uploads matched their original files byte for byte.
+
+PASS  Android companion checks
+      Gradle debug build, APK signature and lint, 0 lint errors.
+      Two existing Android Auto warnings remain around host validation
+      and an exported service. This APK uses a development certificate.
+      Java regression tests, motion test, settings and link layouts at
+      320, 360, 412 and 820 px. Voice fallback tested without a recogniser.
+      64 MiB JVM heap ZIP and raw importer, invalid data rejected.
+
+UNVERIFIED
+      BMW QNX firmware, in-car GPU and split widget, actual ECU permissions,
+      sensor units, mobile data, Wi-Fi pairing and phone Keystore on a device,
+      speech recognition, media playback, sleep and background lifetime.
+      Traffic, occupancy, charging estimates, real GPS and lane instructions
+      remain dependent on live inputs. No road tests or safety approval.
+      Keep the car parked. Use BMW instruments and proven navigation.
+
+See docs/Testing.md, docs/Compatibility.md and INSTALL.txt.

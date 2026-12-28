@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en-GB">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Install Wayline · BMW i3</title>
+<style>
+*{box-sizing:border-box}
+:root{background:#050c15;color:#eaf5ff;font:17px/1.55 "Segoe UI",system-ui,sans-serif;--line:#264660;--blue:#7fd9ff;--soft:#b2c7db}
+body{margin:0;background:radial-gradient(ellipse at top right,#0d2c4a,transparent 58%) no-repeat;background-size:100% 840px}
+main{margin:auto;max-width:780px;padding:34px 26px 68px}
+.brand{display:flex;align-items:center;gap:10px;letter-spacing:2px;font-size:14px;font-weight:650}
+.brand span{margin-left:auto;color:var(--soft);letter-spacing:1px;font-weight:400}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(2.05rem,6vw,3rem);font-weight:570;line-height:1.13;letter-spacing:-1.3px;margin:38px 0 12px}
+h2{font-size:1.38rem;font-weight:590;line-height:1.25;margin:24px 0 10px}
+h3{font-size:1.08rem;font-weight:590;line-height:1.35;margin:0 0 7px}
+p+p{margin-top:11px}p,li{color:var(--soft)}strong,b{color:#f5faff;font-weight:600}
+a{color:var(--blue);text-underline-offset:3px}
+a:focus-visible,summary:focus-visible{outline:2px solid #82daff;outline-offset:5px}
+.tip{border-left:3px solid #e9bb73;margin:20px 0 24px;padding:0 0 0 15px;font-size:.95rem}
+.tip b{color:#ffdaa0}
+details{border:1px solid var(--line);background-color:#0a1c2e;border-radius:13px;margin:12px 0}
+summary{color:#c0ebff;font-weight:550;padding:16px 18px;cursor:pointer}
+details>div{padding:1px 20px 18px}details p,details li{font-size:.95rem}
+section{position:relative;padding:23px 0 23px 47px;border-bottom:1px solid var(--line)}
+.no{display:grid;place-items:center;border:1px solid #2c6385;color:#92deff;background:#102940;border-radius:50%;height:32px;width:32px;position:absolute;top:23px;left:0;font-variant-numeric:tabular-nums}
+ol{margin:10px 0 2px;padding-left:22px}li+li{margin-top:12px}
+code{overflow-wrap:anywhere;font-size:.94em;color:#d7efff}
+.key{display:block;padding:10px 12px;border:1px solid #31536d;background:#102539;border-radius:9px;color:#71dbff;width:fit-content;margin:13px 0;font-size:clamp(.97rem,4.9vw,1.37rem);letter-spacing:1.1px;user-select:all;white-space:pre}
+small{display:block;font-size:.82rem;color:#8ea9c1;line-height:1.5;margin-top:20px}
+@media(max-width:520px){main{padding:23px 17px 46px}:root{font-size:16px}h1{margin-top:26px}.brand{font-size:12px;letter-spacing:1.5px}.brand span{letter-spacing:.3px}section{padding-left:37px}.no{height:26px;width:26px;font-size:14px;top:22px}summary{padding:14px}details>div{padding:0 14px 14px}}
+@media print{body,:root{background:white}*{color:black!important}main{padding:0}section{break-inside:avoid}details>div{display:block}}
+</style>
+<main>
+<div class="brand"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M13 1 24 24 13 19 2 24Z" fill="#3caefa" stroke="#b6ecff" stroke-linejoin="round" stroke-width="1.5"/><path d="M13 2 13 18 3.6 22Z" fill="#86e4ff"/></svg> WAYLINE <span>i3 &nbsp; / &nbsp; NBT EVO &nbsp; / &nbsp; 0.5.0</span></div>
+<h1>Install Wayline on iDrive</h1>
+<p>In the parked i3, open <strong>Media/Radio</strong>. Look for <strong>App Manager</strong>. If it’s already paired to your phone, start at step 1.</p>
+<p class="tip"><b>Parked developer preview.</b> Tested in Linux and ARM emulation. Your vehicle, display and phone still need to be checked. A head unit software change can require professional recovery.</p>
+<details id="first"><summary>I don’t have App Manager yet</summary>
+<div><p>First use the <a href="https://nbtfoundry.github.io/compatibility.html">compatibility guide</a> to check for NBT EVO with iDrive 6. A map version alone can’t confirm support.</p>
+<ol><li>Read the <a href="https://nbtfoundry.github.io/install.html">official first-install guide</a>. Use stable 12 V support as recommended. Keep the car parked, with iDrive on and the car out of drive-ready mode.</li>
+<li>Connect the car’s OBD port to your Windows laptop’s Ethernet port with a BMW <b>ENET cable</b>. A Bluetooth diagnostic reader can’t do this.</li>
+<li>Use the <a href="https://github.com/NBTFoundry/installer/releases">current Windows x64 installer</a>. Check the download against its published SHA-256. Choose <b>Connect</b> with <b>Beta releases</b> off. Stop if any compatibility, access or app coding check fails. Avoid <a href="https://github.com/NBTFoundry/installer/releases/tag/v0.16.0">obsolete installer versions</a>.</li>
+<li>Review the changes. If supported and you accept them, follow the official prompts to install Manager and let iDrive restart. Check <b>Media/Radio</b> again.</li></ol></div></details>
+<details id="pair"><summary>I need to pair my phone</summary>
+<div><p>Install <a href="https://play.google.com/store/apps/details?id=org.nbtfoundry.manager">NBT Manager on Android</a>. In iDrive choose <b>App Manager → Settings → Pairing → Add Phone → Wi-Fi</b>. Tap <b>Pair a car</b> on the phone, scan the code and check that both six-digit numbers match before confirming. The <a href="https://nbtfoundry.github.io/install.html">official guide</a> also covers USB pairing for Manager.</p></div></details>
+<section><span class="no">1</span><h3>Copy two files to your phone</h3>
+<p>Check the Manager version on the phone’s <b>Car</b> tab. Use <b>Core</b> for 0.43.0. Only use <b>Full</b> with bridge 1.26, as in 0.57.2 prerelease, to test direct battery and tyre requests. Install just one.</p>
+<p>Extract the chosen EVO ZIP. Copy <code>wayline-public.pem</code> and its single <code>.nbt</code> file to Downloads on the phone.</p></section>
+<section><span class="no">2</span><h3>Compare the developer key</h3>
+<p>Keep App Manager open on the car. In NBT Manager on the phone, go to <b>Car → Tools → Developer keys</b>. Some versions call this <b>Manage</b>. Check the existing keys. If this one is missing choose <b>Pick a key file</b>, select the public PEM and choose <b>Send to the car</b>.</p>
+<code class="key">aac9 9184 8083 eb97</code>
+<p>Approve only if both screens show this fingerprint and you trust the developer. The key holder can also sign other apps. Cancel on any mismatch.</p></section>
+<section><span class="no">3</span><h3>Install the .nbt file</h3>
+<p>On the phone choose <b>More → Downloads → Add file</b>, select the extracted <code>.nbt</code> and choose <b>Install</b>. Review the name, version, permissions and developer in iDrive. Confirm there and wait for completion.</p>
+<p>Open <b>Media/Radio → App Manager → Wayline</b>. It starts on Vehicle. Missing readings display as dashes. Leave diagnostics off for the first check.</p></section>
+<section><span class="no">4</span><h3>Add maps and choose your marker</h3>
+<p>For offline maps, import <code>Wayline-UK-20261227.zip</code> into Wayline’s <b>Files</b> in Manager. Keep the map ZIP intact. Check <b>OPTION → Map files</b> for 8,013 charging locations and 1,748,497 GB postcodes.</p>
+<p>In Journey or Overview press <b>OPTION</b>. Press the dial on <b>Map marker</b>, turn to <b>Arrow</b>, press to save, then press <b>BACK</b>. You can change it back to BMW i3.</p></section>
+<details><summary>Where does the Android APK go?</summary><div><p>The separate Wayline Android 0.76 debug APK runs on your phone. It sends routes, reports, optional battery readings and map files. Keep Play Protect on and preserve an existing installation if signatures conflict. In Android Wayline choose <b>Settings → BMW iDrive</b> and pair separately with Manager on the car. The link uses local Wi-Fi. Follow the kit’s <b>docs/Setup.md</b> for session permissions.</p></div></details>
+<details><summary>I only want to try it on Windows</summary><div><p>Extract <b>Wayline-0.5.0-Desktop-Source.zip</b>. In Wayline-i3, double-click <b>Launch Wayline.cmd</b> with WSLg available. Press <b>L</b> for the exit example. Press <b>O → Enter → Right → Enter → Backspace</b> to change markers. Escape closes the app. The desktop demo doesn’t connect to the car.</p></div></details>
+<small><a href="INSTALL.txt">Checksums, removal and installation notes</a> &nbsp; · &nbsp; <a href="https://github.com/NBTFoundry/manager/blob/v0.43.0/docs/in-car-procedure.md#7b-developer-keys">Developer keys</a> &nbsp; · &nbsp; <a href="https://github.com/NBTFoundry/mobile-app/blob/main/docs/ui.md">Phone menus</a></small>
+</main>
+</html>

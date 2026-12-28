@@ -30,7 +30,10 @@ int main(){
     Energy winter={t.capacity(),t.efficiency(),t.sample().soc,double(t.reserve)};
     assert(winter.arrival(t.left())>0 && winter.arrival(t.left())<t.reserve);
     t.adjust(100);assert(t.reserve==40);t.adjust(-100);assert(t.reserve==5);
-    t.change(1);assert(t.speed()==0 && fabs(t.sample().kw()-43)<.01);
+    t.change(1);assert(t.speed()==0 && fabs(t.sample().kw()-8)<.01);
+    double integrated=0;
+    for(int i=0;i<10000;i++)integrated+=t.power((i+.5)*t.duration()/10000.)*t.duration()/36e6;
+    assert(fabs(integrated-.56*t.capacity())<.0001);
     t.step(100);assert(t.sample().soc>24);t.step(3600);
     assert(t.sample().soc==80 && t.sample().kw()==0);
     t.change(1);assert(!std::isfinite(t.sample().soc) && !std::isfinite(t.sample().kw()));

@@ -13,14 +13,16 @@ struct Energy {
     double safeMiles() const { return std::max(0.,range()-reserve*full()/100); }
 };
 
-// Assembled diagnostic payloads. Transport is deliberately absent in the desktop app.
+// Assembled SME responses, after transport reassembly.
 struct Pack {
     double soc=NAN, volts=NAN, amps=NAN, low=NAN, high=NAN, temp=NAN;
+    double minMv=NAN, maxMv=NAN;
+    double delta() const{return maxMv-minMv;}
     double kw() const { return volts*amps/1000; }  // positive into pack
     static unsigned word(const uint8_t* p) {return p[0]*256u+p[1];}
     static double degrees(unsigned v) {return (v>32767?int(v)-65536:int(v))*.01;}
     bool read(const uint8_t* p, unsigned n) {
-        if(n<3 || p[0]!=0x62 || p[1]!=0xdd) return false;
+        if(!p || n<3 || p[0]!=0x62 || p[1]!=0xdd) return false;
         p+=3; n-=3;
         switch(p[-1]){
         case 0xbc:
@@ -29,6 +31,9 @@ struct Pack {
         case 0x68:
             if(n!=2 || word(p)<20000 || word(p)>45000) return false;
             volts=word(p)*.01; return true;
+        case 0xbf:
+            if(n!=4 || word(p)<1000 || word(p+2)>5000 || word(p)>word(p+2))return false;
+            minMv=word(p); maxMv=word(p+2); return true;
         case 0x69: {
             if(n!=4) return false;
             double current=word(p)*65536.+word(p+2);
@@ -60,21 +65,34 @@ struct Trip {
     double left()const{return length()-miles();}
     double startSoc()const{return scenario==Winter?61:scenario==Charging?24:74;}
     double target()const{return 80;}
-    double duration()const{return scenario==Charging?(target()-startSoc())*.01*capacity()/43*3600:length()*3600/54;}
+    // Illustrative DC session only. A piecewise-linear trace and its exact
+    // integral keep the plotted rate, time, energy and SOC in agreement.
+    static double dc(double f,bool integrate){
+        const double x[]={0,.035,.11,.24,.39,.48,.5,.53,.71,.85,.95,1};
+        const double y[]={8,31,39,44,46,46,40,46.4,47,46.3,43,38};
+        double total=0;
+        for(int i=1;i<12;i++){
+            double d=std::min(f,x[i])-x[i-1];
+            double kw=y[i-1]+d*(y[i]-y[i-1])/(x[i]-x[i-1]);
+            total+=(y[i-1]+kw)*d*.5;
+            if(f<=x[i])return integrate?total:kw;
+        }
+        return integrate?total:0;
+    }
+    double duration()const{return scenario==Charging?(target()-startSoc())*.01*capacity()/dc(1,true)*3600:length()*3600/54;}
     double level()const{
-        if(scenario==Charging)return std::min(target(),startSoc()+seconds*43/36/capacity());
+        if(scenario==Charging)return std::min(target(),startSoc()+duration()*dc(seconds/duration(),true)/36/capacity());
         // Integral of the load variations used in power(), in kWh.
         double recovery=(9*(1-cos(seconds*.036))/.036+8*(1-cos(seconds*.012))/.012)/3600;
         return startSoc()+100*(recovery-miles()/efficiency())/capacity();
     }
     double power(double t)const{
         if(t>=duration())return 0;
-        if(scenario==Charging)return 43;
+        if(scenario==Charging)return dc(t/duration(),false);
         return -54/efficiency()+9*sin(t*.036)+8*sin(t*.012);
     }
     void step(double dt){if(!paused)seconds=std::min(duration(),seconds+dt);}
     void change(int direction){scenario=(scenario+direction+4)%4; seconds=0;}
-    void turn(int detents){page=(page+detents%3+3)%3;}
     void adjust(int d){reserve=std::max(5,std::min(40,reserve+d));}
     Pack sample() const {
         Pack a;
@@ -88,6 +106,8 @@ struct Trip {
         uint8_t c[]={0x62,0xdd,0xc0,uint8_t((temp-110)>>8),uint8_t(temp-110),
                     uint8_t((temp+90)>>8),uint8_t(temp+90),uint8_t(temp>>8),uint8_t(temp)};
         if(!a.read(d,sizeof d)||!a.read(u,sizeof u)||!a.read(i,sizeof i)||!a.read(c,sizeof c))return Pack();
+        a.minMv=std::round(a.volts*1000/96)-5;
+        a.maxMv=a.minMv+std::round(10+4*sin(seconds*.007));
         return a;
     }
 };

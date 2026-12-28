@@ -3,3 +3,9 @@
 *.png binary
 *.nbt binary
 *.wlmap binary
+*.wlv binary
+*.wlc binary
+*.wlx binary
+*.wlr binary
+*.wlf binary
+*.wlp binary

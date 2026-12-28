@@ -36,14 +36,27 @@ with open('build/atlas.h','w') as h, open('build/resources/wayline.bin','wb') as
         out.write(image.convert('RGB').tobytes('raw','BGRX'))
     pack('roadMap',road)
     pack('chrome',layer('base',(1440,540)))
-    pack('vehicle',layer('studio',(920,540)))
+    def illustration(name,source,bound):
+        image=Image.open('assets/i3-'+source+'.png').convert('RGBA')
+        # Trim transparent padding before uniform scaling. Never scale either
+        # axis independently, even for the small on-road guidance illustration.
+        box=image.getchannel('A').point(lambda a:255 if a>18 else 0).getbbox()
+        image=image.crop(box)
+        image.thumbnail(bound,Image.Resampling.LANCZOS)
+        print('static const Sprite %s={%d,%d,%d};'%(name,out.tell(),*image.size),file=h)
+        out.write(image.tobytes('raw','BGRA'))
+    illustration('sideCar','side',(718,306))
+    illustration('frontCar','front',(694,330))
+    illustration('topCar','top',(231,373))
+    illustration('rearCar','rear',(79,80))
     symbols=layer('symbols',(504,36)).getchannel('A')
     print('static const int icon_offset=%d;'%out.tell(),file=h)
     out.write(symbols.tobytes())
     print('struct Glyph {int pos,x,y,w,h,advance;};\nstatic const Glyph glyphs[][96]={',file=h)
     fonts=[(16,'Regular'),(20,'Regular'),(23,'Regular'),(24,'Semibold'),
            (26,'Regular'),(28,'Bold'),(30,'Semibold'),(34,'Semibold'),
-           (40,'Regular'),(79,'Medium'),(100,'Medium'),(132,'Medium')]
+           (40,'Regular'),(79,'Medium'),(100,'Medium'),(132,'Medium'),
+           (18,'Semibold'),(43,'Semibold'),(53,'Semibold'),(62,'Medium')]
     for size,weight in fonts:
         f=glass.face(size,weight)
         print('{',file=h)

@@ -1,0 +1,32 @@
+"""Use only the SDK project's disposable localhost worker, never a head unit."""
+from pathlib import Path
+import hashlib,os,subprocess as sp,sys
+sys.path.insert(0,os.environ.get('WAYLINE_MANAGER','deps/manager')+'/tests')
+from test_files import PhoneFilesTests
+t=PhoneFilesTests()
+try:
+    t.setUp()
+    assert t.host.startswith("127.0.0.1:")
+    t.install('wayline','bridge=1.5\nbridge-uses=show,files\nbridge-optional=\nbridge-files=wlmap,wltraf,wlr,wlf,wlv,wlc,wlp,wlx|512|1024\n')
+    (t.root/'trust/apps/wayline.conf').chmod(0o600)
+    (t.root/'state/wayline/installed').chmod(0o600)
+    assert t.command('PHONE OPEN')=='OK'
+    with sp.Popen([sys.argv[1],'-cp','build/bridge','-Xmx64m','dev.wayline.NbtWorker',t.host,sys.argv[2]],
+                  stdin=sp.PIPE,stdout=sp.PIPE,text=True) as phone:
+        pin=phone.stdout.readline().strip()
+        request=t.command('PHONE STATUS').split('\t')
+        if not(pin.isdigit() and len(pin)==6 and request[:2]==['PHONE','pair']
+                and request[3]=='Wayline Android' and request[4]==pin):
+            phone.kill()
+            raise ValueError('Local fixture pairing code not confirmed')
+        assert t.command('PHONE YES '+request[2])=='OK paired'
+        out=phone.communicate("y",timeout=240)[0]
+        assert phone.returncode==0
+        print(out.strip())
+    for name in ['route0.wlr','updates.wlf','places.wlp','preview.wlr','uk.wlc','gb.wlx','uk.wlv']:
+        origin=Path('build/pack' if name.startswith(('uk.','gb.')) else 'build/link')/name
+        with (t.files/'files/wayline'/name).open('rb') as actual,origin.open('rb') as expected:
+            assert hashlib.file_digest(actual,'sha256').digest()==hashlib.file_digest(expected,'sha256').digest()
+    print('PASS real managerd-test worker on loopback stored exact Android bytes')
+finally:
+    t.doCleanups()
