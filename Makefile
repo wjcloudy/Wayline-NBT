@@ -6,7 +6,7 @@ APP := build/wayline
 all: $(APP)
 $(CORE):
 	$(MAKE) -s -C $(SDK) $@
-build/atlas.h build/resources/wayline.bin build/icon.png build/m40.wlmap &: tools/assets.py tools/glass.py assets/example.js assets/i3.png
+build/atlas.h build/resources/wayline.bin build/icon.png build/m40.wlmap &: tools/assets.py tools/glass.py assets/example.js assets/base.png assets/road.png assets/studio.png assets/symbols.png
 	mkdir -p build/resources
 	python3 tools/assets.py
 $(APP): build/m40.wlmap src/*.cpp src/*.hpp build/atlas.h build/resources/wayline.bin build/icon.png $(CORE)
@@ -21,8 +21,8 @@ test: $(APP) build/model-test
 	LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1440x600x24" python3 tests/window.py
 
 MGR := $(abspath deps/manager)
-VER := 0.3.0
-SEQ := 3
+VER := 0.4.0
+SEQ := 4
 PACKAGE := release/wayline-$(VER).nbt
 NBT_MOD_ROOT := $(SDK)
 NBT_MOD_BUILD := $(SDK)/build

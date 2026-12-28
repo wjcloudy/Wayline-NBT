@@ -23,7 +23,7 @@ Mode|Parked preview
 --text
 Vehicle data is read only, where available. Use only while parked.
 --text
-Journey, Battery and Plan simulate a London to Oxford trip. No navigation guidance or vehicle commands.
+Trip, charging and battery pages are demos. No navigation guidance or vehicle commands.
 --text
 Optional M40 map and delay snapshots from the Files page. No automatic traffic feed.
 --text

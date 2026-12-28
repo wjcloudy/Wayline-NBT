@@ -1,19 +1,20 @@
-OK: build/wayline.so is a valid NBT module (ABI 1.1)
 PASS iDrive parser, invalid data, expiry and reconnection
 PASS 4 scenarios, 4004 samples, bounds, invalid data, pause, arrival, charge target
+OK: build/wayline.so is a valid NBT module (ABI 1.1)
 app=wayline
-version=0.3.0
-sequence=3
-package_sha256=6ea1f7491f1abca97a65d1cc8fbe77240c21dd09151fbce8ea75e28a399a5565
-stored_size=918300
-assets_size=5212160
+version=0.4.0
+sequence=4
+package_sha256=4f4b55ac582010bdf22d81b12f0326aaf00b524647cc2860eee5b308ae189271
+stored_size=1172208
+assets_size=7516160
 bridge=1.10
 bridge-uses=show,controller,runner
 bridge-optional=status,files,car-data
 bridge-files=wlmap,wltraf|1|4
 bridge-cds=driving.displayRangeElectricVehicle,driving.odometer,sensors.SOCBatteryHybrid,sensors.temperatureExterior,sensors.temperatureInterior
 PASS headless lifecycle
-PASS GL, heartbeat, dial, pause, menu, reserve, offline, recovery and exit
+PASS 1440x540, all seven layouts, controller, heartbeat, pause, settings and exit
+PASS separate charge preview, linked charge session, reserve, signal loss and recovery
 PASS vehicle bridge fixtures, unavailable fields, invalid charge removal
 PASS fallback map, imported M40 pack, traffic overlay, expiry, refresh and malformed file
 status=0

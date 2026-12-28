@@ -1,4 +1,4 @@
-Wayline 0.3.0 for NBT EVO  |  Private developer build  |  Parked use only
+Wayline 0.4.0 for NBT EVO  |  Private developer build  |  Parked use only
 
 This package needs NBT Manager already installed and paired to your phone.
 It targets nbt_6.5_armv7 with bridge 1.10, controller, show and runner support.
@@ -6,7 +6,7 @@ It does not install NBT Manager or change the firmware. Head unit software
 changes carry risk. Check your car's compatibility before doing anything.
 https://nbtfoundry.github.io/install.html
 
-1. Extract the ZIP. Copy wayline-public.pem and wayline-0.3.0.nbt to your phone.
+1. Extract the ZIP. Copy wayline-public.pem and wayline-0.4.0.nbt to your phone.
 2. In NBT Manager, open Car > Tools > Developer keys. Pick the .pem file.
    Compare the fingerprint on BOTH screens with the value below before
    approving on iDrive. Trust allows packages signed by this developer key.
@@ -14,7 +14,7 @@ https://nbtfoundry.github.io/install.html
 
    aac9 9184 8083 eb97
 
-3. In Downloads, use Add file to select wayline-0.3.0.nbt. Choose Install.
+3. In Downloads, use Add file to select wayline-0.4.0.nbt. Choose Install.
    Check the app name and version, then confirm on the parked car's display.
 4. Open App Manager in iDrive and select Wayline. If the app fails to start,
    check NBT Manager's logs and remove the app from the phone if necessary.
@@ -25,8 +25,13 @@ First check
 Vehicle information is read-only. Compare the range and reported charge
 with the cluster. Unsupported or stale values display dashes. The meaning of
 reported charge has not been verified on this i3. Do not rely on it for a trip.
-Turn the dial to see the Journey, Battery and Energy plan demos. Press to pause.
-OPTION opens settings. BACK returns to Vehicle, then exits.
+Turn the dial to see Overview, Journey, Battery, Charging and Energy plan.
+Press to pause or resume the demo. OPTION opens Settings. BACK leaves editing,
+closes Settings, returns to Vehicle or exits when already on Vehicle.
+
+Charging opens a separate preview while a motorway or winter trip is running.
+Choose DC charging in Settings to link the charging and battery pages. The
+demo clock starts at 09:36. Imported delays show their observation time in UTC.
 
 The demo uses synthetic readings and a fixed London to Oxford map. There is
 no live navigation or traffic. Tested on the desktop with simulated car data.
@@ -43,7 +48,7 @@ The amber delay appears on Journey and expires after 15 minutes. It does
 not change the demo trip duration. Neither file is needed for installation.
 
 Package SHA-256
-6ea1f7491f1abca97a65d1cc8fbe77240c21dd09151fbce8ea75e28a399a5565
+4f4b55ac582010bdf22d81b12f0326aaf00b524647cc2860eee5b308ae189271
 
 Public key SHA-256 (DER SubjectPublicKeyInfo)
 aac991848083eb978e957c8964a44aea0a13569039e07f48cea303796c622595

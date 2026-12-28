@@ -1,10 +1,24 @@
-# Wayline 0.3.0 for BMW i3 · NBT EVO
+# Wayline 0.4.0 for BMW i3 · NBT EVO
 
-A 1280 × 480 native NBTFoundry developer app and Linux simulator build. The interface uses a dark glass finish, blue focus highlights and a controller-driven side menu. It is an independent interpretation of iDrive styling. Use only while parked.
+A 1440 × 540 native NBTFoundry developer app and Linux simulator build. The interface uses a dark glass finish, blue focus highlights and a horizontal tab bar. It is an independent interpretation of iDrive styling. Use only while parked.
 
 ![Vehicle display using test readings](previews/vehicle.png)
 
 The values above were supplied by the desktop test fixture. No vehicle was connected.
+
+## Selected layouts
+
+Every page uses the Panoramic top bar and panel finish. The Vehicle profile keeps the original aspect ratio, with both wheels on one baseline. Select a page to open its native desktop capture.
+
+| Page | Main view | Readings |
+| --- | --- | --- |
+| [Vehicle](previews/vehicle.png) | Panoramic | Hybrid |
+| [Overview](previews/overview.png) | Hybrid | QuickSelect |
+| [Journey](previews/journey.png) | Hybrid | Hybrid |
+| [Battery](previews/battery.png) | Hybrid | Hybrid |
+| [Charging](previews/charging.png) | QuickSelect | Hybrid |
+| [Energy plan](previews/plan.png) | Hybrid | Hybrid |
+| [Settings](previews/options.png) | Hybrid | Hybrid |
 
 ## On the car
 
@@ -12,7 +26,7 @@ See [INSTALL.txt](release/INSTALL.txt) in the install kit for the key fingerprin
 
 **Vehicle information** opens first on the head unit. It asks iDrive for electric range, odometer, reported charge and inside and outside temperatures. Distances assume kilometres at the source and display miles. Availability, units and the meaning of sensors.SOCBatteryHybrid require confirmation on your i3. Compare with the cluster before trusting any value. Data that is invalid, missing or unchanged in sequence for 60 seconds shows as unavailable. An infrequently updated field can time out even while parked. There are no vehicle commands, diagnostic writes or external network requests.
 
-**Journey, Battery and Energy plan** share a simulation. They use no live telemetry. The offline map shows Wayline's existing London to Oxford sample. Place labels are approximate. The app does not provide route search, live traffic, UK-wide maps, Android Auto or turn-by-turn navigation.
+**Overview, Journey, Battery and Energy plan** share a simulation. The demo clock starts at 09:36 and advances with playback. **Charging** opens an independent DC session during Motorway or Winter and holds the driving simulation until you return. Choose DC charging under Settings to share the charging session across the demo pages. These screens use no live telemetry. The offline map shows Wayline's existing London to Oxford sample. Place labels are approximate. The app does not provide route search, live traffic, UK-wide maps, Android Auto or turn-by-turn navigation.
 
 ![Journey preview](previews/journey.png)
 
@@ -31,7 +45,7 @@ In WSL after building, copy build/m40.wlmap into a new temporary directory. Run 
 
 ### Scope of this prototype
 
-The head unit keeps a 672 × 363 rendered M40 layer with the fixed Wayline route. It does not contain a routable UK map. Only that extent and projection are supported. The map begins with WLM40V01 followed by 975,744 bytes of BGRX pixels including attribution. The report starts with WLT40V01 followed by four little-endian unsigned 32-bit integers representing observation time in Unix seconds, start and end in hundredths of a mile along the route and extra minutes. See tools/traffic.py. This build limits each import to 1 MiB and total storage to 4 MiB.
+The head unit keeps a 920 × 540 rendered M40 layer with the fixed Wayline route. It does not contain a routable UK map. Only that extent and projection are supported. The map begins with WLM40V02 followed by 993,600 bytes of little-endian RGB565 pixels. Wayline draws attribution separately. It also accepts the older 672 × 363 WLM40V01 format with 975,744 bytes of BGRX pixels. The report starts with WLT40V01 followed by four little-endian unsigned 32-bit integers representing observation time in Unix seconds, start and end in hundredths of a mile along the route and extra minutes. See tools/traffic.py. This build limits each import to 1 MiB and total storage to 4 MiB.
 
 An automated version would need a phone-side service to retrieve licensed traffic, match it to the active route and transfer fresh observations via an authenticated integration. NBT Manager's [companion bridge](https://github.com/NBTFoundry/manager/blob/main/docs/companion-bridge.md) supplies phone controls. It does not run arbitrary Wayline phone code. For nationwide offline use, split licensed vector maps into regional packs with an index, stream visible tiles and keep the routing graph separate. Check actual free storage on the car before choosing a quota. These are future features.
 
@@ -45,13 +59,15 @@ An automated version would need a phone-side service to retrieve licensed traffi
 | BACK | Backspace | Leave editing, return from settings, go to Vehicle or exit from Vehicle |
 | Tilt up / down | Up / Down | Change the demo reserve or move through settings |
 
-Desktop shortcuts include Tab to cycle demo scenarios, R to restart a demo and Esc to quit. In Options, choose Motorway, Winter, DC charging or Signal lost. Set the reserve from 5 to 40 percent and playback to 1×, 10× or 30×. Select Restart demo to return to Journey.
+Rotate through Vehicle, Overview, Journey, Battery, Charging and Energy plan. The tab bar shows three at a time. In Settings, select Route to return to the fixed London to Oxford demo. Restart demo restarts the active simulation and closes Settings.
+
+Desktop shortcuts include Tab to cycle demo scenarios, R to restart a demo and Esc to quit. In Settings, choose Motorway, Winter, DC charging or Signal lost. Set the reserve from 5 to 40 percent and playback to 1×, 10× or 30×.
 
 The simulated trip covers 54.24 miles at 54 mph. The model assumes 37.9 kWh when new, 90% health, 3.7 mi/kWh and 12% reserve by default. Winter starts at 61% with 3.0 mi/kWh. DC charging uses a constant 43 kW from 24% to 80%. Regeneration and charging use positive power. Estimates are illustrative and ignore real charging taper.
 
 ## Run on WSL or Linux
 
-Extract the desktop ZIP and double-click **Launch Wayline.cmd** on the configured WSLg machine. Alternatively, run `bash run.sh` from the extracted directory. Use the [private release](https://github.com/wjcloudy/Wayline-NBT/releases/tag/v0.3.0) for the precompiled version. The bundled x86-64 executable uses X11 and software OpenGL ES. It starts on Journey with no car attached. If an extractor drops execute permissions, run `chmod +x build/wayline`.
+Extract the desktop ZIP and double-click **Launch Wayline.cmd** on the configured WSLg machine. Alternatively, run `bash run.sh` from the extracted directory. Use the [private release](https://github.com/wjcloudy/Wayline-NBT/releases/tag/v0.4.0) for the precompiled version. The bundled x86-64 executable uses X11 and software OpenGL ES. It starts on Journey with no car attached. If an extractor drops execute permissions, run `chmod +x build/wayline`.
 
 ## Build and test
 
@@ -62,6 +78,8 @@ bash tools/sdk.sh
 make test
 bash run.sh
 ```
+
+The fixed visual layers are included under assets/. To regenerate them after changing the i3 artwork or map, use Node.js with Playwright and Edge and run `node tools/render.cjs` from the repository root. Set PW to an alternate Playwright module path or BROWSER_CHANNEL to another installed Chromium channel if needed. Then run `make test` to rebuild the resources and desktop previews.
 
 The setup scripts fetch pinned public dependencies on first use. To build the EVO module and check the original package, place the .nbt from the install kit under release/ and run the following.
 

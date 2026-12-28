@@ -8,9 +8,9 @@
 // allocation, paths, strings, or drawing coordinates come from a pack.
 namespace wayline {
 struct Updates {
-    enum { mapBytes = 672*363*4 };
+    enum { mapBytes = 920*540*2, oldBytes = 672*363*4 };
     alignas(4) unsigned char map[mapBytes];
-    bool external=false;
+    bool external=false, legacy=false;
     int from=0,to=0,delay=0;
     int64_t stamp=0;
 
@@ -25,8 +25,12 @@ struct Updates {
         FILE* file=open(dir,"m40.wlmap");
         if(!file)return;
         unsigned char head[8];
-        external=fread(head,1,8,file)==8 && !memcmp(head,"WLM40V01",8) &&
-            fread(map,1,mapBytes,file)==mapBytes && fgetc(file)==EOF && !ferror(file);
+        if(fread(head,1,8,file)==8){
+            legacy=memcmp(head,"WLM40V01",8)==0;
+            const size_t n=legacy?oldBytes:mapBytes;
+            external=(legacy || !memcmp(head,"WLM40V02",8)) &&
+                fread(map,1,n,file)==n && fgetc(file)==EOF && !ferror(file);
+        }
         fclose(file);
     }
     static uint32_t word(const unsigned char* b){

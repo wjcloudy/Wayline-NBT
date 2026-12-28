@@ -39,10 +39,14 @@ bundle(f'Wayline-EVO-{version}.zip',[(p,p.name) for p in (instructions,package,k
        +[(p,'licences/'+p.name) for p in assets]+licences
        +[(Path('build/m40.wlmap'),'optional/m40.wlmap'),
          (Path('tools/traffic.html'),'optional/traffic.html')])
-files=[Path(s) for s in ('Makefile','README.md','Launch Wayline.cmd','run.sh',
+screens=[Path('previews')/s for s in ('index.html','vehicle.png','overview.png',
+         'journey.png','battery.png','charging.png','plan.png','options.png')]
+bundle(f'Wayline-{version}-Screens.zip',[(p,p.name) for p in screens])
+files=[Path(s) for s in ('Makefile','README.md','Launch Wayline.cmd','run.sh','previews/index.html',
        'build/wayline','build/resources/wayline.bin','release/results.txt','build/m40.wlmap','build/icon.png',
-       'release/package.args','assets/example.js','assets/i3.png')]+assets+[key,instructions]
+       'release/package.args','assets/example.js','assets/i3.png','assets/base.png',
+       'assets/studio.png','assets/road.png','assets/symbols.png')]+assets+[key,instructions]
 for pat in ('src/*.cpp','src/*.hpp','previews/*.png','tests/*.py','tests/*.cpp',
-            'tests/*.java','tests/*.cjs','tools/*.html','tools/*.py','tools/*.sh'):
+            'tests/*.java','tests/*.cjs','tools/*.html','tools/*.py','tools/*.sh','tools/*.cjs'):
     files.extend(sorted(Path('.').glob(pat)))
 bundle(f'Wayline-{version}-Desktop-Source.zip',[(p,p.as_posix()) for p in files]+licences,'Wayline-i3/')

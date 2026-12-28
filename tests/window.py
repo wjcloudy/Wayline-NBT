@@ -39,14 +39,15 @@ def dial(rot,key=0):
     if key:dial(rot)
 def shot(name):
     time.sleep(.35)
-    img=ImageGrab.grab(xdisplay=os.environ['DISPLAY']).crop((0,0,1280,480))
+    img=ImageGrab.grab(xdisplay=os.environ['DISPLAY']).crop((0,0,1440,540))
     assert img.getcolors(300) is None
-    img.save('previews/'+name+'.png')
+    if name not in ('charge-return','tilt','charge-start'):
+        img.save('previews/'+name+'.png')
     return img
 def key(k):
     sp.check_call(['xdotool','key',k])
 def has_pack(img):
-    return sum(n for n,c in img.crop((414,390,500,414)).getcolors(86*24) if c==(99,197,255))>8
+    return sum(n for n,c in img.crop((320,490,445,525)).getcolors(125*35) if c==(105,214,255))>8
 try:
     wid=sp.check_output(['xdotool','search','--sync','--name','Wayline'],timeout=4).splitlines()[0]
     sp.check_call(['xdotool','windowfocus',wid])
@@ -56,7 +57,9 @@ try:
         f=cds/('nbt-bridge1-cds-'+name)
         f.write_text('%d {"%s":%s}\n'%(seq,name.split('.')[1],v))
     def selected(page,img):
-        assert img.getpixel((1,80+72*page))==(121,215,255),page
+        slot=page%3 if page<6 else 2
+        assert img.getpixel((390+237*slot,67))==(105,214,255),page
+        assert img.size==(1440,540)
     missing=shot("waiting")
     selected(0,missing)
     report("driving.displayRangeElectricVehicle",163)
@@ -66,47 +69,64 @@ try:
     report("driving.odometer",48019)
     time.sleep(1.2)
     live=shot('vehicle')
-    for y in (204,251,298,345,392):
-        box=(1085,y-32,1250,y+5)
+    for box in [(905,170,1315,300),(1190,320,1320,370),(1165,12,1295,60),(1150,419,1316,467),(605,455,793,510)]:
         assert live.crop(box).tobytes()!=missing.crop(box).tobytes()
     report("sensors.SOCBatteryHybrid",255,2)
     time.sleep(1.1)
     invalid=shot("partial")
-    box=(1085,219,1250,256)
+    box=(1190,320,1320,370)
     assert invalid.crop(box).tobytes()==missing.crop(box).tobytes()
     dial(1)
+    selected(1,shot('overview'))
+    dial(2)
     journey=shot('journey')
-    selected(1,journey)
+    selected(2,journey)
     assert not has_pack(journey)
     time.sleep(4.2)
     assert select.select([r],[],[],2)[0] and b'R' in os.read(r,100)
-    dial(2);dial(2,1)
+    dial(3);dial(3,1)
     battery=shot('battery')
-    selected(2,battery)
+    selected(3,battery)
     time.sleep(.35)
-    assert ImageGrab.grab(xdisplay=os.environ['DISPLAY']).crop((0,0,1280,480)).tobytes()==battery.tobytes()
-    dial(3);dial(3,8)
+    assert ImageGrab.grab(xdisplay=os.environ['DISPLAY']).crop((0,0,1440,540)).tobytes()==battery.tobytes()
+    dial(4)
+    selected(4,shot('charge-start'))
+    dial(3)
+    assert shot('charge-return').tobytes()==battery.tobytes()
+    dial(5)
+    plan=shot('plan')
+    selected(5,plan)
+    dial(5,8)
     settings=shot('options')
-    selected(4,settings)
-    dial(3,1);dial(4);dial(4,1);dial(4,2**2)
+    selected(6,settings)
+    dial(5,1);dial(6);dial(6,1);dial(6,4)
+    reserve=shot('reserve')
+    assert reserve.tobytes()!=plan.tobytes()
+    selected(5,reserve)
+    dial(6,256)
+    assert shot('tilt').tobytes()!=reserve.tobytes()
+    # Scenario editor, two rows below reserve.
+    key('o');key('Right');key('Right');key('Return');key('Right');key('Return');key('BackSpace')
     winter=shot('winter')
-    selected(3,winter)
-    assert any(rgb==(255,190,100) for _,rgb in winter.getcolors(1280*480))
-    dial(4,256)
-    assert shot('reserve').tobytes()!=winter.tobytes()
+    selected(5,winter)
+    assert any(rgb==(255,190,100) for _,rgb in winter.getcolors(1440*540))
     key('Tab');key('Return')
+    key('Left')
+    time.sleep(17.5)
+    key('Return')
     charge=shot('charging')
+    selected(4,charge)
     assert charge.tobytes()!=winter.tobytes()
-    key('Left');time.sleep(4.2);shot('charge-pack')
+    key('Left');shot('charge-pack')
     key('Right');key('Tab');lost=shot('offline')
-    assert any(rgb==(255,190,100) for _,rgb in lost.getcolors(1280*480))
-    key('Tab');key('Left')
-    selected(2,shot('recovered'))
-    key('Right');shot('plan')
+    assert any(rgb==(255,190,100) for _,rgb in lost.getcolors(1440*540))
+    key('Tab')
+    selected(3,shot('recovered'))
     key('BackSpace');time.sleep(.25)
     key('BackSpace')
     assert proc.wait(3)==0
-    print('PASS GL, heartbeat, dial, pause, menu, reserve, offline, recovery and exit')
+    print('PASS 1440x540, all seven layouts, controller, heartbeat, pause, settings and exit')
+    print('PASS separate charge preview, linked charge session, reserve, signal loss and recovery')
     print('PASS vehicle bridge fixtures, unavailable fields, invalid charge removal')
 finally:
     if proc.poll() is None:proc.kill();proc.wait()
@@ -119,14 +139,14 @@ proc,s,r=start("user")
 try:
     wid=sp.check_output(['xdotool','search','--sync','--name','Wayline'],timeout=4).splitlines()[0]
     sp.check_call(['xdotool','windowfocus',wid])
-    key('Right')
+    key('Right');key('Right')
     time.sleep(.35)
     key('Return')
     traffic=shot("traffic")
-    selected(1,traffic)
+    selected(2,traffic)
     assert has_pack(traffic)
     def orange(img):
-        return sum(n for n,c in img.crop((82,60,754,380)).getcolors(672*320) if c==(255,190,100))
+        return sum(n for n,c in img.crop((0,85,822,487)).getcolors(822*402) if c==(255,190,100))
     assert orange(traffic)>100
     tr.write_bytes(encode(12,24,17,int(time.time())-905))
     time.sleep(3.1)

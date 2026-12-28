@@ -17,9 +17,8 @@
 using namespace wayline;
 using namespace nbt::app;
 namespace {
-constexpr int W=1280,H=480;
-constexpr unsigned bg=0x03080e, dim=0xadbdcc,
-    white=0xf0f7ff, mint=0x76eed7, blue=0x63c5ff, amber=0xffbe64;
+constexpr int W=1440,H=540;
+constexpr unsigned bg=0x030e1b, dim=0xaec5db, white=0xf8fcff, blue=0x69d6ff, amber=0xffbe64;
 Updates updates;
 uint32_t pixels[H][W];
 alignas(4) unsigned char data[asset_size];
@@ -60,47 +59,98 @@ int text(int x,int y,int font,unsigned color,const char* format,...){
     }
     return x;
 }
-void value(int x,int y,int f,unsigned color,double v,const char* unit,int digits=1){
-    int end=std::isfinite(v)?text(x,y,f,color,"%.*f",digits,v):text(x,y,f,dim,"--");
-    text(end+7,y,f>=7?5:3,dim,"%s",unit);
+
+enum Page {Vehicle,Overview,Journey,Battery,Charge,Plan,Options};
+enum Icon {CarIcon,Tiles,Nav,Cell,Plug,Route,Sliders,Clock,Pin,Thermo,Flag,Graph,Bolt,Sun};
+const char* const cases[]={"Motorway","Winter","DC charging","Signal lost"};
+const char* const titles[]={"Vehicle","Overview","Journey","Battery","Charging","Energy plan","Settings"};
+
+void icon(int i,int x,int y,unsigned color=blue){
+    const unsigned char* mask=data+icon_offset+i*36;
+    for(int j=0;j<36;++j)for(int k=0;k<36;++k){
+        unsigned a=mask[j*504+k];
+        if(a)pixels[y+j][x+k]=blend(pixels[y+j][x+k],color,a);
+    }
 }
-void ring(int x,int y,int r,unsigned color){
-    dot(x,y,r,0x06101b);dot(x,y,r-3,white);dot(x,y,r-6,color);
+void sprite(const Sprite& sp){
+    for(int i=0;i<sp.h;++i)memcpy(pixels[i],data+sp.offset+i*sp.w*4,sp.w*4);
+}
+void wash(int x,int y,int w,int h,unsigned c,unsigned a){
+    for(int j=y;j<y+h;++j)for(int i=x;i<x+w;++i)
+        pixels[j][i]=blend(pixels[j][i],c,a);
+}
+void level(int x,int y,int w,double pct,bool warn=false){
+    const int len=std::isfinite(pct)?int(std::max(0.,std::min(100.,pct))*w/100.):0;
+    for(int i=0;i<w;i++){
+        unsigned c=i>=len?0x284461:warn?amber:blend(0x156dff,0x8fe6ff,255*i/std::max(1,len));
+        int inset=i==0 || i==w-1?3:i<2 || i>=w-2?1:0;
+        rect(x+i,y+inset,1,9-2*inset,c);
+    }
+}
+void title(int sym,const char* name){
+    icon(sym,924,117);
+    text(972,148,6,white,"%s",name);
+}
+void metric(double number,const char* unit,int places=0,int font=11,unsigned color=white){
+    int end=std::isfinite(number)?text(910,283,font,color,"%.*f",places,number):text(910,283,font,dim,"--");
+    text(end+16,282,8,dim,"%s",unit);
+}
+void chargeRow(const char* label,double pct,bool warn=false){
+    icon(Cell,905,326);
+    text(954,357,4,white,"%s",label);
+    if(std::isfinite(pct))text(-1314,359,7,warn?amber:white,"%.0f%%",pct);
+    else text(-1314,359,7,dim,"--");
+    level(906,382,406,pct,warn);
+}
+void bottom(int sym,const char* label){
+    icon(sym,896,423,dim);
+    text(946,452,2,dim,"%s",label);
+}
+void marker(int x,int y,int radius,unsigned color){
+    // The map and chart markers stay inside the panel by at least their radius.
+    for(int j=-radius;j<=radius;j++)for(int i=-radius;i<=radius;i++){
+        double d=radius-sqrt(double(i*i+j*j));
+        if(d<=0)continue;
+        unsigned& pixel=pixels[y+j][x+i];
+        pixel=blend(pixel,bg,unsigned(255*std::min(d,1.)));
+        if(d>2)pixel=blend(pixel,white,unsigned(255*std::min(d-2,1.)));
+        if(d>5)pixel=blend(pixel,color,unsigned(255*std::min(d-5,1.)));
+    }
 }
 
-void sprite(const Sprite& sp,int x,int y){
-    for(int i=0;i<sp.h;++i)memcpy(pixels[y+i]+x,data+sp.offset+i*sp.w*4,sp.w*4);
-}
-void divider(int x,int y,int w){
-    for(int i=0;i<w;++i){
-        int a=std::min(140,3*std::min(i,w-i));
-        pixels[y][x+i]=blend(pixels[y][x+i],0x819bb2,a);
-        pixels[y+1][x+i]=blend(pixels[y+1][x+i],0,a+36);
+// Fixed, aligned map artwork. Import the optional layer once, never per frame.
+// Keep Wayline's own header and attribution outside the imported region.
+void installLayer(){
+    if(!updates.external)return;
+    unsigned char* layer=data+roadMap.offset;
+    for(int y=76;y<489;y++)for(int x=0;x<920;x++){
+        unsigned char* dst=layer+(y*920+x)*4;
+        if(updates.legacy){
+            // The v1 pack used a smaller frame and a scale of 376.
+            int xx=int(std::lround(63+(x-86)*376./458));
+            int yy=int(std::lround(79+(y-164)*376./458));
+            if(xx>=0 && xx<672 && yy>=0 && yy<329)
+                memcpy(dst,updates.map+4*(yy*672+xx),4);
+        }else{
+            const unsigned char* src=updates.map+2*(y*920+x);
+            unsigned n=src[0]+256u*src[1];
+            dst[0]=(n&31)*255/31;dst[1]=((n>>5)&63)*255/63;dst[2]=(n>>11)*255/31;
+        }
     }
 }
-void bar(int x,int y,int w,int h,double pct,double mark,unsigned color){
-    rect(x-1,y-1,w+2,h+2,0x60707e);rect(x,y,w,h,0x04070a);
-    int level=int(std::max(0.,std::min(100.,pct))*w*.01);
-    for(int i=1;i<h-1;i++){
-        int a=i<h/2?int(158*i/h):int(195-140*i/h);
-        rect(x+1,y+i,w-2,1,blend(0x111820,0x687584,a));
-        rect(x+1,y+i,level-2,1,blend(color,0x001c47,a));
-    }
-    rect(x+1,y+1,level-2,1,blend(color,white,118));
-    if(mark>=0 && mark<=100){
-        int mx=x+int(w*mark/100);
-        rect(mx-2,y-4,5,h+8,0x070d10);rect(mx-1,y-4,3,h+8,white);
-    }
-}
-enum Page {Journey,Battery,Plan,Vehicle,Options};
-const char* const cases[]={"Motorway","Winter","DC charging","Signal lost"};
-const char* const titles[]={"Journey","Battery","Energy plan","Vehicle information","Options"};
+
 struct State:Trip {
     Car car;
-    int menu=0, previous=Journey, rate=30;
+    // A standalone charging preview can be opened without resetting the drive.
+    Trip station;
+    int menu=1,previous=Journey,rate=30;
     bool editing=false;
     uint64_t now=0;
+    State(){page=Journey;station.scenario=Charging;}
     bool demo()const{return page!=Vehicle && page!=Options;}
+    bool separate()const{return page==Charge && scenario!=Charging && scenario!=Dropped;}
+    Trip& active(){return separate()?station:*static_cast<Trip*>(this);}
+    const Trip& active()const{return separate()?station:*static_cast<const Trip*>(this);}
     void back(){
         if(editing)editing=false;
         else if(page==Options)page=previous;
@@ -109,242 +159,283 @@ struct State:Trip {
     }
     void options(){
         if(page==Options){editing=false;page=previous;}
-        else {previous=page;page=Options;menu=0;}
+        else {previous=page;page=Options;menu=1;}
     }
-    void changeValue(int d){
-        if(menu==0)change(d);
-        if(menu==1)adjust(d);
-        if(menu==2)rate=rate==1?(d>0?10:30):rate==10?(d>0?30:1):(d>0?1:10);
+    void cycle(int d){
+        change(d);
+        int& view=page==Options?previous:page;
+        if(view==Charge && scenario!=Charging && scenario!=Dropped)view=Battery;
     }
     void dial(int d){
         if(!d)return;
-        if(page!=Options)page=(page+4+d%4)%4;
-        else if(editing)changeValue(d>0?1:-1);
-        else menu=(menu+5+d%5)%5;
+        if(page!=Options){page=(page+6+d%6)%6;return;}
+        if(!editing){menu=(menu+5+d%5)%5;return;}
+        int delta=d>0?1:-1;
+        if(menu==1)adjust(delta);
+        if(menu==2)rate=rate==1?(delta>0?10:30):rate==10?(delta>0?30:1):(delta>0?1:10);
+        if(menu==3)cycle(delta);
     }
+    void restart(){active().seconds=0; active().paused=false;}
     void press(){
         if(page==Options){
-            if(menu<3)editing=!editing;
-            else if(menu==3){seconds=0;paused=false;page=Journey;}
-            else options();
+            if(menu==0){page=Journey;editing=false;}
+            else if(menu==4){page=previous==Vehicle?Journey:previous;restart();}
+            else editing=!editing;
         }else if(page==Vehicle)options();
-        else if(seconds>=duration()){seconds=0;paused=false;}
-        else paused=!paused;
+        else if(active().seconds>=active().duration())restart();
+        else active().paused=!active().paused;
     }
 };
+
+// The demo clock follows simulated time, including pause and playback speed.
+int minute(double seconds){return 9*60+36+int(seconds/60);}
+void clockText(int right,int y,int font,int when){
+    text(-right,y,font,white,"%02d:%02d",when/60%24,when%60);
+}
 void header(const State& t){
-    const Sprite* icons[]={&rail1,&rail2,&rail3,&rail0,&rail4};
-    int order[]={1,2,3,0,4};
-    sprite(chrome,0,0);
-    sprite(*icons[t.page],0,60+72*order[t.page]);
-    text(266,40,5,white,"%s",titles[t.page]);
-    if(t.demo()){
-        text(837,37,2,blue,"DEMO");
-        text(-1060,37,1,white,"%s",cases[t.scenario]);
-        if(t.seconds>=t.duration())text(-1255,38,3,white,"Finished");
-        else if(t.paused)text(-1255,38,3,white,"Paused");
-        else text(-1255,38,3,white,"%dx    %02d:%02d",t.rate,int(t.seconds)/60,int(t.seconds)%60);
-    }else{
-        text(837,38,3,white,"BMW i3");
-        text(-1255,38,2,blue,t.page==Vehicle?"READ ONLY":"WAYLINE  0.3");
+    text(102,49,5,white,"Wayline");
+    int first=t.page<3?0:t.page==Options?4:3;
+    for(int i=0;i<3;i++){
+        int j=first+i,x=385+i*237;
+        bool on=t.page==j;
+        icon(j,x-3,21,on?blue:dim);
+        text(x+41,49,on?3:2,on?white:dim,"%s",titles[j]);
+        if(on)rect(x-9,66,177,3,blue);
     }
+    if(t.demo()){
+        const Trip& trip=t.active();
+        text(236,48,1,blue,"DEMO");
+        if(trip.seconds>=trip.duration())text(-1277,48,2,dim,"Finished");
+        else if(trip.paused)text(-1277,48,2,dim,"Paused");
+        else text(-1277,48,2,dim,"%s  %dx",trip.scenario==Charging?"DC":trip.scenario==Winter?"Winter":"",t.rate);
+        rect(1300,29,1,21,0x475b70);
+        clockText(1393,49,3,minute(trip.seconds));
+    }else if(t.page==Vehicle){
+        text(231,48,1,blue,"READ ONLY");
+        double out=t.car.fields[2].fresh(t.now);
+        if(std::isfinite(out)){
+            icon(Sun,1167,20,white);text(1213,48,2,white,"%.1f\177C",out);
+        }
+        rect(1300,29,1,21,0x475b70);
+        text(-1393,49,2,dim,"iDrive");
+    }else text(-1393,48,2,blue,"Demo settings");
 }
-void footer(const State& t){
-    const char* turn=t.page==Options?(t.editing?"Adjust":"Select"):"Change view";
-    const char* push=t.page==Options?(t.menu<3?(t.editing?"Done":"Change"):t.menu==3?"Restart":"Return"):
-        t.page==Vehicle?"Options":t.seconds>=t.duration()?"Restart":t.paused?"Resume":"Pause";
-    text(89,459,2,white,"Turn");text(159,459,1,dim,"%s",turn);
-    text(367,459,2,white,"Press");text(450,459,1,dim,"%s",push);
-    text(646,459,2,white,"OPTION");text(759,459,1,dim,t.page==Options?"Return":"Settings");
-    text(965,459,2,white,"BACK");text(1052,459,1,dim,t.page==Vehicle?"Exit":t.page==Options?(t.editing?"Done":"Return"):"Vehicle");
-    if(t.demo())text(-1255,459,1,white,"%d mph",int(t.speed()));
+void vehiclePage(const State& t){
+    sprite(vehicle);
+    double v[5];int valid=0;
+    for(int i=0;i<5;i++){v[i]=t.car.fields[i].fresh(t.now);valid+=std::isfinite(v[i]);}
+    text(57,495,6,white,"BMW i3");text(188,495,2,dim,"120 Ah");
+    if(std::isfinite(v[4]))text(-780,493,2,dim,"%.0f mi",v[4]/1.609344);
+    else if(!valid)text(-780,493,2,dim,t.car.connected?"Waiting for iDrive":"No vehicle connection");
+    title(Route,"Electric range");
+    metric(v[0]/1.609344,"mi");
+    chargeRow("Reported charge",v[1]);
+    bottom(Thermo,"Cabin");
+    if(std::isfinite(v[3]))text(-1304,452,4,white,"%.1f\177C",v[3]);
+    else text(-1304,452,4,dim,"--");
 }
-void mapView(const State& t){
-    if(updates.external){
-        for(int i=0;i<363;++i)memcpy(pixels[i+60]+82,updates.map+i*672*4,672*4);
-    }else sprite(roadMap,82,60);
+void mapView(const Trip& t){
+    sprite(roadMap);
     const int count=int(sizeof track/sizeof *track);
     int k=0;
     while(k+1<count && track[k+1].mi<=t.miles()){
-        line(82+track[k].x,60+track[k].y,82+track[k+1].x,60+track[k+1].y,3,0x758c9d);
+        line(track[k].x,track[k].y,track[k+1].x,track[k+1].y,3,0x627e99);
         ++k;
     }
-    bool delayed=updates.delay && t.miles()*100<updates.to;
+    text(24,519,0,white,"~ OpenStreetMap contributors");
+    const bool delayed=updates.delay && t.miles()*100<updates.to;
     if(updates.external || delayed){
-        for(int y=381;y<423;++y)
-            for(int x=375;x<754;++x){
-                unsigned v=y==381?0x6892b6:y<401?0x1c344a:0x051120;
-                pixels[y][x]=blend(pixels[y][x],v,std::min(215,(x-375)*8));
-            }
-        if(updates.external)text(416,407,0,blue,"M40 pack");
+        wash(304,489,487,46,bg,212);
+        if(updates.external)text(324,519,1,blue,"M40 pack");
         if(delayed){
-            text(-729,407,0,amber,"Delay +%d min   %02d:%02d UTC",updates.delay,
+            text(-770,519,1,amber,"Delay +%d min   %02d:%02d UTC",updates.delay,
                 int(updates.stamp/3600%24),int(updates.stamp/60%60));
             for(int i=k;i+1<count;i++){
                 if(track[i].mi*100>=updates.to || track[i+1].mi*100<=updates.from)continue;
-                line(82+track[i].x,60+track[i].y,82+track[i+1].x,60+track[i+1].y,3,amber);
+                line(track[i].x,track[i].y,track[i+1].x,track[i+1].y,3,amber);
             }
         }
     }
-    const int tx=track[count-1].x+82,ty=track[count-1].y+60;
-    ring(tx,ty,14,blue);
-    for(int a=0;a<4;a++)for(int b=0;b<4;b++)rect(tx+3*a-6,ty+3*b-6,3,3,(a+b)%2?white:bg);
-    int x=track[k].x+82,y=track[k].y+60;
-    ring(x,y,19,0x0066bc);
+    int tx=track[count-1].x,ty=track[count-1].y;
+    marker(tx,ty,16,0x058af6);dot(tx,ty,4,white);
+    int x=track[k].x,y=track[k].y;
+    marker(x,y,26,0x036ccc);
     int n=k;
     while(n<count-1 && track[n].mi-track[k].mi<.75)n++;
     double angle=atan2(track[n].y-track[k].y,track[n].x-track[k].x);
     if(n==k || t.scenario==Charging)dot(x,y,6,white);
-    else for(int i=0;i<=14;++i){
-        int a=x+int((9-i)*cos(angle)),b=y+int((9-i)*sin(angle));
-        line(a,b,a-int(i*.5*sin(angle)),b+int(i*.5*cos(angle)),1,white);
-        line(a,b,a+int(i*.5*sin(angle)),b-int(i*.5*cos(angle)),1,white);
+    else {
+        double dx=cos(angle),dy=sin(angle);
+        for(int j=-16;j<=16;j++)for(int i=-16;i<=16;i++){
+            double u=i*dx+j*dy,v=std::abs(j*dx-i*dy);
+            double edge=std::min((14-u)*.5-v,u+6-.42*v);
+            if(edge<=-.5)continue;
+            unsigned& pixel=pixels[y+j][x+i];
+            pixel=blend(pixel,white,unsigned(255*std::min(edge+.5,1.)));
+        }
     }
 }
 void route(const State& t,const Pack& p,const Energy& e){
     mapView(t);
-    double a=e.arrival(t.left()), miles=e.range()-t.left()-e.full()*e.reserve*.01;
-    unsigned col=a<e.reserve?amber:blue;
-    text(789,113,7,white,"Oxford");
-    text(-1243,110,5,white,"%.1f mi",t.left());
-    text(791,148,3,dim,t.left()==0?"Arrived":t.scenario==Charging?"If leaving now":"Via M40");
-    text(-1243,148,3,dim,"%d min",int(ceil(t.left()/54*60)));
-    divider(757,166,522);
-    text(791,204,3,dim,"Battery");
-    text(1031,204,3,dim,"On arrival");
-    value(785,275,9,white,p.soc,"%",0);
-    if(a<0)text(1028,264,5,amber,"Shortfall");
-    else value(1025,275,9,col,a,"%",0);
-    bar(791,294,449,15,p.soc,e.reserve,0x537893);
-    if(a>0)bar(791,294,int(449*a/100),15,100,-1,col);
-    rect(790+int(449*e.reserve/100),290,3,23,white);
-    if(a<0)text(790,357,4,amber,"Charge before departure");
-    else text(790,357,4,col,"%.1f mi %s reserve",fabs(miles),miles<0?"below":"above");
-    text(790,398,3,dim,"Range %.0f mi",e.range());
-    text(-1242,398,3,dim,"Reserve %d%%",t.reserve);
-}
-void row(int y,const char* label,double number,const char* unit,int decimals=1){
-    text(790,y,3,dim,"%s",label);
-    if(std::isfinite(number))text(-1242,y,4,white,"%.*f %s",decimals,number,unit);
-    else text(-1242,y,4,dim,"--");
-}
-void vehiclePage(const State& t){
-    sprite(vehicle,82,60);
-    int valid=0;double v[5];
-    for(int i=0;i<5;++i){v[i]=t.car.fields[i].fresh(t.now);valid+=std::isfinite(v[i]);}
-    text(116,397,5,white,"BMW i3");
-    text(-719,396,3,blue,"eDrive");
-    text(790,111,6,white,"Vehicle data");
-    const char* state=valid?"As reported by iDrive":t.car.connected?"Waiting for iDrive":"No vehicle connection";
-    text(791,145,1,valid?blue:amber,"%s",state);
-    divider(757,162,522);
-    for(int y=219;y<=360;y+=47)divider(784,y,463);
-    row(204,"Electric range",v[0]/1.609344,"mi",0);
-    row(251,"Reported charge",v[1],"%");
-    row(298,"Outside temperature",v[2],"\177C");
-    row(345,"Cabin temperature",v[3],"\177C");
-    row(392,"Mileage",v[4]/1.609344,"mi",0);
-}
-void battery(const State& t,const Pack& p,const Energy& e){
-    sprite(vehicle,82,60);
-    text(117,397,5,white,"%.1f%%",p.soc);
-    bar(252,375,285,16,p.soc,e.reserve,blue);
-    text(-716,397,5,white,"%.0f mi",e.range());
-    text(790,105,4,white,"Pack power");
-    text(-1245,104,2,p.kw()>0?mint:blue,"%s",p.kw()==0?"Idle":p.kw()>0?t.scenario==Charging?"Charging":"Regenerating":"Discharging");
-    value(786,164,8,p.kw()>0?mint:white,p.kw(),"kW");
-    text(-1242,162,1,dim,"Last 2 min");
-    for(int y=177;y<=267;y+=10) for(int x=791;x<1243;x+=6)rect(x,y,2,1,0x23394e);
-    for(int i=0;i<151;i++){
-        double s=t.seconds-(150-i)*.8;
-        if(s<0)continue;
-        double k=t.power(s);
-        int h=std::max(1,int(fabs(k)*1.13));
-        unsigned c=k>0?mint:blue;
-        for(int j=0;j<h;j++)
-            rect(791+i*3,227+(k>0?-1:1)*j,3,1,blend(0x112e43,c,40+152*j/h));
-        rect(791+i*3,227+(k>0?-1:1)*h,3,2,c);
-    }
-    rect(790,227,455,1,0x82919e);
-    divider(757,275,522);
-    divider(783,324,465);divider(783,368,465);
-    text(791,310,3,dim,"%.1f V",p.volts);
-    text(-1243,310,3,dim,"%+.1f A",p.amps);
-    text(791,353,3,dim,"Pack %.1f \177C",p.temp);
-    text(-1243,353,2,white,"%.1f to %.1f \177C",p.low,p.high);
-    text(791,398,3,dim,"Usable energy");
-    text(-1242,398,4,white,"%.1f / %.1f kWh",p.soc*.01*e.capacity,e.capacity);
-}
-
-void plan(const State& t,const Pack& p,const Energy& e){
-    double need=100*t.left()/e.full()+e.reserve, add=(need-p.soc)*e.capacity/100;
-    bool charging=t.scenario==Charging;
-    unsigned col=add>0?amber:blue;
-    text(121,113,4,dim,"London   >   Oxford");
-    text(118,178,7,charging?blue:col,"%s",charging?(p.soc>=80?"Target reached":"DC charging"):add>0?"Top-up needed":"Within range");
-    text(121,223,3,white,"%.1f miles at %.1f mi/kWh",t.left(),e.efficiency);
-    bar(122,263,580,23,p.soc,need,blue);
-    text(121,329,4,white,"Current  %.1f%%",p.soc);
-    text(-702,329,4,white,"Required  %.0f%%",ceil(need));
-    text(122,393,3,col,add>0?"%.2f kWh needed for route and reserve":"%.2f kWh above route and reserve",fabs(add));
-    text(790,114,6,white,"Energy budget");
-    divider(757,137,522);
-    divider(783,196,465);divider(783,243,465);
-    row(181,"Route energy",t.left()/e.efficiency,"kWh");
-    row(228,"Reserve",e.reserve,"% ",0);
-    row(275,"Held in reserve",e.reserve*e.capacity*.01,"kWh");
-    divider(757,302,522);
-    if(charging){
-        text(790,354,5,blue,"%d min to 80%%",int(ceil((t.duration()-t.seconds)/60)));
-        text(790,395,3,dim,"At a constant 43 kW");
+    const int arrival=minute(t.seconds+t.left()*3600/54);
+    const double charge=e.arrival(t.left());
+    title(Pin,"Oxford");
+    if(t.page==Overview){
+        text(917,246,9,white,"%02d:%02d",arrival/60%24,arrival%60);
+        text(1136,246,4,dim,t.left()<=0?"arrived":t.scenario==Charging?"if leaving now":"arrival");
+        text(920,299,4,dim,"%.1f mi   /   Via M40",t.left());
+        rect(906,330,408,1,0x354b64);
+        text(906,380,2,dim,"Range");text(-1314,380,3,white,"%.0f mi",e.range());
+        text(906,450,2,dim,"Battery");text(-1314,450,3,blue,"%.0f%%",p.soc);
     }else{
-        text(790,354,5,blue,"%.1f mi before reserve",e.safeMiles());
-        text(790,395,3,dim,"90%% battery health");
+        metric(t.left(),"mi",1);
+        if(charge>=0)chargeRow("On arrival",charge,charge<e.reserve);
+        else text(906,359,6,amber,"Charge before departure");
+        bottom(Clock,t.left()<=0?"Arrived":t.scenario==Charging?"If leaving now":"Arrival");
+        clockText(1304,452,3,arrival);
     }
+}
+void curveLine(int x,int y,int u,int v,int floor,unsigned c){
+    for(int i=x;i<u;i++){
+        int a=y+(v-y)*(i-x)/(u-x);
+        for(int j=a;j<floor;++j)
+            pixels[j][i]=blend(pixels[j][i],0x2ab8ff,154*(floor-j)/(floor-a));
+    }
+    line(x,y,u,v,2,c);
+}
+void point(int x,int y){
+    dot(x,y,11,0x081c35);dot(x,y,8,blue);dot(x,y,4,white);
+}
+void battery(const Trip& t,const Pack& p){
+    text(64,140,6,white,"Pack power");text(-776,138,2,dim,"Last 2 min");
+    for(int y=190;y<=460;y+=45)rect(67,y,710,1,0x29465f);
+    int px=0,py=0;
+    for(int i=0;i<=120;i++){
+        double sec=t.seconds-120+i;
+        if(sec<0)continue;
+        double k=t.power(sec);
+        int x=67+i*709/120,y=int(280-k*(t.scenario==Charging?2.2:5.0));
+        if(px)curveLine(px,py,x,y,460,0x40baff);
+        px=x;py=y;
+    }
+    rect(67,279,710,2,0x8bafca);
+    point(px,py);
+    text(68,498,1,dim,"-2 min");text(392,498,1,dim,"-1 min");text(-776,498,1,dim,"Now");
+    double kw=p.kw();
+    title(Cell,fabs(kw)<.05?"Idle":kw<0?"Discharging":t.scenario==Charging?"Charging":"Regenerating");
+    metric(kw,"kW",1,10);
+    chargeRow("Battery",p.soc);bottom(Thermo,"Pack");
+    text(-1304,452,3,white,"%.1f\177C",p.temp);
+}
+void charging(const Trip& t,const Pack& p){
+    int mins=int(ceil((t.duration()-t.seconds)/60));
+    text(71,146,7,white,mins?"DC charging":"Target reached");text(-772,146,3,blue,"CCS");
+    const unsigned frame=0x4d95cd;
+    rect(82,205,659,3,frame);rect(82,365,659,3,frame);
+    rect(82,205,3,163,frame);rect(738,205,3,163,frame);
+    rect(741,246,19,3,frame);rect(757,246,3,80,frame);rect(741,324,19,3,frame);
+    for(int i=0;i<24;i++){
+        int x=95+i*53/2;
+        double fraction=std::max(0.,std::min(1.,p.soc*.24-i));
+        int lit=int(std::lround(21*fraction));
+        rect(x,219,21,134,0x19334b);
+        rect(x,219,21,3,0x315471);
+        for(int j=0;j<134;j++)rect(x,219+j,lit,1,blend(0x09325c,0x34c6ff,195-j*185/134));
+        rect(x,219,lit,3,0xa5eeff);
+    }
+    text(85,448,6,white,"%.0f%% charged",p.soc);text(-745,448,4,dim,"80%% target");
+    title(Clock,"Time to 80%");
+    metric(mins,"min");
+    icon(Cell,905,326);text(954,357,4,white,mins?"Charging":"Complete");
+    text(-1314,359,7,white,"%.0f kW",p.kw());
+    level(906,382,406,p.soc);bottom(Flag,mins?"Ready at":"Reached at");
+    clockText(1304,452,3,minute(t.duration()));
+}
+void plan(const Trip& t,const Pack& p,const Energy& e){
+    double a=e.arrival(t.left()),miles=(a-t.reserve)*e.full()*.01;
+    bool low=miles<0;
+    text(65,142,7,white,"London to Oxford");text(-774,142,3,dim,"%.1f mi",t.left());
+    // The chart shares one linear charge scale with the adjustable reserve.
+    int left=70,right=768,base=443;
+    auto y=[&](double pct){return base-int(std::max(0.,pct)*2.9);};
+    int start=y(p.soc),end=y(a),mark=y(t.reserve);
+    curveLine(left,start,right,end,base,blue);
+    for(int x=70;x<769;x+=15)rect(x,mark,9,2,low?amber:dim);
+    point(left,start);point(right,end);
+    text(left,start-19,4,white,"%.0f%%",p.soc);
+    text(-765,end-19,4,low?amber:white,"%.0f%%",a);
+    text(339,mark-13,1,white,"%d%% reserve",t.reserve);
+    text(65,486,2,dim,"Departure");text(-769,486,2,dim,"Arrival");
+    title(Flag,low?"Below reserve":"Above reserve");
+    metric(fabs(miles),"mi",0,11,low?amber:white);
+    if(a<0)text(906,359,6,amber,"Charge before departure");
+    else chargeRow("On arrival",a,low);
+    bottom(Route,"Remaining");text(-1304,452,3,white,"%.1f mi",t.left());
 }
 void settings(const State& t){
-    const char* labels[]={"Scenario","Arrival reserve","Playback speed","Restart demo","Return"};
-    for(int i=0;i<5;++i){
-        int y=80+65*i;
-        if(i==t.menu)sprite(selection,111,y);
-        else divider(102,y+58,625);
-        text(141,y+38,4,white,"%s",labels[i]);
-        char a[48]={};
-        if(i==0)snprintf(a,sizeof a,"%s",cases[t.scenario]);
-        if(i==1)snprintf(a,sizeof a,"%d%%",t.reserve);
-        if(i==2)snprintf(a,sizeof a,"%dx",t.rate);
-        bool edit=t.editing && t.menu==i;
-        text(-694,y+38,3,i==t.menu?white:dim,edit?"<  %s  >":"%s",a);
+    const char* labels[]={"Route","Arrival reserve","Playback speed","Scenario","Restart demo"};
+    const int syms[]={Route,Cell,Clock,CarIcon,Flag};
+    for(int i=0;i<5;i++){
+        int y=101+82*i;
+        bool selected=t.menu==i;
+        if(selected){
+            for(int j=0;j<66;j++)wash(45,y+j,750,1,0x339dff,28+j/2);
+            for(int x=0;x<727;x++)rect(55+x,y+64,1,2,blend(0x156dff,0x8fe6ff,255*x/726));
+        }else rect(65,y+72,714,1,0x2f4661);
+        icon(syms[i],75,y+14,selected?blue:dim);
+        text(136,y+43,4,white,"%s",labels[i]);
+        char label[64];
+        switch(i){
+            case 0:snprintf(label,sizeof label,"London to Oxford");break;
+            case 1:snprintf(label,sizeof label,"%d%%",t.reserve);break;
+            case 2:snprintf(label,sizeof label,"%dx",t.rate);break;
+            case 3:snprintf(label,sizeof label,"%s",cases[t.scenario]);break;
+            default:snprintf(label,sizeof label,">");break;
+        }
+        text(-759,y+43,3,selected?blue:dim,selected&&t.editing?"<  %s  >":"%s",label);
     }
-    text(792,115,6,white,"Demo settings");
-    text(792,165,3,blue,"%s",t.editing?"Turn to adjust, press to save.":"Turn to select, press to open.");
-    divider(757,197,522);
-    text(792,247,3,white,"Journey, Battery and Energy plan");
-    text(792,283,3,white,"use simulated readings.");
-    text(792,342,3,dim,"Vehicle information only shows");
-    text(792,378,3,dim,"data received from iDrive.");
+    title(syms[t.menu],labels[t.menu]);
+    switch(t.menu){
+        case 0:
+            text(910,237,7,white,"London to Oxford");
+            text(910,296,4,dim,"54.2 mi via M40");break;
+        case 1:
+            metric(t.reserve,"%");
+            text(906,357,2,dim,"Equivalent range");
+            text(-1314,357,3,blue,"%.0f mi",t.capacity()*t.efficiency()*t.reserve/100);
+            break;
+        case 2:metric(t.rate,"x");break;
+        case 3:
+            text(910,250,8,white,"%s",cases[t.scenario]);
+            text(910,312,4,dim,"Simulated readings");break;
+        case 4:
+            text(910,240,6,white,"Reset elapsed time");
+            text(910,296,2,dim,"Keeps the selected reserve.");break;
+    }
+    rect(906,390,408,1,0x304963);
+    text(906,453,2,white,"%s",t.menu==0?"Press to open Journey.":t.menu==4?"Press to restart.":t.editing?"Turn to adjust. Press to save.":"Press to edit. Back to return.");
 }
 void draw(const State& t){
-    header(t);
+    sprite(chrome);
     if(t.page==Vehicle)vehiclePage(t);
     else if(t.page==Options)settings(t);
     else{
-        Pack p=t.sample();
-        Energy e={t.capacity(),t.efficiency(),p.soc,double(t.reserve)};
+        const Trip& active=t.active();
+        Pack p=active.sample();
+        Energy e={active.capacity(),active.efficiency(),p.soc,double(t.reserve)};
         if(!std::isfinite(p.soc)){
-            sprite(vehicle,82,60);
-            text(118,395,5,white,"BMW i3");
-            text(790,140,6,amber,"Battery signal lost");
-            divider(757,165,522);
-            text(792,217,3,white,"Range and arrival estimates are");
-            text(792,254,3,white,"unavailable until data returns.");
-            text(792,332,3,dim,"Choose a connected scenario");
-            text(792,368,3,dim,"in Options to resume.");
-        }else if(t.page==Journey)route(t,p,e);
-        else if(t.page==Battery)battery(t,p,e);
-        else plan(t,p,e);
+            sprite(vehicle);
+            text(57,495,6,white,"BMW i3");
+            text(910,192,7,amber,"Battery signal lost");
+            text(910,267,4,dim,"Range and arrival unavailable.");
+            text(910,340,2,white,"Choose a connected scenario");
+            text(910,376,2,white,"in Settings to resume.");
+        }else if(t.page==Journey || t.page==Overview)route(t,p,e);
+        else if(t.page==Battery)battery(active,p);
+        else if(t.page==Charge)charging(active,p);
+        else plan(active,p,e);
     }
-    footer(t);
+    header(t);
 }
 void input(State& t,int k){
     switch(k){
@@ -357,8 +448,8 @@ void input(State& t,int k){
         else if(t.demo())t.adjust(k==kHostKeyUp?1:-1);
         break;
     case 'o':t.options();break;
-    case kHostKeyTab:if(t.demo())t.change(1);else t.options();break;
-    case 'r':if(t.demo()){t.seconds=0;t.paused=false;}break;
+    case kHostKeyTab:if(t.demo())t.cycle(1);else t.options();break;
+    case 'r':if(t.demo())t.restart();break;
     case ' ':case kHostKeyReturn:t.press();break;
     }
 }
@@ -389,6 +480,7 @@ int main(int argc,char** argv){
     if(!ok)return 1;
     const char* files=getenv("NBT_FILES_DIR");
     updates.loadMap(files);
+    installLayer();
     uint64_t nextTraffic=0;
     State trip;
     CarData cds;
@@ -409,7 +501,7 @@ int main(int argc,char** argv){
     uint64_t last=monotonic_ms(),refresh=0,nextRead=0;
     while(!trip.quit && !life.stopping()){
         uint64_t now=monotonic_ms();
-        if(trip.demo())trip.step(std::min(250.,double(now-last))*trip.rate/1000.);
+        if(trip.demo())trip.active().step(std::min(250.,double(now-last))*trip.rate/1000.);
         last=now;
         life.tick(now,trip.demo()?"Wayline demo":"Wayline",nullptr);
         if(!life.is_check_mode()){
@@ -423,7 +515,7 @@ int main(int argc,char** argv){
             if(trip.car.connected && now>=nextRead && trip.page==Vehicle){
                 trip.car.poll(cds,now);nextRead=now+1000;refresh=0;
             }
-            if(files && trip.page==Journey && now>=nextTraffic){
+            if(files && (trip.page==Journey || trip.page==Overview) && now>=nextTraffic){
                 updates.traffic(files);nextTraffic=now+3000;refresh=0;
             }
             if(now>=refresh){
