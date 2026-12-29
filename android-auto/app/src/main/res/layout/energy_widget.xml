@@ -1,0 +1,26 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/ev_panel" android:orientation="horizontal"
+    android:gravity="center_vertical" android:paddingHorizontal="12dp" android:paddingVertical="4dp">
+    <LinearLayout android:orientation="vertical" android:gravity="center_vertical"
+        android:layout_width="wrap_content" android:layout_height="match_parent" android:minWidth="134dp">
+    <TextView android:id="@+id/energy_title" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:textColor="#A8C7FA" android:textSize="13sp" android:letterSpacing="0.02" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="10sp" android:autoSizeMaxTextSize="13sp"
+        android:includeFontPadding="false" android:singleLine="true" android:ellipsize="end" android:text="@string/widget_title" />
+    <TextView android:id="@+id/energy_value" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textColor="#F1F3F4" android:textSize="31sp" android:fontFamily="sans-serif-medium"
+        android:includeFontPadding="false" android:singleLine="true" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="18sp"
+        android:autoSizeMaxTextSize="31sp" android:autoSizeStepGranularity="1sp" android:text="@string/widget_idle"/>
+    <TextView android:id="@+id/energy_range" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:singleLine="true" android:includeFontPadding="false" android:textSize="15sp"
+        android:autoSizeTextType="uniform" android:autoSizeMinTextSize="11sp" android:autoSizeMaxTextSize="15sp"
+        android:autoSizeStepGranularity="1sp" android:ellipsize="end" android:textColor="#E6E9EE" android:visibility="gone"/>
+    <TextView android:id="@+id/energy_sub" android:layout_width="wrap_content"
+        android:autoSizeTextType="uniform" android:autoSizeMinTextSize="11sp" android:autoSizeMaxTextSize="15sp" android:autoSizeStepGranularity="1sp" android:layout_height="wrap_content"
+        android:textColor="#C4C7C5" android:textSize="15sp" android:includeFontPadding="false" android:singleLine="true"
+        android:ellipsize="end" android:text="@string/widget_wait" />
+    </LinearLayout>
+    <ImageView android:id="@+id/energy_car" android:layout_width="0dp" android:layout_weight="1"
+        android:layout_height="match_parent" android:layout_marginStart="6dp" android:scaleType="fitCenter"
+        android:contentDescription="@null" android:importantForAccessibility="no"/>
+</LinearLayout>

@@ -1,15 +1,17 @@
 # Getting started in the parked i3
 
-This guide covers Wayline NBT 0.5.0 and Wayline Android 0.76. Use the **Core** kit for NBT Manager 0.43.0. The **Full** kit requires a Manager with bridge 1.26 and a diagnostic-capable runner, as in 0.57.2. [Compare the editions](Compatibility.md) before installing. The NBT app is read-only with respect to the car. A media key may affect the phone's player. The controls never write to the battery, pressure sensors or climate system.
+This guide covers Wayline NBT 0.5.3 and Wayline Auto 0.78. For the head unit feed, follow [Android Auto and iDrive](AndroidAuto.md). Use the **Core** kit for NBT Manager 0.43.0. The **Full** kit requires a Manager with bridge 1.26 and a diagnostic-capable runner, as in 0.57.4. See the [first real-data test](ParkedTest.md). [Compare the editions](Compatibility.md) before installing. The NBT app is read-only with respect to the car. A media key may affect the phone's player. The controls never write to the battery, pressure sensors or climate system.
 
 ## Where to install each file
 
 | File | Where it goes |
 | --- | --- |
 | Desktop-Source ZIP | On Windows extract everything, open Wayline-i3 and double-click Launch Wayline.cmd with WSLg. No car setup required |
+| Wayline-i3-0.5.3-Auto-0.78-Parked.zip | Extract and open START.html for Full, the public key and the live Android APK. Check for bridge 1.26. The map ZIP is separate |
 | EVO ZIP | Extract it. On a phone paired to Manager, import the public key and the single .nbt file following INSTALL.txt |
 | Wayline-UK-20261227.zip | Keep it zipped. After installation, import into Wayline's Files using the [map instructions](Maps.md) |
-| Wayline-0.76-NBT-debug.apk | Optional Android test companion. Verify its hash and tap the file in your phone's file manager. Leave Play Protect enabled. If Android refuses an update, keep the installed copy and its data |
+| Wayline-0.78-Auto-debug.apk or the identical Auto-rotary APK in the Live i3 ZIP | Android phone and desktop host tests. For real projection use a [trusted distribution channel](https://developer.android.com/training/cars/testing) |
+| Wayline-0.76-NBT-debug.apk | Earlier companion with an optional phone reader. Keep this feature off for the head unit feed. |
 
 First check **Media/Radio → App Manager** in the i3. A stock car needs the [Foundry installation and pairing steps](https://nbtfoundry.github.io/install.html) before it can receive a private package. The first install changes head unit software and carries a risk of failure. Use the [current installer](https://github.com/NBTFoundry/installer/releases). Its [0.16.0 release notes](https://github.com/NBTFoundry/installer/releases/tag/v0.16.0) explain why an older method was withdrawn. Leave beta releases off for Core. The phone's [NBT Manager app](https://play.google.com/store/apps/details?id=org.nbtfoundry.manager) does the installation. The Wayline companion handles data after that.
 
@@ -42,7 +44,7 @@ To see the controls in the car, open **OPTION → How to use** and press to step
 2. Press the dial. Turn one step to preview **Arrow** or **BMW i3**.
 3. Press to commit. **BACK** instead cancels the change. Press **BACK** to leave Settings.
 
-The choice is stored locally. The blue arrow replaces the model in perspective and in the highlighted lane. North up uses the direction along the route when known. With no reliable direction, a dot avoids inventing a heading. Vehicle and Tyres keep their illustrations.
+A new installation uses the arrow. The optional dark blue i3 uses the high-angle Android Auto artwork. The choice is stored locally. The blue arrow replaces the model in perspective and in the highlighted lane. North up uses the direction along the route when known. With no reliable direction, a dot avoids inventing a heading. Vehicle and Tyres keep their illustrations.
 
 ### Enter a destination with no touchscreen
 
@@ -51,12 +53,16 @@ The choice is stored locally. The blue arrow replaces the model in perspective a
 3. Tilt right for up to five matches. Turn to select **OX1 1AB**. Tilt right again for the map pin. Turn to zoom. BACK returns to the results. The point is a postcode location, so check the road and entrance.
 4. Press on the result or pin to ask Android for a review or a route. The desktop example stops at the local pin. A fresh stationary car position and the separate phone preview permission are required for dial-only route acceptance.
 
-**BMW destination** reuses coordinates if the head unit publishes a final destination. BMW's own text entry and voice interface can be used to set that destination first. Wayline receives no handwriting strokes or BMW voice transcripts through the basic controller API. The application blocks text actions on detected movement. Missing speed cannot prove the car is parked.
+**BMW destination** reuses coordinates if the head unit publishes a final destination. BMW's own text entry and voice interface can be used to set that destination first. Wayline receives no handwriting strokes or BMW voice transcripts through the basic controller API. Park before entering text. A fresh zero-speed reading from the car is required. Entry pauses if speed becomes stale or unavailable. Zero speed alone cannot establish Park.
+
+## Read the i3 battery from Android Auto
+
+Pair once using the steps below. Leave **Phone battery** off on iDrive. With Full, allow **Diagnostics** for SME battery and tyre information where available. Once iDrive reports a fresh zero speed, press **OPTION → Send car data** to start a two-hour session. Check the time left in Settings. Press again to stop sharing, even if the speed signal has dropped. Then in Wayline Auto on the phone choose **BMW iDrive → Read from iDrive**. If the car only supplies the hybrid CDS channel, compare its scale with the dashboard at several charge levels before enabling it for predictions. If it matches, use **OPTION → BMW CDS level** and press twice in the parked car, then **Verify BMW CDS percentage** on the paired phone. These are independent choices. Press **BMW CDS level** again to withdraw consent. Direct SME values take priority. See the [phone and car test checklist](AndroidAuto.md).
 
 ## Set up the phone
 
 1. Install the signed Wayline app on iDrive using INSTALL.txt. Import the [map pack](Maps.md) for local roads and postcodes. Wayline can display a route line separately from the road layer.
-2. The optional Android build uses package `dev.wayline`, version code 76, Android 8.0 or newer. It uses the development signing certificate. If Android reports a signature conflict, keep the existing install and its data. Use a matching build or a separate test device. The NBT Manager phone app and Wayline Android have different roles.
+2. The separate Wayline Auto build uses package `dev.wayline.autopreview`, version code 78, Android 8.0 or newer. It uses the development signing certificate. If Android reports a signature conflict, keep the existing install and its data. Use a matching build or a separate test device. The NBT Manager phone app and Wayline Android have different roles.
 3. Join the car's existing Wi-Fi network. Permit location access while setting up Wayline. Android may hide Wi-Fi identity if precise location or location services are off. Keep internet access over mobile data available for searches and routing. Keep the vehicle and phone clocks correct.
 4. In Android Wayline settings open **BMW iDrive**. Choose **Wi-Fi Direct** or the **Car hotspot** you are actually using. Open the phone-pairing prompt on the car's Manager. In Wayline choose **Pair with iDrive → Request code**. Check all six digits match on the two devices before confirming on the car. Choose **Check confirmation** and **Check Files access**. This takes its own phone slot.
 5. Automatic transfer starts disabled. Choose only the permissions needed below. **Forget this car** removes this device's Wayline key. Remove the matching entry in the car separately. Changing networks can require pairing again.
@@ -71,7 +77,7 @@ Wayline confines the Manager requests to the selected local network and checks i
 | Send current route | A manual route and report snapshot with the phone paired | Reports expire. A manual snapshot alone does not keep progress or traffic current |
 | Save route ZIP | Export a phone plan and import the ZIP in the Manager's Files page for Wayline, or by USB | No automatic updates. Use car GPS where available |
 | Allow search and music controls | Type an address with the dial while the BMW iDrive page is open on Android. Review the chosen point on the phone | The search uses the Android geocoder. Results vary by provider |
-| Allow dial route previews | With no active phone trip, keep the BMW iDrive page open. Press the pin on iDrive and wait for a proposed route. Check it and press again to accept | One direct OSRM preview with no planned charging, automatic rerouting or live updates. BACK rejects it |
+| Allow dial route previews | With no active phone trip, keep the BMW iDrive page open. Press the pin on iDrive and wait for a proposed route. Check it and press again to accept | Uses the saved Android vehicle profile. Check capacity and efficiency on the preview. One direct OSRM route with no planned charging, automatic rerouting or live updates. BACK rejects it |
 
 For the richest trip, plan on the phone and use automatic transfer. Route changes replace one of three route slots. **Settings → Stored routes → Latest** resumes automatic selection after a manual selection or dial preview. A dial preview lasts for the current session. It is checked against the outstanding request, endpoints, time and a fresh stationary position. The origin and destination must be inside the supported UK-region bounding box. Results expire and previews are never silently accepted.
 
@@ -79,7 +85,7 @@ Automatic updates use phone progress when appropriate, alongside the vehicle pos
 
 ## Use a phone OBD reader with either edition
 
-This is optional. Core does not have a direct diagnostic channel. Both editions can display existing measurements from Wayline Android using a compatible adapter. Enable only one reader.
+**Legacy direction, only for Wayline Android 0.76.** Skip this section for Wayline Auto 0.78. Native Wayline can still receive data from an earlier phone with an adapter. Phone battery and Send car data are mutually exclusive. Enable only one reader.
 
 1. With the car parked, stop native diagnostics in Wayline NBT. Pair the Android companion as above. Keep any other diagnostic readers off.
 2. In **Wayline Android → BMW iDrive → Share phone OBD readings**, approve the session. On the head unit open **OPTION → Phone battery** and press to allow reception. The heading changes to **PHONE OBD**. Each end has its own two-hour limit. This is independent of automatic route transfer.

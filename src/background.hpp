@@ -10,7 +10,7 @@ namespace bridge {
 // is anonymous only, and its sockets are reserved for Manager channels. Use
 // bounded local records, replaced atomically, with a short-lived UI lease.
 // They are private to the application and never imported over Files.
-enum Action {Connect,Present,Enable,Disable,Clear,Handset,AllowRelay,StopRelay,Disconnect};
+enum Action {Connect,Present,Enable,Disable,Clear,Handset,AllowRelay,StopRelay,Disconnect,AllowShare,StopShare};
 struct Command {
     uint64_t instance,viewer,when;
     uint32_t action,sequence;
@@ -30,6 +30,8 @@ struct Reply {
     double kwh;
     uint64_t lastPositive,start;
     ReadingPoint tail[8];
+    uint32_t sharing;
+    uint64_t shareUntil;
     uint32_t phoneMode; // 0 unavailable, 1 off, 2 phone meter for this session
 };
 template<class T> bool write(const char* dir,const char* file,const T& p){

@@ -16,7 +16,7 @@ try:
         pin=phone.stdout.readline().strip()
         request=t.command('PHONE STATUS').split('\t')
         if not(pin.isdigit() and len(pin)==6 and request[:2]==['PHONE','pair']
-                and request[3]=='Wayline Android' and request[4]==pin):
+                and request[3]=='Wayline Auto' and request[4]==pin):
             phone.kill()
             raise ValueError('Local fixture pairing code not confirmed')
         assert t.command('PHONE YES '+request[2])=='OK paired'

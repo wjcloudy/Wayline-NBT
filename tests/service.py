@@ -18,6 +18,7 @@ with tempfile.TemporaryDirectory() as d:
     packets=[]
     problems=[]
     charging=False
+    moving=True
     stop=threading.Event()
     bus,child=socket.socketpair(socket.AF_UNIX,socket.SOCK_DGRAM)
     page=(root/'page').open('w+b')
@@ -60,7 +61,7 @@ with tempfile.TemporaryDirectory() as d:
         seq=0
         while not stop.is_set():
             seq+=1
-            for name,value in [('sensors.temperatureExterior',8),('driving.speedActual',0 if charging else 88),
+            for name,value in [('sensors.temperatureExterior',8),('driving.speedActual',88 if moving else 0),
                                ('driving.displayRangeElectricVehicle',156),('sensors.temperatureInterior',20),
                                ('driving.odometer',48123)]:
                 tmp=root/'scratch'
@@ -83,12 +84,18 @@ with tempfile.TemporaryDirectory() as d:
         p=(store/'readings.wlb').read_bytes()
         assert p[:4]==b'WLB2' and int.from_bytes(p[4:8],'little')==zlib.crc32(p[8:])
         return p
+    def latest():
+        raw=(root/'page').read_bytes()
+        return raw[raw.rfind(b'title\tWayline'):].decode('ascii','replace') if raw else ''
+    def share_menu():
+        for _ in range(3):key('Up')
+        time.sleep(.25)
     def enabled():return struct.unpack_from('<I',snapshot(),44)[0]
     def capture(name):
         time.sleep(.39)
         frame=ImageGrab.grab(xdisplay=os.environ['DISPLAY']).crop((0,0,1440,540))
         assert frame.getcolors(300) is None
-        frame.save(('build/arm-' if arm else 'previews/')+name+'.png')
+        frame.save(('build/arm-' if arm else os.environ.get('WAYLINE_PREVIEWS','previews')+'/')+name+'.png')
         return frame
     threads=[threading.Thread(target=fn,daemon=True) for fn in (emulate,report)]
     for th in threads:th.start()
@@ -104,8 +111,17 @@ with tempfile.TemporaryDirectory() as d:
         assert not enabled() and not packets
         key('o')
         time.sleep(.3)
+        assert 'Wayline EV1' not in latest()
+        share_menu()
+        key('Return')
+        time.sleep(.65)
+        assert 'Wayline EV1' not in latest() and not enabled() and not packets
+        moving=False
+        time.sleep(1.1)
+        for _ in range(3):key('Down')
         key('Return')
         wait_for(enabled)
+        moving=True
         wait_for(lambda:len(set(packets))==9)
         wait_for(lambda:packets.count(0xdd69)>=2)
         time.sleep(1)
@@ -121,11 +137,35 @@ with tempfile.TemporaryDirectory() as d:
         assert server.poll() is None and len(packets)>before+3
         assert not (store/'readings.wlb').exists()
         print('PASS background reads while the display process is absent, no snapshot churn')
+        moving=False
         charging=True
         time.sleep(15)
         app=viewer()
         assert enabled()
         wait_for(lambda:(store/'session.wlb').exists())
+        key('o')
+        share_menu()
+        capture('send-data')
+        key('Return')
+        wait_for(lambda:' S 673 ' in latest() and '2250 14' in latest(),9)
+        assert '1560 80 36924 1113' in latest() and 'Wayline LS1' in latest(),latest()
+        assert ' 15 ' in latest() and '48123' not in latest() and 'GPS' not in latest()
+        capture('sharing')
+        close(app)
+        t=latest()
+        wait_for(lambda:' S 673 ' in latest() and latest()!=t)
+        assert not (store/'readings.wlb').exists()
+        print('PASS HU to phone page continues with the native screen closed')
+        if not arm:
+            Path('build/link').mkdir(exist_ok=True)
+            Path('build/link/head-unit.txt').write_text('COMPANION\tready\n'+latest())
+        app=viewer()
+        key('o')
+        share_menu()
+        key('Return')
+        wait_for(lambda:'Wayline EV1' not in latest())
+        assert 'Wayline TY1' not in latest() and 'Wayline LS1' not in latest() and enabled()
+        key('o')
         assert (store/'session.wlb').stat().st_size>32
         for _ in range(4):key('Right')
         charge=capture('session-bridge')
@@ -152,7 +192,7 @@ with tempfile.TemporaryDirectory() as d:
         server=start_server()
         app=viewer()
         time.sleep(1)
-        assert not enabled() and len(packets)==n
+        assert not enabled() and len(packets)==n and "Wayline EV1" not in latest()
         close(app)
         assert not problems,problems
         if arm:print("PASS ARM service and x86 desktop viewer")

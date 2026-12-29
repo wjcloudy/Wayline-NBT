@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Wayline Auto · Parked i3 test</title>
+<style>
+:root{color-scheme:dark;background:#121416;color:#f1f3f4;font:17px/1.52 "Segoe UI",system-ui,sans-serif;--blue:#a8c7fa;--soft:#c4c7ca;--line:#42474e}
+*{box-sizing:border-box}body{margin:0}main{width:min(940px,92%);margin:auto;padding:22px 0 48px}
+header,nav{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px}
+header{padding:0 0 16px;border-bottom:1px solid var(--line)}
+header b{font-size:20px;letter-spacing:-.7px;font-weight:600}
+header small{margin-left:auto;color:var(--soft)}header svg{width:25px}
+h1,h2,h3,p,ul,ol,figure{margin:0}h1,h2,h3{font-weight:560;letter-spacing:-.035em;line-height:1.15}
+h1{font-size:clamp(32px,6vw,54px);margin:30px 0 14px}h2{font-size:clamp(24px,4vw,31px);margin:32px 0 12px}
+h3{font-size:20px}p,li,figcaption,footer{color:var(--soft)}
+strong,b{color:#f4f6f8;font-weight:600}p{max-width:79ch}p+p{margin-top:12px}
+nav{margin:20px 0;gap:8px}a{color:var(--blue);text-underline-offset:4px;overflow-wrap:anywhere}
+nav a{display:inline-block;border:1px solid #586271;text-decoration:none;border-radius:22px;padding:8px 15px;font-size:15px}
+nav a:first-child{color:#102c47;background:var(--blue);border-color:var(--blue);font-weight:600}
+a:focus-visible,summary:focus-visible{outline:3px solid var(--blue);outline-offset:4px}
+section,aside{border-radius:24px;background:#202326;padding:clamp(17px,3.5vw,27px);margin-top:15px}
+section h2{margin:0 0 12px}section h3{margin:18px 0 7px}
+aside{border-radius:17px;border-left:4px solid #81c995;background:#192b26}
+aside strong{color:#9ce2b4}
+ol,ul{padding-left:25px}li+li{margin-top:10px}li::marker{font-weight:620;color:var(--blue)}
+figure{margin:24px 0 20px}img{width:100%;height:auto;display:block;border-radius:14px}
+figcaption{font-size:14px;margin-top:9px}
+small,footer{font-size:14px}code{font: .88em/1.4 Consolas,monospace;overflow-wrap:anywhere;color:#d1e2ff}
+details{padding:15px 0;border-bottom:1px solid var(--line)}
+summary{cursor:pointer;color:var(--blue);font-weight:550}details p{margin-top:9px}
+footer{margin-top:26px}section,details{scroll-margin-top:15px}
+@media(max-width:550px){header small{width:100%;margin-left:0}body{font-size:16px}section{border-radius:18px}nav a{padding:7px 12px}}
+</style>
+</head>
+<body>
+<main>
+<header><svg viewBox="0 0 28 30" aria-hidden="true"><path fill="#a8c7fa" d="m14 1 13 27-13-6-13 6Z"/><path fill="#588ac8" d="M14 1v21l13 6Z"/></svg><b>Wayline Auto</b><small>BMW i3 · NBT EVO · Private test 0.78</small></header>
+<h1>Check the live battery feed</h1>
+<p>Keep the car parked. Wayline Full runs the data service on the BMW. Wayline Auto reads it over car Wi-Fi on your Pixel. Foundry’s Android Auto receiver displays the phone app on iDrive. The OBD port stays empty.</p>
+<nav aria-label="Test routes"><a href="#pair">Pair the phone</a><a href="#dash">BMW display</a><a href="#laptop">Laptop display</a><a href="#checks">Checks</a></nav>
+<section id="install">
+<h2>Choose the phone install first</h2>
+<p><strong>BMW display</strong> · Use Google Play Internal App Sharing or an internal test track. Choose this first if you have access. Google re-signs internal sharing downloads, so moving from a direct install can require reinstalling the app and pairing it again. Android Auto’s unknown-sources switch excludes this navigation app.</p>
+<p><strong>Phone or Google Desktop Head Unit</strong> · Install the <a href="dhu/Wayline-0.78-Auto-rotary-debug.apk">Wayline Auto test APK</a> on the Pixel. The separate Wayline SIM app has no car connection.</p>
+<p><small>Package <code>dev.wayline.autopreview</code>. Check the installed head unit version in Manager. For this test use Wayline Full 0.5.3.</small></p>
+<details><summary>Private Play installation</summary>
+<p>An authorised Play Console uploader can use the enclosed debug APK for <a href="https://support.google.com/googleplay/android-developer/answer/9844679?hl=en-GB">Internal App Sharing</a>. Restrict the download to your tester account. In Play Store settings, open About, tap Play Store version seven times, then enable Internal app sharing. Open the private link with the approved Google account. Check listing and test-track access if the download is unavailable.</p>
+<p>No file has been uploaded to Play. See <a href="https://developer.android.com/training/cars/testing#test-real-vehicles">Google’s real-vehicle testing instructions</a>.</p></details>
+</section>
+<section id="pair">
+<h2>Pair Wayline Auto with the i3</h2>
+<ol>
+<li>Start native <strong>Wayline Full</strong> in App Manager. Stop any other diagnostic reader. Leave <strong>Phone battery</strong> off. Select <strong>OPTION → Diagnostics</strong>. Check for <strong>Reading</strong> and <strong>Background / Until service stops</strong>. Compare charge with BMW.</li>
+<li>Wait for fresh zero speed. Choose <strong>OPTION → Send car data</strong> and check for Sharing. Use a trusted network. All approved Manager phones with Companion access may read the page for up to two hours. Requests are signed and the local HTTP response is unencrypted.</li>
+<li>Exit the viewer with <strong>MENU</strong>. Keep the service running. Join the car’s Wi-Fi. When testing wireless projection, use the same Wi-Fi network throughout. USB alone carries no Wayline vehicle feed.</li>
+<li>In Wayline Auto on the Pixel, open <strong>Settings → BMW iDrive</strong>. Enable location services, allow precise location and choose <strong>Wi-Fi Direct</strong> or <strong>Car hotspot</strong> to match the car. Keep both clocks accurate.</li>
+<li>Open <strong>App Manager → Settings → Pairing → Add Phone</strong>. In Wayline Auto tap <strong>Pair with iDrive → Request code</strong>. Compare all six digits, approve on the car, then tap <strong>Check confirmation</strong>. This uses a separate pairing slot from NBT Manager.</li>
+<li>Choose <strong>Read from iDrive</strong>. Leave automatic trip transfer off for this test. No destination, traffic key, map import or extra phone service is required.</li>
+</ol>
+</section>
+<aside><p><strong>Live iDrive · SME</strong> means a recent percentage from the battery controller. Check it against BMW. A generic CDS value needs separate verification at several charge levels. Dashes mean unavailable.</p></aside>
+<section id="dash">
+<h2>Use the BMW display</h2>
+<ol>
+<li>Check the <a href="https://nbtfoundry.github.io/android-auto.html">Foundry Android Auto receiver</a> is installed in Manager. Start it on iDrive and connect the Pixel. While parked, check that Wayline Auto’s phone setup page still updates during ordinary projection. This check also works with Google Maps on the BMW screen.</li>
+<li>With a trusted install, open <strong>Wayline Auto</strong> in Android Auto’s launcher. Turn the controller and press to select <strong>Journey and battery → Battery → Driving range</strong>. Compare the BMW and phone readings.</li>
+<li>During guidance, use the battery icon for range and the lightning bolt for chargers. Use Back to return. You can open Battery without starting a trip. Parked cell, tyre and charging details need fresh stationary GPS speed and live readings. Charging also needs sustained positive pack power.</li>
+</ol>
+</section>
+<figure><img src="../previews/auto/media/navigation-1440.png" width="1440" height="540" alt="Default arrow, speed limit and charge at the beginning of a simulated M40 delay"><figcaption>Wayline Auto 0.78 map surface. Android Auto adds the turn card, arrival time and controls. Speed, traffic and battery readings here are simulated.</figcaption></figure>
+<figure><img src="../previews/dhu/aa-hubhigh.png" width="1440" height="540" alt="Wayline battery and range menu beside the navigation map"><figcaption>Earlier 0.77 example on Google’s Desktop Head Unit with a Pixel 7 Pro and simulated readings.</figcaption></figure>
+<section id="laptop">
+<h2>Use the laptop display</h2>
+<p>This lets you try the Android Auto interface using the parked car’s readings before Play distribution. Keep the phone connected to the car’s Wi-Fi and use the laptop as the only projection receiver.</p>
+<h3>On this Windows PC</h3>
+<ol>
+<li>End the replay with <strong>Stop Wayline SIM.cmd</strong> in the original project. Disconnect any other projection session. Keep the native Wayline service awake. Check the phone has <strong>Live iDrive · SME</strong>.</li>
+<li>Connect the Pixel by USB to your trusted laptop, authorise USB debugging and start the head unit server in Android Auto developer settings.</li>
+<li>On the original PC, double-click <strong>Start Wayline Auto Live.cmd</strong> in the project folder. It can use the copy of Google’s desktop receiver already there. On a second PC, use the extracted kit with the SDK setup below. Select <strong>Wayline Auto</strong>. Avoid Wayline SIM and simulated navigation. Use 1 and 2 to turn, arrow keys to nudge, Enter to select and Backspace to return.</li>
+<li>Type <code>quit</code> in the desktop console to finish. Stop the head unit server on the Pixel and disable debugging if no longer needed.</li>
+</ol>
+<details><summary>Using another Windows laptop</summary><p>Install Python 3.9+ and Google’s <a href="https://developer.android.com/training/cars/testing/dhu">Desktop Head Unit</a> and SDK Platform Tools. Set <code>ANDROID_HOME</code> to the Android SDK directory if needed. The launcher discovers standard SDK locations or the original project’s DHU. The kit excludes Google’s tools and the replay. It never installs an app or starts a Linux simulator.</p></details>
+</section>
+<h2 id="checks">Confirm what works</h2>
+<details open><summary>Check that the feed stays live</summary><p>Watch for updates for at least 15 seconds after switching away from native Wayline. During an Android Auto session the phone reader can continue with its settings closed. In Manager’s <strong>Car → Wayline → Phone page</strong>, the first number following <code>Wayline EV1</code> should advance. The next letter is S for SME, C for CDS or X for unavailable.</p></details>
+<details><summary>Readings disappear when projection starts</summary><p>Check that the Wayline row still shows Service running. Compare Wi-Fi mode and network with the one used during pairing. Check precise location, the clock, and Send car data. An available phone page with no direct battery percentage suggests a vehicle-side reading problem.</p></details>
+<details><summary>Wayline is absent from the BMW launcher</summary><p>Check that the receiver projects other apps, the install came from an eligible Play source, and Wayline Auto is enabled in Android Auto’s launcher settings. A directly installed debug APK is for phone and desktop tests.</p></details>
+<details><summary>Finish the parked test</summary><p>Turn off Send car data. After the last valid page, live estimates should clear within about seven seconds. Turn off Diagnostics and phone reading and stop the service in Manager. Re-enable consent after a service restart.</p></details>
+<footer>Development build for parked checks. Real i3 gateway access, wireless projection and a Play installation have yet to be validated. Use the BMW instruments for vehicle decisions.</footer>
+</main>
+</body>
+</html>

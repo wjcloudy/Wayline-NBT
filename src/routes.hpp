@@ -73,7 +73,7 @@ struct Route:Envelope {
            count<2||count>MaxPoints||nTurns<1||nTurns>MaxTurns||nLanes>MaxLanes||
            !length||length>5000000||!seconds||seconds>604800||
            capacity<10||capacity>50||efficiency<1||efficiency>8||
-           reserve>60||target<5||target>100)return false;
+           reserve>100||target<5||target>100)return false;
         for(unsigned i=0;i<count;i++){
             Vertex& v=line[i];
             v.p=Geo::read(b);v.m=b.u32();
@@ -252,7 +252,8 @@ struct RouteBook {
     uint32_t seenFeed=0,rev=0;
     double progress=0;
     int64_t utc=0;
-    uint64_t fixAt=0,lastGPS=0;
+    uint64_t fixAt=0,lastGPS=0,reacquireAt=0;
+    double reacquireAtMetres=0;
     uint32_t phoneStamp=0;
     unsigned levelCode=255;
     double phoneLevel()const{
@@ -268,7 +269,7 @@ struct RouteBook {
         return active()&&matched&&!off&&!waiting&&fixAt&&now>=fixAt&&now-fixAt<8000;
     }
     void reset(){
-        progress=0;fixAt=0;lastGPS=0;phoneStamp=0;levelCode=255;off=phone=matched=waiting=false;
+        progress=0;fixAt=0;lastGPS=0;reacquireAt=0;phoneStamp=0;levelCode=255;off=phone=matched=waiting=false;
         seenFeed=0;feeds[feedFront].id=0;++rev;
     }
     static const char* name(int slot){
@@ -366,17 +367,33 @@ struct RouteBook {
         }
     }
     void locate(const Fix& f,uint64_t now){
-        if(!active()||!f.valid(now)||f.at==lastGPS)return;
+        if(!active()||!f.valid(now)||f.at<=lastGPS||(matched&&f.at<fixAt))return;
         lastGPS=f.at;
-        double away=0;
-        bool recent=fixAt&&now>=fixAt&&now-fixAt<15000;
         Geo point=Geo::degrees(f.lon,f.lat);
-        double from=recent?std::max(0.,progress-55):0.;
-        double to=recent?progress+125+double(now-fixAt)*.06:active()->length;
-        double m=active()->match(point,from,to,away);
-        if(away>65){off=true;phone=false;return;}
-        if(recent&&m<progress-25){off=true;phone=false;return;}
-        progress=recent?std::max(progress,m):m;
+        const Route& r=*active();
+        const bool known=matched&&fixAt;
+        uint64_t elapsed=known?f.at-fixAt:0;
+        // Prefer continuity after a tunnel. A parallel carriageway is often
+        // closer than the correct part of an out-and-back itinerary.
+        double from=known?std::max(0.,progress-55):0.;
+        double to=known?progress+90+std::min<uint64_t>(20000,elapsed)*.055:r.length;
+        if(!known&&!manual&&point.metres(r.line[0].p)<75)
+            to=std::min(to,240.);
+        double away=0,m=r.match(point,from,to,away);
+        if(known&&away>65&&elapsed>20000){
+            // A genuine long outage can end well outside the local window.
+            // Confirm a plausible new position on two distinct fixes.
+            m=r.match(point,from,progress+90+elapsed*.055,away);
+            if(away<=65){
+                if(!reacquireAt||f.at-reacquireAt>6500||fabs(m-reacquireAtMetres)>85+.055*(f.at-reacquireAt)){
+                    reacquireAt=f.at;reacquireAtMetres=m;off=true;phone=false;return;
+                }
+                if(f.at-reacquireAt<700)return;
+            }
+        }
+        reacquireAt=0;
+        if(away>65||(known&&m<progress-25)){off=true;phone=false;return;}
+        progress=known?std::max(progress,m):m;
         matched=true;off=false;phone=false;fixAt=f.at;
         if(!current(phoneStamp,utc,10))waiting=false;
     }
@@ -402,8 +419,12 @@ struct RouteBook {
         if(m==0xffffff){waiting=true;levelCode=255;return true;}
         waiting=false;
         if(lastGPS && now>=lastGPS && now-lastGPS<5000)return false;
-        if(matched&&now>=fixAt&&now-fixAt<12000&&(m<progress-50||m>progress+180+.06*(now-fixAt)))return false;
-        progress=m;matched=phone=true;off=false;fixAt=now;return true;
+        // The event clock is the GPS acquisition, not its delivery. Never
+        // give a delayed sample a new eight-second guidance lifetime.
+        uint64_t age=uint64_t(wall-stamp)*1000,measured=now>age?now-age:1;
+        if(matched&&(measured<fixAt||m<progress-50||m>progress+150+.055*(measured-fixAt)))return false;
+        progress=matched?std::max(progress,double(m)):double(m);
+        matched=phone=true;off=false;fixAt=measured;reacquireAt=0;return true;
     }
 };
 }

@@ -1,10 +1,10 @@
 const char* const names[]={"Diagnostics","Arrival reserve","Charge target","Stored routes",
-    "Pressure units","Speed band","Display","Map marker","Map files","Clear learning","Phone battery","How to use"};
+    "Pressure units","Speed band","Display","Map marker","Map files","Clear learning","BMW CDS level","Send car data","Phone battery","How to use"};
 const char* const modes[]={"Route","Arrival reserve","Playback speed","Scenario","Map marker","Restart demo","How to use"};
-const int settingsIcons[]={CarIcon,Flag,Plug,RouteIcon,CarIcon,Graph,Tiles,Nav,Pin,Sliders,Cell,Tiles};
+const int settingsIcons[]={CarIcon,Flag,Plug,RouteIcon,CarIcon,Graph,Tiles,Nav,Pin,Sliders,Cell,CarIcon,Cell,Tiles};
 const int demoIcons[]={RouteIcon,Cell,Clock,CarIcon,Nav,Flag,Tiles};
 void settingLabel(const State& t,int i,char* dst,size_t size){
-    if(i==(t.demo?6:int(Guide))){snprintf(dst,size,"%d / 5",t.guide+1);return;}
+    if(i==(t.demo?6:int(Guide))){snprintf(dst,size,"%d / 6",t.guide+1);return;}
     if(t.demo){
         switch(i){
         case 0:snprintf(dst,size,"London to Oxford");break;
@@ -17,6 +17,11 @@ void settingLabel(const State& t,int i,char* dst,size_t size){
         return;
     }
     switch(i){
+        case VerifyCDS:snprintf(dst,size,"%s",t.verifiedCDS?"Verified":t.menu==VerifyCDS&&t.resetArmed?"Confirm":"Off");break;
+        case ShareEV:
+        if(t.sharing())snprintf(dst,size,"Sharing");
+        else snprintf(dst,size,"%s",t.relayAvailable()?"Off":"No link");
+        break;
         case PhoneBattery:snprintf(dst,size,"%s",!t.relayAvailable()?"No link":!t.fromPhone()?"Off":t.sample.any?"Receiving":"Waiting");break;
         case Diagnostics:snprintf(dst,size,"%s",t.diagText());break;
         case Reserve:snprintf(dst,size,"%d%%",t.reserve);break;
@@ -27,7 +32,7 @@ void settingLabel(const State& t,int i,char* dst,size_t size){
         case Layout:snprintf(dst,size,t.layout?"Left 2/3":"Automatic");break;
         case MapMarker:snprintf(dst,size,t.showArrow()?"Arrow":"BMW i3");break;
         case MapFiles:snprintf(dst,size,"Reload");break;
-        case Forget:snprintf(dst,size,t.resetArmed?"Confirm":"%.0f mi",t.climate.total());break;
+        case Forget:snprintf(dst,size,t.menu==Forget&&t.resetArmed?"Confirm":"%.0f mi",t.climate.total());break;
     }
 }
 void settings(State& t){
@@ -51,18 +56,19 @@ void settings(State& t){
     title(syms[t.menu],labels[t.menu]);
     const char* hintLine=t.editing?"Turn to adjust. Press to save.":"Press to edit. Back to return.";
     if(t.guideMenu()){
-        static const char* const help[5][6]={
+        static const char* const help[6][6]={
             {"iDrive controller","Turn to browse. Press to select.","OPTION opens settings.","BACK cancels or goes back.","MENU closes Wayline.","Use only while parked."},
             {"Journey","MAP opens Journey.","Press for 3D or north up.","Tilt up or down to zoom.","Tilt right for destinations.","OPTION changes the map marker."},
             {"Destinations","NAV opens Places.","Turn and press to type.","Tilt up for ABC or 123.","Left deletes. Right finds matches.","Right again previews the pin."},
             {"Vehicle","Tilt to change the view.","Press to see the four tyres.","Tilt to switch bar and psi.","Press Battery for Charging.","Enable diagnostics while parked."},
+            {"Android Auto","Pair Wayline Auto on the phone.","Use Send car data for up to 2 hours.","Turn on Diagnostics for pack data.","Sharing continues with Service.","Turn off sharing here to stop."},
             {"Map data","~ OpenStreetMap contributors","openstreetmap.org/copyright","GB postcodes contain OS, Royal Mail","and National Statistics data ~ 2026.","See Maps.md for full credits."}
         };
         const auto& tip=help[t.guide];
         text(910,204,4,blue,"%s",tip[0]);
         for(int j=1;j<=5;j++)fit(910,210+j*33,1,white,444,tip[j]);
         hintLine="Press for the next page.";
-        text(910,498,12,blue,"Wayline   /   0.5.0   /   %d of 5",t.guide+1);
+        text(910,498,12,blue,"Wayline   /   0.5.3   /   %d of 6",t.guide+1);
     }else if(t.markerMenu()){
         for(int i=0;i<2;i++){
             bool on=t.showArrow()==bool(i);
@@ -91,13 +97,34 @@ void settings(State& t){
                 text(910,296,2,dim,"Keeps the selected reserve.");hintLine="Press to restart.";break;
         }
     }else switch(t.menu){
+        case VerifyCDS:{
+            double v=t.car.value(Car::Reported,t.now);
+            metric(v,"%",1,9);
+            text(910,337,2,dim,"Check this against the dashboard");
+            text(910,373,2,dim,"at several levels before using it.");
+            hintLine=t.verifiedCDS?"Press to revoke CDS verification.":
+                !std::isfinite(v)?"No current BMW CDS reading.":!t.parkedEntry()?"Park and wait for speed data.":
+                t.resetArmed?"Press again to confirm the match.":"Press if the readings agree.";
+            text(910,498,12,t.verifiedCDS?mint:blue,t.verifiedCDS?"Fallback only   /   SME preferred":"Excluded from predictions");
+            break;
+        }
+        case ShareEV:
+            text(910,217,6,t.sharing()?blue:white,t.sharing()?"Sharing with phone":"Wayline Auto");
+            text(910,265,2,dim,"All paired Manager phones can");
+            text(910,300,2,dim,t.sharing()?"read EV and tyre data.":"read EV and tyre data for 2 hours.");
+            if(t.sharing())text(910,335,2,t.shareMinutes()<=10?amber:mint,"%u min left   /   Stops automatically",t.shareMinutes());
+        else text(910,335,2,dim,"No location or vehicle ID.");
+            hintLine=!t.relayAvailable()?"Manager Companion unavailable.":t.fromPhone()?"Turn off Phone battery first.":
+                t.sharing()?"Press to stop sharing.":!t.parkedEntry()?"Park and wait for speed data.":"Press to share car readings.";
+            text(910,496,12,blue,t.nativeActive()?"Includes diagnostics":"Turn on Diagnostics for pack data");
+            break;
         case PhoneBattery:
             text(910,217,6,t.fromPhone()?blue:white,t.fromPhone()?t.sample.any?"Receiving":"Waiting for OBD":"Android OBD");
             text(910,268,2,dim,"On Android, share OBD readings");
             text(910,307,2,dim,"and open the battery monitor.");
             text(910,346,2,dim,"Use one reader at a time.");
-            hintLine=!t.relayAvailable()?"Manager Companion unavailable.":t.nativeActive()?"Stop diagnostics first.":
-                t.fromPhone()?"Press to stop reception.":"Press to allow for up to two hours.";
+            hintLine=!t.relayAvailable()?"Manager Companion unavailable.":t.sharing()?"Stop sending car data first.":t.nativeActive()?"Stop diagnostics first.":
+                t.fromPhone()?"Press to stop reception.":!t.parkedEntry()?"Park and wait for speed data.":"Press to allow for up to two hours.";
             text(910,498,12,blue,"Read-only   /   No tyre readings");
             break;
         case Diagnostics:
@@ -106,7 +133,7 @@ void settings(State& t){
             text(910,317,2,dim,"Use while parked. Stop other");
             text(910,353,2,dim,"diagnostic tools first.");
             hintLine=t.fromPhone()?"Turn off Phone battery first.":!t.granted()?"Requires bridge 1.26 and permission.":
-                      t.enabled()?"Press to stop monitoring.":"Press to start monitoring.";
+                      t.enabled()?"Press to stop monitoring.":!t.parkedEntry()?"Park and wait for speed data.":"Press to start monitoring.";
             break;
         case Reserve:case Target:
             metric(t.menu==Reserve?t.reserve:t.targetPct,"%");

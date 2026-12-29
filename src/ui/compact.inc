@@ -25,14 +25,15 @@ void footerItem(int i,int sym,const char* name,double v,int dp,const char* suffi
 void compact(const State& t){
     reducePanel(8,0,612);
     reducePanel(890,612,348);
-    rect(0,423,CW,H-423,0x04101e);
+    for(int y=423;y<H;y++)rect(0,y,CW,1,blend(0x0b233e,0x04101e,unsigned(255*ease((y-423.)/112.))));
     rect(0,423,CW,1,0x2a4d71);
     rect(CW,0,W-CW,H,0x000000);
     text(102,49,5,white,"Wayline");
-    text(225,48,12,blue,t.demo?"DEMO":t.fromPhone()?"PHONE OBD":"READ ONLY");
+    if(t.sharing()&&t.shareMinutes()<=10)text(225,48,12,amber,"LINK %u min",t.shareMinutes());
+    else text(225,48,12,blue,t.demo?"DEMO":t.fromPhone()?"PHONE OBD":t.sharing()?"SHARING":"READ ONLY");
     icon(symbols[t.page],378,20);
     text(425,49,5,white,"%s",titles[t.page]);
-    rect(371,66,216,3,blue);
+    activeTab(371,216);
     if(t.demo&&t.active().paused)text(-794,48,2,dim,"Paused");
     else value(-793,48,2,dim,t.air(),1,"\177C");
     rect(820,28,1,23,0x475b70);clockText(919,49,3,t.clock());
@@ -43,7 +44,7 @@ void compact(const State& t){
     }
     if(t.page==Options){
         text(32,470,3,white,t.guideMenu()?"Press for the next page. Back to return.":t.editing?"Turn to adjust. Press to save.":"Turn to browse. Press to select.");
-        text(32,509,1,dim,t.narrow?"Compact viewport":"Right third reserved");
+        text(32,509,1,dim,!t.demo&&t.menu==ShareEV?(t.sharing()?"Sharing with all paired phones":"All paired phones   /   2 hours"):t.narrow?"Compact viewport":"Right third reserved");
         text(-915,497,2,blue,"%d / %d",t.menu+1,t.rows());return;
     }
     rect(319,449,1,61,0x223a55);rect(631,449,1,61,0x223a55);
@@ -59,8 +60,8 @@ void compact(const State& t){
         Estimate e=t.prediction();
         bool lanes=t.page==Journey&&t.book.ready(t.now)&&t.book.active()->lanesAhead(t.book.progress);
         if(t.page==Overview)footerItem(0,Cell,"Reserve",t.reserve,0,"%");
-        else footerItem(0,Cell,t.phoneBattery()?t.batterySource():"Battery",t.routeLevel(),1,"%");
-        if(lanes)footerItem(1,Flag,"On arrival",e.arrival,0,"%");
+        else footerItem(0,Cell,t.sourceLabel(),t.routeLevel(),1,"%");
+        if(lanes)footerItem(1,Flag,e.arrivalLabel(),e.arrival,0,"%");
         else footerItem(1,Bolt,"Pack power",p.kw(),1," kW");
         if(t.page==Overview)footerItem(2,Graph,"Efficiency",e.valid?e.energy.efficiency:NAN,2," mi/kWh");
         else footerItem(2,Clock,"Duration",e.valid?ceil(e.minutes):NAN,0," min");

@@ -1,0 +1,13 @@
+# Wayline navigation marker
+
+The built-in imagegen tool produced the illustrated BMW i3 at `assets/i3-nav.png`. The Android Auto drawable `android-auto/app/src/main/res/drawable-nodpi/i3_rear.png` is the same PNG. Both renderers scale uniformly. The separate side, front, top and previous rear illustration are unchanged. The arrow is the default on new installations. The illustration is optional.
+
+## Generation prompt
+
+> Use case: stylized-concept
+
+> Asset: a single high-quality illustrated car sprite, PNG with genuine alpha transparency, used as the position marker on a dark three-dimensional navigation map. Designed to stay legible when scaled to only 60 pixels wide. New drawing from scratch.
+
+> Subject: a dark midnight-blue 2021 BMW i3 electric city car (I01), heading straight towards the TOP edge of the image, perfectly symmetrical, precisely viewed from ABOVE AND BEHIND on the car centreline. HIGH BIRD'S-EYE REAR VIEW. Camera elevation 60 degrees above the road, looking DOWN at the car from the rear, only 30 degrees away from vertical top-down. Zero yaw, zero roll. Mild perspective, orthographic-like, both sides identical. The car is clearly much longer than it is wide. Most of what we see is the TOP of the car: the small curved nose and short bonnet at the TOP, broad sloping front windscreen, long dark charcoal panoramic roof with a tiny shark fin, blue shoulder rails, side mirrors, rear spoiler and glass hatch. The foreshortened rear end with the two very distinctive bright red U-shaped BMW i3 tail lights in the black hatch and a small plain yellow UK plate faces the BOTTOM. Only narrow hints of tyres. Show enough of the hatch for it to read as an i3, but it takes up only the bottom quarter. Full body, big and centred, all edges and both mirrors inside frame. Portrait format 2:3.
+
+> Style: polished slightly playful flat vector-like automotive illustration for a premium in-car navigation UI. Bold clean forms, cel-shaded, graphic, simplified, crisp edges, clean two or three blue tone planes. Strong cool pale ice-blue rim highlights on the sides and along top edges to separate the blue silhouette from a dark navy map. Midnight-blue bodywork and clear azure blue highlights, simplified dark slate glass with a few broad diagonal reflection shapes. Contrasting bright red U-shaped tail lamps and tiny white-and-blue roundel. No airbrushing. No photo, no realistic reflections, no glare, no rendering noise, no heavy cartoon sticker border. No legible text or registration, no other cars. No road, no map, no UI, no pointer, no coloured circle, no glow on the ground, no shadow, no floor. The entire background must be transparent.

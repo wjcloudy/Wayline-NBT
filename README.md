@@ -1,12 +1,28 @@
 # Wayline · BMW i3 · NBT EVO
 
-**0.5.0 · Parked developer preview.** Native ARMv7 app for NBT Manager, Linux desktop simulator and a companion link in the separate Wayline Android 0.76 project. Designed for the dark blue 120 Ah i3, a 1440 × 540 display and the physical iDrive dial. The build also adapts to 960 × 540.
+**0.5.3 · Parked developer preview.** Native ARMv7 app for NBT Manager, Linux desktop simulator and a separate Android Auto navigation app for the phone. Designed for the dark blue 120 Ah i3, a 1440 × 540 display and the physical iDrive dial. The build also adapts to 960 × 540.
 
-**Prefer an arrow?** From Journey or Overview press **OPTION → Map marker**, press the controller, turn to **Arrow**, then press to save. BACK cancels an edit. The setting follows the 3D map, north-up route and lane guidance, including the compact layout. The dark blue i3 is the default. With no reliable heading the north-up map shows a position dot.
+For a parked test with bridge 1.26, use **Wayline-i3-0.5.3-Auto-0.78-Parked.zip** from the [private release](https://github.com/wjcloudy/Wayline-NBT/releases/tag/v0.5.3). Extract and open **START.html**. Full, the public key and the live phone APK are together. Download the UK map separately. Use Core on bridge 1.23.
 
-[![Arrow marker in 3D Journey and suggested lane](previews/arrow.png)](previews/index.html#arrow)
+**The arrow is the default on both maps.** Both offer the same high-angle, dark blue i3 as an alternative. In Journey or Overview press **OPTION → Map marker**, press the controller, turn to **BMW i3** or **Arrow**, then press to save. BACK cancels an edit. An existing saved choice is respected. Without reliable heading the north-up map uses a position dot.
+
+[First real-data test](docs/ParkedTest.md) · [Earlier Android Auto screens from a Pixel](previews/dhu/index.html) · [Controller and data sources](docs/Receiver.md) · [Google Maps and the battery panel](docs/Hybrid.md)
+
+[![Arrow marker in 3D Journey and suggested lane](previews/lanes.png)](previews/index.html#lanes)
 
 [Compare the two markers](previews/index.html#lanes) · [Charging](previews/charging.png) · [Rotary postcode entry](previews/keyboard.png) · [Vehicle](previews/side.png) · [Tests](release/results.txt)
+
+## Use the head unit as the battery source
+
+[Try the offline charger finder](previews/auto/index.html) · Compare a 25% and a 67.3% start, add a stop and test a lost battery feed. The walkthrough uses simulated telemetry and AndroidX template output.
+
+**[Wayline Auto 0.78](docs/AndroidAuto.md)** adds Android Auto navigation alongside the native app. Use Full when Manager and the car allow it. Start **Diagnostics** and **Send car data** in native Wayline while parked. Pair Wayline Auto separately and enable **Read from iDrive**. Leave **Phone battery** off. This setup requires no phone OBD reader. A real i3, the selected wireless receiver and the service permissions still need testing together.
+
+- Android Auto provides search, voice or host input where available, dark vector maps, lane guidance, traffic and charger planning. Use the existing Android Auto receiver and a trusted app install. The SDK desktop demo cannot project Android Auto.
+- SME is preferred. If only BMW’s generic CDS percentage appears, compare it with the dashboard at several levels. Confirm **BMW CDS level** separately on NBT and **Verify BMW CDS percentage** on Android only if it matches. Until then Wayline excludes it from forecasts. Directions and charger locations remain available.
+- While parked, the projected Battery menu can monitor charging and tyres without starting a trip. It needs a current vehicle feed, precise location and a fresh stopped GPS speed. The head unit shows the time left on the two-hour sharing session.
+- Check the [planned charging example](previews/charge-plan.png) against the [same saved route](previews/saved-plan.png). Native Wayline stops crediting the charge and dwell after 15 minutes without an update. A received phone energy profile already contains its temperature adjustment.
+- The dedicated phone edition and source archive are separate from the desktop kit. See the [Android Auto setup and test guide](docs/AndroidAuto.md) before trying the signed NBT kit.
 
 ## Try it on the desktop
 
@@ -34,7 +50,7 @@ The car package starts on Vehicle, uses available inputs and leaves missing valu
 | MENU | Escape | Leave Wayline |
 | Replay only | Space / Tab / R / L | Pause / next scenario / restart / lane example |
 
-Open **Settings → How to use** for a five-page controller guide. Turn once backwards from Diagnostics for the shortcut. These controls require no touchscreen. Keep the car parked when using third-party apps.
+Open **Settings → How to use** for the six-page controller guide. Turn once backwards from Diagnostics for the shortcut. These controls require no touchscreen. Keep the car parked when using third-party apps.
 
 ## What works
 
@@ -49,10 +65,10 @@ Open **Settings → How to use** for a five-page controller guide. Turn once bac
 
 ## Which package fits?
 
-- **Wayline-EVO-0.5.0-Core.zip** for Manager 0.43.0 with bridge 1.23. Includes standard iDrive signals and optional battery readings from the Android OBD reader.
-- **Wayline-EVO-0.5.0.zip** for bridge 1.26 as in Manager 0.57.2 prerelease. Adds the option of direct SME battery and DSC tyre requests, subject to permissions and vehicle support.
+- **Wayline-EVO-0.5.3-Core.zip** for older Manager 0.43.0 with bridge 1.23. Includes standard iDrive signals. Check the meaning of any reported battery percentage on the car.
+- **Wayline-EVO-0.5.3.zip** for bridge 1.26 as tested with Manager 0.57.2 and [stable 0.57.4](https://github.com/NBTFoundry/manager/releases/tag/v0.57.4). Adds the option of direct SME battery and DSC tyre requests, subject to permissions and vehicle support.
 
-Choose one. They share the same app identity and signing key. Core uses sequence 5, Full uses 6. Both have the marker setting, map, dial and phone controls. Neither requires changing the Manager version just to use the arrow.
+Choose one. They share the same app identity and signing key. Core uses sequence 11, Full uses 12. Both have the marker setting, map, dial and phone controls. Neither requires changing the Manager version just to use the arrow.
 
 ## Installation and reference
 

@@ -136,7 +136,7 @@ struct Car {
         return temp;
     }
     bool connected=false;
-    template<class Source> void poll(Source& src,uint64_t now,bool minimal=false){
+    template<class Source> void poll(Source& src,uint64_t now,bool minimal=false,bool exportEv=false){
         const char* names[]={"driving.displayRangeElectricVehicle","sensors.SOCBatteryHybrid",
                              "sensors.temperatureExterior","sensors.temperatureInterior","driving.odometer","driving.speedActual",
                              "climate.seatHeatDriver","climate.driverSettings"};
@@ -144,7 +144,7 @@ struct Car {
         uint64_t previous=fields[Speed].seq;
         if(!std::isfinite(speed(now))||!polled||now-polled>=1800)stationaryFix=0;
         for(int i=0;i<FieldCount;++i){
-            if(minimal&&i!=Speed&&i!=Outside)continue;
+            if(minimal&&i!=Speed&&i!=Outside&&!(exportEv&&(i==Reported||i==Range)))continue;
             char buf[208]={};uint64_t seq=0;
             bool ok=src.read(names[i],buf,sizeof buf,&seq);
             if(i==SetDriver){

@@ -1,10 +1,35 @@
 #include "history.hpp"
 #include "live.hpp"
+#include "car_share.hpp"
 #include <cassert>
 #include <cstdio>
 using namespace wayline;
 
 int main(int argc,char** argv){
+    {
+        Car car;Sample sample;
+        car.fields[Car::Reported].receive("{\"SOCBatteryHybrid\":44.2}","sensors.SOCBatteryHybrid",0,100,1,7000);
+        car.fields[Car::Outside].receive("{\"temperatureExterior\":-3.5}","sensors.temperatureExterior",-40,80,1,7000);
+        CarShare out;
+        assert(!out.update(8000,1800000000,car,sample)&&!out.energy[0]);
+        out.allow(8000);
+        assert(out.update(8000,1800000000,car,sample));
+        assert(strstr(out.energy,"Wayline EV1 1800000000 C 442 1 -9999 -35 "));
+    assert(strstr(out.lease,"Wayline LS1 1800000000 7200"));
+        assert(!out.update(9000,1800000001,car,sample));
+        sample.levelAt=sample.powerAt=10000;
+        sample.pack.soc=0;sample.pack.volts=404.18;sample.pack.amps=-8.7;
+        assert(out.update(10500,1800000002,car,sample));
+        assert(strstr(out.energy," S 0 0 -9999 -35 40418 -87 0 10000 "));
+        assert(out.update(16000,1800000008,car,sample));
+        assert(strstr(out.energy," S 0 6 -9999 -35 -9999 -9999 -1 0 "));
+        assert(out.update(68000,1800000060,car,sample));
+        assert(strstr(out.energy," X -9999 -1 -9999 -9999 "));
+        assert(out.update(7208000,1800007200,car,sample));
+        assert(!out.until&&!out.energy[0]&&!out.wheels[0]&&!out.lease[0]);
+        out.allow(10000);assert(!out.update(9999,1800000002,car,sample)&&!out.until);
+        puts("PASS HU export consent, source, signed power and temperature, missing data, expiry, clock rollback");
+    }
     using R=BusReadings;
     R r;
     if(argc==2){

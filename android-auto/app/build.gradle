@@ -1,0 +1,33 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'dev.wayline'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'dev.wayline.autopreview'
+        minSdk 26
+        targetSdk 35
+        versionCode 78
+        versionName '0.78-auto'
+    }
+    androidResources { noCompress += ['wlv', 'wlc', 'wlx'] }
+    testOptions {
+        unitTests.includeAndroidResources = true
+        unitTests.all {
+            maxHeapSize = '1024m'
+            systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
+            if (project.findProperty('waylineUk')) systemProperty 'wayline.uk.zip', project.property('waylineUk')
+            if (project.findProperty('autoTestJars')) {
+                systemProperty 'robolectric.offline', 'true'
+                systemProperty 'robolectric.dependency.dir', project.property('autoTestJars')
+            }
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies {
+    implementation "androidx.car.app:app:1.4.0"
+    implementation "androidx.car.app:app-projected:1.4.0"
+    testImplementation "junit:junit:4.13.2"
+    testImplementation "org.robolectric:robolectric:4.14.1"
+    testImplementation "androidx.car.app:app-testing:1.4.0"
+}

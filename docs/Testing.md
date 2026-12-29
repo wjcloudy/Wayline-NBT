@@ -1,10 +1,10 @@
 # Wayline NBT build and test guide
 
-Version 0.5.0 was built on Linux x86-64 under WSL2 with Ubuntu 26.04. The [test record](../release/results.txt) distinguishes desktop rendering, the ARM Linux runner, local Manager checks and the outstanding vehicle tests. See [Setup](Setup.md) for the controller and [Maps](Maps.md) for the separate UK data.
+Version 0.5.3 was built on Linux x86-64 under WSL2 with Ubuntu 26.04. The [test record](../release/results.txt) distinguishes desktop rendering, the ARM Linux runner, local Manager checks and the outstanding vehicle tests. See [Setup](Setup.md) for the controller and [Maps](Maps.md) for the separate UK data.
 
 ## Run the desktop kit
 
-Extract **Wayline-0.5.0-Desktop-Source.zip** with its subdirectories intact. In Windows, use **Launch Wayline.cmd** with WSLg. A Linux X11 desktop also works. From Wayline-i3 run these individually, closing the window with Escape between runs.
+Extract **Wayline-0.5.3-Desktop-Source.zip** with its subdirectories intact. In Windows, use **Launch Wayline.cmd** with WSLg. A Linux X11 desktop also works. From Wayline-i3 run these individually, closing the window with Escape between runs.
 
 ```sh
 bash run.sh --lane
@@ -14,7 +14,7 @@ WAYLINE_CPU_MAP=1 bash run.sh --lane
 
 The first two use the available EGL and OpenGL ES path. The third forces software map projection. WSLg and Xvfb may use Mesa software rendering. The prebuilt executable needs compatible Linux libraries. If necessary, check `ldd build/wayline` and rebuild it locally. If unpacking on Linux dropped permissions, run `chmod +x build/wayline`.
 
-On the lane example try **O → Enter → Right → Enter → Backspace**. The arrow should appear in the lane diagram and on the map. Quit and restart. It should still be selected. Repeat the sequence to go back to the i3. In an edit press Backspace in place of the second Enter to cancel. Use `WAYLINE_DESKTOP_PREFS=/your/test/folder` for a separate profile. The gallery is independent of the real preference.
+On the lane example try **O → Enter → Right → Enter → Backspace**. With a fresh profile the arrow is already visible. This sequence selects the high-angle i3 on both the lane graphic and the map. Quit and restart. The i3 should remain selected. Repeat the sequence to restore the arrow. In an edit press Backspace in place of the second Enter to cancel. Use `WAYLINE_DESKTOP_PREFS=/your/test/folder` for a separate profile. The gallery is independent of the real preference.
 
 ## Build from source
 
@@ -27,7 +27,7 @@ bash tools/sdk.sh
 make -s -j4 test
 ```
 
-The first setup downloads the pinned [SDK](https://github.com/NBTFoundry/sdk/tree/cc79fbdf0afd2ec16b7bcc3ea38d1556feef0e24). It must be available before invoking the Makefile directly. Keep source and resources together. The graphical tests launch private X servers, emulate the controller and write test captures in `previews/`. Run in a scratch checkout to keep an existing gallery unchanged.
+The first setup downloads the pinned [SDK](https://github.com/NBTFoundry/sdk/tree/cc79fbdf0afd2ec16b7bcc3ea38d1556feef0e24). It must be available before invoking the Makefile directly. Keep source and resources together. The graphical tests launch private X servers, emulate the controller and write test captures in `previews/`. Set `WAYLINE_PREVIEWS=build/test-previews` to keep captures outside the gallery.
 
 The following tests are optional. The first fetches recorded i3 cases from a pinned OBDb revision. The remaining map checks use the full data file and need approximately 410 MB of additional working space.
 
@@ -55,23 +55,77 @@ make verify
 bash tests/manager.sh deps/manager release
 ```
 
-The second command compiles a check against the same Manager's grant library. Repeat with a separate Manager 0.43.0 checkout to verify the Core requirement and expected Full refusal. Use that release's own SDK revision `1f5d80e9dbb338fc4f04b935178fa97714adef05`, its submodules and its own nbt-verify build. Pass the other checkout's path as the first argument.
+The second command compiles a check against the same Manager's grant library. Repeat with a separate Manager 0.43.0 checkout to verify the Core requirement and expected Full refusal. Use that release's own SDK revision `1f5d80e9dbb338fc4f04b935178fa97714adef05`, its submodules and its own nbt-verify build. Pass the other checkout's path as the first argument. Alternatively run `bash tests/manager-matrix.sh` to fetch v0.43.0 and v0.57.4, check each SDK pin, build each local verifier and exercise the two package grants. These tests contact no car.
 
 **Signing a new build** needs the matching private key outside this tree. `make package` uses `KEY` or the local file `~/.nbt/wayline-key.pem`. Choose fresh, increasing CORE_SEQ and SEQ values above the highest deployed sequence and update the version before signing a changed app. The verifier checks the result against the public key in this checkout. A new key represents a separate trust decision and cannot sign an update under the old identity. Never put private keys in the repository or a ZIP. For a private redistribution, update the instructions, hashes, notices and test record first. `python3 tools/package.py` verifies the signed pair and assembles the NBT, desktop and screenshot archives from an explicit file list.
 
-## Android and Manager interoperability
+## Wayline Auto 0.78
 
-Use the separate Wayline Android 0.76 checkout. In that checkout, use Android SDK 35, JDK 21 and Gradle 8.9 to run `bash gradlew :app:assembleDebug :app:lintDebug`. Its NBT.md describes the companion tests. The commands below run back in the NBT project after the core and UK tests, with a local Robolectric android-all JAR providing a working org.json. The platform stub android.jar cannot execute those methods.
+Open the separate Android Auto source kit, or the android-auto directory in a complete checkout. Use Android SDK 35, JDK 21 and the included Gradle wrapper. Use an absolute path to the national map ZIP to include the optional full-pack test.
 
 ```sh
-python3 tests/android.py /path/to/Wayline /path/to/android-all.jar --pack Wayline-UK-20261227.zip
-make test-link
+bash gradlew :app:testDebugUnitTest :app:assembleDebug :app:bundleDebug :app:lintDebug -PwaylineUk=/path/to/Wayline-UK-20261227.zip
+python3 tools/verify_debug.py --sign-bundle
+node tests/nbt.cjs
+node tests/auto.cjs
+```
+
+The two WebView checks use Playwright with Chromium. PW may be an absolute path to the Playwright module and CHROME may point to a locally installed Chrome. The JVM suite uses the AndroidX Car App test host, Robolectric API 34, Android graphics and a Companion page captured in the Linux SDK service test. It exercises the Manager request through a local response fixture, navigation, host handoff, charge planning and stale data. The renderer and widget captures are in app/build/auto-checks. The three finder JSON files in that folder contain AndroidX charger text and actions, including a 25% starting level and a route that requires a top-up. These checks do not connect to a physical Android Auto receiver, Wi-Fi or an ECU. See [Android Auto](AndroidAuto.md).
+
+### Offline walkthrough
+
+The [interactive preview](../previews/auto/index.html) uses test renders and template text. Run `python3 tools/capture_auto.py /path/to/Wayline-Auto` after the Android and WebView tests to refresh eight template states and eighteen images. Then run `node tests/auto-preview.cjs`. The script checks the simulation, keyboard controls, offline loading, chart selection, and six browser widths. It also accepts the path to the single-file HTML walkthrough.
+
+### Verify the archives
+
+For a check of the extracted Linux demo in a disposable folder, run the following in the native checkout after packaging.
+
+```sh
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s '-screen 0 1440x600x24' python3 tests/desktop_kit.py Wayline-0.5.3-Desktop-Source.zip
+```
+
+For both phone kits, use one build of `android-auto`. Add Android build-tools and JDK binaries to PATH. The verification command above can sign an unsigned debug bundle with the standard local debug keystore and checks it against the APK. Use the same ANDROID_USER_HOME for SIM and the live build. From the combined checkout run these commands after the native captures, with the version, test record and package digests current.
+
+```sh
+python3 tools/dhu/prepare.py
+(cd android-auto && bash gradlew -p ../build/dhu/sim :app:testDebugUnitTest :app:assembleDebug)
+python3 tools/capture_auto.py android-auto
+python3 tools/stage_auto.py
+python3 tools/package.py --parked
+python3 tools/package_auto.py
+python3 tools/package_live.py
+python3 tools/verify_release.py
+```
+
+Extract the combined parked kit into an empty folder. Run `node tests/parked-kit.cjs /path/to/extracted/START.html` and `node tests/auto-preview.cjs release/Wayline-Auto-0.78.html` to check offline navigation, image sizes and the package links.
+
+The staging step checks version, package identity and the replay data boundary. The archive check compares both kits with the fresh APK, checks the bundle, all Android sources, the native pair, desktop source, galleries and UK package. Only the native public key belongs in Git. A fresh checkout will have its own debug key unless you already have the matching local development environment.
+
+### Test the phone reader through Manager
+
+From the native checkout, run `make test-ui` to generate the simulated Companion page in build/link. Build the Manager test worker as in the section below. With Java 17 or later and the Wayline Auto source kit in `android-auto`, run the following commands. Override the first line if the phone source is unpacked elsewhere.
+
+```sh
+AUTO=android-auto/app/src/main/java/dev/wayline
+javac --release 17 -encoding UTF-8 -d build/auto-worker tests/AutoWorker.java "$AUTO/NbtProtocol.java" "$AUTO/HuReading.java"
+python3 tests/auto_worker.py
+```
+
+The temporary publisher replays a Linux service page with the current time on Manager's Companion descriptor. The test checks the unauthorised response, matches the six-digit code, pairs a disposable key, reads the battery and tyre values with the Android protocol and checks expiry, revocation and asynchronous shutdown. It only uses Manager's loopback test server. The real Android network selection and hardware Keystore are outside this test.
+
+## Android Auto and Manager interoperability
+
+Build and test the Android project as above. Run these commands in the combined checkout after the core and UK tests. Use a Robolectric android-all JAR with a working org.json. The platform stub android.jar cannot execute these methods. The built-in synthetic meter fixture also exercises the older phone-to-car direction without a separate checkout or a dongle. Only the optional legacy encoder comparison in tests/LegacyMeter.java uses Wayline Android 0.76.
+
+```sh
+python3 tests/android.py android-auto /path/to/android-all.jar --pack Wayline-UK-20261227.zip
+make test-transfer test-link
 git -C deps/sdk -c url.https://github.com/.insteadOf=git@github.com: submodule update --init --depth 1 third_party/lvgl
 make -s -j4 -C deps/manager "$PWD/deps/manager/build/managerd-test"
 make test-worker JAVA=java UK_ZIP="$PWD/Wayline-UK-20261227.zip"
 ```
 
-The JVM generates the route, preview, reports, places and battery samples used by the native tests. The 64 MiB heap check covers ZIP and raw map streaming. The worker test uses Manager's disposable **localhost** fixture, including pairing, signed uploads and byte comparisons of all seven files. No car credentials or head unit are involved. A separate Manager checkout can be selected with `WAYLINE_MANAGER`. Keep extra space available for the worker's copy.
+The JVM generates the route, preview, reports and places. `make test-transfer` reads the Android unit test exports for each temperature, weather expiry and a custom vehicle profile. `make test-link` checks actual dial events, the older battery relay, verified and unverified BMW readings and fresh versus expired charging stops. The 64 MiB heap check covers ZIP and raw map streaming. The worker test uses Manager's disposable **localhost** fixture, including pairing, signed uploads and byte comparisons of all seven files. No car credentials or head unit are involved. A separate Manager checkout can be selected with `WAYLINE_MANAGER`. Keep extra space available for the worker's copy.
 
 ## Linux ARM and simulator checks
 

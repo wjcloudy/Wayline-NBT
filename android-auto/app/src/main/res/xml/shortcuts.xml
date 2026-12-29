@@ -1,0 +1,7 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="charger_map" android:icon="@drawable/charger_map"
+        android:shortcutShortLabel="@string/shortcut_chargers">
+        <intent android:action="dev.wayline.CHARGER_MAP"
+            android:targetPackage="dev.wayline.autopreview" android:targetClass="dev.wayline.Main"/>
+    </shortcut>
+</shortcuts>

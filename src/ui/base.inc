@@ -149,17 +149,66 @@ void halo(int x,int y,int w,int h,unsigned color,unsigned opacity){
         }
     }
 }
+// Smoothstep keeps both ends flat, even after the compact resample.
+double ease(double t){
+    t=limit(t,0.,1.);
+    return t*t*(3.-2.*t);
+}
+// The same continuous sheet sits behind every page. Tint the in-memory
+// chrome once, avoiding gradients over the whole viewport on each redraw.
+void prepareChrome(){
+    sprite(chrome);
+    for(int y=74;y<H;y++){
+        double z=(y-74.)/(H-74);
+        double sweep=ease(z*4.)*(1.-ease((z-.35)*1.65));
+        unsigned tone=blend(0x123356,0x061124,unsigned(255*ease(z*1.12)));
+        for(int x=772;x<W;x++){
+            double u=(x-772.)/(W-772);
+            double a=ease(u*4.)*ease(z*6.)*(.62-.32*ease(u));
+            screen.pixel(x,y,tone,unsigned(a*255));
+        }
+        // A narrow edge light that tapers away into the surface.
+        for(int i=0;i<50;i++)
+            screen.pixel(880+i,y,0x338eee,unsigned(22*sweep*ease(1.-i/50.)));
+        screen.pixel(880,y,0x5dacfa,unsigned(69*sweep));
+    }
+    for(int y=0;y<H;y++)memcpy(data+chrome.offset+y*W*4,pixels[y],W*4);
+}
+void activeTab(int x,int w){
+    halo(x+w/2,67,w*3/4,15,0x2186ff,57);
+    screen.stroke(x+1,67,x+w-2,67,3.0,blue);
+    screen.span(x+3,x+w-3,67,blue);
+}
 void glass(int x,int y,int w,int h,int radius=13,bool bright=false){
-    unsigned edge=bright?0x72c9ff:0x426a91;
+    radius=std::max(1,std::min(radius,std::min(w,h)/2));
+    const unsigned ice=bright?0x96dcff:0x77b7ee;
     for(int j=0;j<h;j++){
-        int k=std::max(0,radius-std::min(j,h-1-j));
-        int inset=int(lround(radius-sqrt(radius*radius-k*k)));
-        unsigned c=blend(bright?0x174b88:0x173654,bright?0x072345:0x061222,
-                         unsigned(255*std::min(1.,2.*j/h)));
-        screen.span(x+inset,x+w-inset,y+j,c,224);
-        if(j==0||j==h-1)screen.span(x+inset,x+w-inset,y+j,edge,j?90:216);
-        else{
-            screen.pixel(x+inset,y+j,edge,130);screen.pixel(x+w-inset-1,y+j,edge,110);
+        const double t=(j+.5)/h,k=1.-t;
+        unsigned color=blend(bright?0x1b5493:0x193f67,bright?0x092445:0x061425,
+                             unsigned(255*(1.-k*k*k)));
+        const int nearest=std::min(j,h-1-j);
+        const int r=nearest<radius?radius:1;
+        const unsigned edge=unsigned((bright?157:111)*(1.-.70*ease(t)));
+        screen.span(x+r,x+w-r,y+j,color,231);
+        if(nearest==0){
+            screen.span(x+r,x+w-r,y+j,ice,edge);
+            if(!j)for(int i=r;i<w-r;i++){
+                double s=1.-fabs(i-.26*w)/(.44*w);
+                screen.pixel(x+i,y,white,unsigned(80*ease(s)));
+            }
+        }
+        // Analytic coverage of the curved part of the 1px rim. Keep alpha
+        // intact where the renderer will composite a GLES map underneath.
+        for(int i=0;i<r;i++){
+            double u=radius-i-.5,v=std::max(0.,radius-nearest-.5);
+            double d=radius+.5-sqrt(u*u+v*v);
+            if(d<=0)continue;
+            const unsigned a=unsigned(231*std::min(1.,d));
+            const unsigned b=unsigned(edge*limit(1.-fabs(d-1.),0.,1.));
+            for(int X:{x+i,x+w-i-1}){
+                screen.pixel(X,y+j,color,a);
+                if(b)screen.pixel(X,y+j,ice,b);
+            }
         }
     }
 }
@@ -188,7 +237,7 @@ void header(const State& t){
         bool on=t.page==j;
         icon(symbols[j],x-3,21,on?blue:dim);
         text(x+41,49,on?3:2,on?white:dim,"%s",titles[j]);
-        if(on)rect(x-9,66,177,3,blue);
+        if(on)activeTab(x-9,177);
     }
     if(t.demo){
         const Trip& trip=t.active();
@@ -197,7 +246,8 @@ void header(const State& t){
         else if(trip.paused)text(-1277,48,2,dim,"Paused");
         else text(-1277,48,2,dim,"%s  %dx",trip.scenario==Charging?"DC":trip.scenario==Winter?"Winter":"",t.rate);
     }else{
-        text(231,48,1,blue,t.fromPhone()?"PHONE OBD":"READ ONLY");
+        if(t.sharing()&&t.shareMinutes()<=10)text(231,48,1,amber,"LINK %u min",t.shareMinutes());
+        else text(231,48,1,blue,t.fromPhone()?"PHONE OBD":t.sharing()?"SHARING":"READ ONLY");
         if(std::isfinite(t.air())){
             icon(Sun,t.air()<=-10?1124:1151,20,white);text(-1276,48,2,white,"%.1f\177C",t.air());
         }
@@ -208,12 +258,23 @@ void header(const State& t){
 void point(int x,int y,unsigned c=blue){
     screen.disc(x,y,12,0x081c35);screen.disc(x,y,9,c);screen.disc(x,y,4,white);
 }
-void curveLine(int x,int y,int u,int v,int floor,unsigned c){
+void curveLine(int x,int y,int u,int v,int floor,int reserve){
+    // Colour by the charge at each point, including a single long offline
+    // segment that crosses the reserve. Fade the fill across the threshold.
     for(int i=x;i<u;i++){
-        int a=y+(v-y)*(i-x)/(u-x);
-        for(int j=a;j<floor;++j)screen.pixel(i,j,c,unsigned(134*(floor-j)/(floor-a)));
+        double here=y+(v-y)*(i-x)/double(u-x);
+        unsigned c=blend(blue,amber,unsigned(255*ease((here-reserve+6.)/12.)));
+        for(int j=int(ceil(here));j<floor;++j)
+            screen.pixel(i,j,c,unsigned(134*ease((floor-j)/(floor-here))));
     }
-    screen.stroke(x,y,u,v,3.6,c);
+    auto colour=[&](int row){return row>reserve?amber:blue;};
+    if(colour(y)==colour(v)){
+        screen.stroke(x,y,u,v,3.6,colour(y));
+    }else{
+        double cross=x+(u-x)*(reserve-y)/double(v-y);
+        screen.stroke(x,y,cross,reserve,3.6,colour(y));
+        screen.stroke(cross,reserve,u,v,3.6,colour(v));
+    }
 }
 void hint(const State& t){
     if(t.demo)return;

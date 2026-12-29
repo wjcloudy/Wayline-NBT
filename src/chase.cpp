@@ -17,8 +17,8 @@ const char* fragment=
     " vec2 p=cam.xy+cam.zw*((k-1.0)*view.w)+side*((xy.x-view.x)*k/2.93);\n"
     " vec2 dim=vec2(1120.0,1024.0);\n"
     " vec2 edge=min(p,dim-p);\n"
-    " float mask=clamp(min(edge.x,edge.y)/42.0,0.0,1.0)*clamp((xy.y-158.0)/90.0,0.0,1.0);\n"
-    " vec3 sky=mix(vec3(4.,14.,27.),vec3(20.,57.,89.),clamp(1.0-abs(xy.y-157.0)/131.0,0.0,1.0))/255.0;\n"
+    " float mask=smoothstep(0.,42.,min(edge.x,edge.y))*smoothstep(158.,248.,xy.y);\n"
+    " vec3 sky=mix(vec3(4.,14.,27.),vec3(20.,57.,89.),(1.-smoothstep(0.,131.,abs(xy.y-157.))))/255.0;\n"
     " vec3 c=texture2D(road,(p+0.5)/dim).bgr;\n"
     " gl_FragColor=vec4(mix(sky,c,mask),1.);\n"
     "}\n";
@@ -32,9 +32,10 @@ GLuint compile(GLenum which,const char* src){
 }
 }
 void Chase::software(unsigned* dest,int stride,const Image* frame)const{
+    auto smooth=[](double x){double t=limit(x,0,1);return t*t*(3.-2.*t);};
     for(int y=75;y<540;y++){
-        double visible=limit((y-158)/90.,0,1);
-        unsigned sky=blend(0x040e1b,0x143959,unsigned(255*limit(1.-abs(y-157)/131.,0,1)));
+        double visible=smooth((y-158)/90.);
+        unsigned sky=blend(0x040e1b,0x143959,unsigned(255*smooth(1.-abs(y-157)/131.)));
         Point a=inverse(0,y),b=inverse(1,y);
         double dx=b.x-a.x,dy=b.y-a.y;
         unsigned* row=dest+y*stride;
@@ -42,7 +43,7 @@ void Chase::software(unsigned* dest,int stride,const Image* frame)const{
             row[x]=sky;
             if(!frame||visible<=0||a.x<0||a.y<0||a.x>=Image::Width-1||a.y>=Image::Height-1)continue;
             double edge=std::min(std::min(a.x,Image::Width-a.x),std::min(a.y,Image::Height-a.y));
-            unsigned alpha=unsigned(255.*visible*std::min(1.,edge/42.));
+            unsigned alpha=unsigned(255.*visible*smooth(edge/42.));
             int u=int(a.x),v=int(a.y);
             unsigned ax=unsigned((a.x-u)*256),ay=unsigned((a.y-v)*256);
             const auto* p=frame->pixels+v*Image::Width+u;

@@ -72,11 +72,16 @@ with tempfile.TemporaryDirectory(dir=pack.parent) as d:
                 report(i)
                 if i==2:btn(128)
                 time.sleep(1.10)
-            # OPTION from Journey targets the map marker in the ARM app too.
+            # Toggle the new default arrow to the car and check the persisted bit.
             btn(8);enter();turn(1);enter();btn(4)
+            # Maintain a stationary signal through text entry and the handoff.
+            # Stale or missing speed is exercised separately in tests/state.cpp.
+            report(5)
             btn(64);enter()
             enter(-12);enter(9);enter(1);enter();enter(3)
+            report(6)
             btn(2048);turn(1);btn(2048);time.sleep(.8)
+            report(7)
             tmp=folder/'message'
             tmp.write_text('1\tdesk\t%08x0000000002\n'%int(time.time()))
             tmp.replace(folder/'events')
@@ -86,7 +91,7 @@ with tempfile.TemporaryDirectory(dir=pack.parent) as d:
             btn(2)
             assert proc.wait(7)==0
             saved=(data/'settings.bin').read_bytes()
-            assert len(saved)==12 and saved[:4]==b'WLS1' and saved[5]==1 and saved[7]&8
+            assert len(saved)==12 and saved[:4]==b'WLS1' and saved[5]==1 and not saved[7]&8
             assert re.search(r' G 5175102[0-9],-12588[0-9][0-9]',content),content
         finally:
             if proc.poll() is None:

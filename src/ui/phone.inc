@@ -8,7 +8,7 @@ const char* replyText(Controls::Status s){
         case Controls::OpenPhone:return "Open phone settings";
         case Controls::TimedOut:return "No response";
         case Controls::NoLink:return "Phone link needed";
-        case Controls::NotParked:return "Park to enter a place";
+        case Controls::NotParked:return "Park and wait for speed data";
         default:return "";
     }
 }
@@ -109,7 +109,7 @@ void enterPlace(const State& t){
         }else{
             text(911,307,3,white,c.postal?(t.postcodes.count?"No local match":"Postcodes not installed"):"Find a town, street or business");
             text(911,355,2,dim,"Enter at least two characters.");
-            text(911,395,2,dim,"Tilt right to ask Wayline Android.");
+            text(911,395,2,dim,"Tilt right to ask Wayline Auto.");
             text(911,463,1,blue,"Keep BMW iDrive open on your phone.");
         }
     }
@@ -135,7 +135,7 @@ void places(State& t){
         fit(908,211,6,white,427,t.offer.name);
         text(908,272,7,blue,"%.1f mi    /    %u min",t.offer.length*kMiles,(t.offer.seconds+59)/60);
         rule(306);
-        text(909,353,2,dim,"Direct route from Android.");
+        text(909,353,2,dim,"%.2f kWh   /   %.2f mi/kWh",t.offer.capacity,t.offer.efficiency);
         text(909,391,2,dim,"No live updates or planned stops.");
         glass(907,421,425,60,10,true);
         centre(1119,459,3,white,"Press to use this route");
@@ -170,7 +170,7 @@ void places(State& t){
          results?"Turn to choose   /   Tilt right for map   /   Back to edit":"Turn to choose   /   Press to open   /   Back to leave");
     if(results){destinationDetail(t);return;}
     title(Pin,c.home==Controls::Postcode?"Postcode search":c.home==Controls::FromBMW?"BMW Navigation":
-          c.home==Controls::Recent?"Route history":c.home==Controls::Nearby?"Charging stops":"Wayline Android");
+          c.home==Controls::Recent?"Route history":c.home==Controls::Nearby?"Charging stops":"Wayline Auto");
     linkStatus(t,206,false);
     if(c.home==Controls::Postcode){
         text(910,275,4,white,t.demo?"Offline sample":t.postcodes.count?"Offline in Great Britain":"Search on the phone");
@@ -308,7 +308,7 @@ void music(const State& t){
     linkStatus(t,215,true);rule(250);
     text(910,305,3,white,"Select BMW Bluetooth audio");
     text(910,347,2,dim,"and open a player on your phone.");
-    text(910,406,2,dim,"Allow music controls in Wayline");
-    text(910,442,2,dim,"Android under BMW iDrive.");
+    text(910,406,2,dim,"Allow music controls in");
+    text(910,442,2,dim,"Wayline Auto under BMW iDrive.");
     text(910,505,12,blue,"Playback depends on the phone app.");
 }

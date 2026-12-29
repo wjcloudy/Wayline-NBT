@@ -101,6 +101,7 @@ int main(int argc,char** argv){
     const char* dir=getenv("NBT_ASSETS_DIR");
     if(!dir)dir="build/resources";
     if(readFile(dir,"wayline.bin",data,sizeof data)!=sizeof data)return 1;
+    prepareChrome();
     const char* files=life.files_dir();
     bool simulated=false;
 #ifndef WAYLINE_HEADUNIT

@@ -1,0 +1,5 @@
+COMPANION	ready
+title	Wayline
+text	Plan and review routes on Wayline Android. Use the iDrive controls while parked.
+text	Wayline EV1 1798477750 S 673 1 1560 80 36924 1113 0 358194989 193 202 212 9 15 6
+text	Wayline TY1 1798477750 2250 14 2370 15 2490 16 2610 17

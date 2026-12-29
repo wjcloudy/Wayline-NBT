@@ -56,7 +56,7 @@ void readTrace(const char* dir,const Reply& r,Sessions& log){
     free(buffer);
 }
 bool valid(const Reply& r){
-    if(r.phoneMode>2||(r.phoneMode==2&&r.enabled)||!r.moving.valid()||!r.instance||r.nTail>8||r.status>8||!std::isfinite(r.kwh)||r.kwh<0||r.kwh>5000||
+    if((r.sharing&&(!(r.shareUntil>r.when)||r.shareUntil-r.when>7200000))||r.sharing>1||r.phoneMode>2||(r.phoneMode==2&&(r.enabled||r.sharing))||!r.moving.valid()||!r.instance||r.nTail>8||r.status>8||!std::isfinite(r.kwh)||r.kwh<0||r.kwh>5000||
        r.lastPositive>r.when||r.start>r.when||r.event[24]||!pointsOK(r.tail,r.nTail,r.when))return false;
     for(const auto& row:r.climate)for(auto& b:row){
         if(!std::isfinite(b.kwh)||!std::isfinite(b.miles)||b.miles<0||b.miles>1e7||
@@ -95,7 +95,7 @@ bool Client::send(Action action,const Request* msg){
     Command c={instance,viewer,now,uint32_t(action),++seq,utcNow(),msg?*msg:Request()};
     if(!write(dir,request,c)){fault=true;return false;}
     nextPing=now+(action==Connect?1800:15000);
-    if(action==Enable||action==Disable||action==Clear||action==Handset)awaiting=c.sequence;
+    if(action!=Connect&&action!=Present&&action!=Disconnect)awaiting=c.sequence;
     nextRead=0;return true;
 }
 void Client::close(){
@@ -174,7 +174,7 @@ int serve(Lifecycle& life){
         uint64_t now=monotonic_ms();
         life.tick(now,nullptr,nullptr);
         Command c{};
-        if(read(dir,request,c)&&c.viewer&&c.sequence&&c.action<=Disconnect&&
+        if(read(dir,request,c)&&c.viewer&&c.sequence&&c.action<=StopShare&&
            (c.viewer!=previous.viewer||c.sequence>previous.sequence)&&fresh(now,c.when,c.wall)){
             bool connect=c.action==Connect;
             bool authorised=c.viewer==reply.viewer&&c.instance==reply.instance&&
@@ -187,7 +187,11 @@ int serve(Lifecycle& life){
                     if(board.pending.id)board.show(phone,Request());
                     ++reply.history;
                     if(!writeTrace(dir,reply,log))reply.profileError=1;
-                }else if(c.action==AllowRelay&&phone.available()&&!monitor.active()){
+                }else if(c.action==AllowShare&&phone.available()&&!relay.active(now)){
+                    board.share.allow(now);nextCDS=0;
+                }else if(c.action==StopShare){
+                    board.revoke(phone);
+                }else if(c.action==AllowRelay&&phone.available()&&!monitor.active()&&!board.share.active(now)){
                     relay.allow(now,utcNow());nextCDS=0;
                 }else if(c.action==StopRelay&&relay.active(now)){
                     relay.stop();
@@ -232,12 +236,18 @@ int serve(Lifecycle& life){
         }
         bool fromPhone=relay.active(now);
         reply.phoneMode=fromPhone?2:phone.available()?1:0;
-        if((monitor.active()||fromPhone)&&car.connected&&now>=nextCDS){
-            car.poll(cds,now,true);nextCDS=now+500;
+        bool exporting=board.share.active(now);
+        if((monitor.active()||fromPhone||exporting)&&car.connected&&now>=nextCDS){
+            car.poll(cds,now,true,exporting);nextCDS=now+500;
         }
         int status=0;
         Sample sample=fromPhone?relay.sample(now):monitor.snapshot(now,&status);
         now=monotonic_ms();
+        if(fromPhone&&board.share.until)board.revoke(phone);
+        if(!fromPhone)board.refresh(phone,now,utcNow(),car,sample);
+        if(reply.sharing!=unsigned(board.share.active(now)))pending=true;
+        reply.sharing=board.share.active(now);
+        reply.shareUntil=reply.sharing?board.share.until:0;
         if(monitor.active()||fromPhone){
             if(sample.powerAt&&sample.powerAt!=log.last)
                 profile.step(sample.powerAt,car.speed(now),sample.pack.kw(),car.outside(now));
@@ -270,6 +280,7 @@ int serve(Lifecycle& life){
         }
         poll(nullptr,0,seen?180:450);
     }
+    if(board.share.until)board.revoke(phone);
     monitor.stop();profile.save(dir);
     clear(dir,snapshot);clear(dir,request);clear(dir,trace);
     life.close_fds();

@@ -1,19 +1,19 @@
 # The i3 head unit and the surrounding projects
 
-Checked on 28 December 2026. The photograph shows Europe EVO map data and an NBTevo_P software line. That identifies an EVO family unit. A navigation database marked 2018-3 does not tell us which individual bridge features are supported, the exact firmware backup needed or whether every data field is present. The display target of 1440 × 540 is a design assumption until verified on the car.
+Checked on 29 December 2026. The photograph shows Europe EVO map data and an NBTevo_P software line. That identifies an EVO family unit. A navigation database marked 2018-3 does not tell us which individual bridge features are supported, the exact firmware backup needed or whether every data field is present. The display target of 1440 × 540 is a design assumption until verified on the car.
 
 ## Choose the Manager build first
 
-The [Manager releases](https://github.com/NBTFoundry/manager/releases) distinguish stable releases and prereleases. At the time of this build the published stable release was [0.43.0](https://github.com/NBTFoundry/manager/releases/tag/v0.43.0), and [0.57.2](https://github.com/NBTFoundry/manager/releases/tag/v0.57.2) was a prerelease. The Manager version, app bridge number, runner ABI and BMW software line are independent.
+[Manager 0.57.4](https://github.com/NBTFoundry/manager/releases/tag/v0.57.4) is now the stable release. We also checked the package grants in [0.43.0](https://github.com/NBTFoundry/manager/releases/tag/v0.43.0) and [0.57.2](https://github.com/NBTFoundry/manager/releases/tag/v0.57.2). The Manager version, app bridge number, runner ABI and BMW software line are independent.
 
-| Wayline kit | Required bridge | 0.43.0 | 0.57.2 |
+| Wayline kit | Required bridge | 0.43.0 | 0.57.2 and 0.57.4 |
 | --- | --- | --- | --- |
-| Core · sequence 5 | 1.23 | Manager grant checks passed | Manager grant checks passed |
-| Full · sequence 6 | 1.26 | Correctly refused | Manager grant checks passed |
+| Core · sequence 11 | 1.23 | Manager grant checks passed | Manager grant checks passed |
+| Full · sequence 12 | 1.26 | Correctly refused | Manager grant checks passed |
 
 Both use the same signed application identity and ARM module. The Core manifest excludes diagnostic access. Full also declares the optional number-keys capability to let iDrive keep its favourites. Both require the controller, show and runner capabilities. Manager grants the rest according to the unit and installation. The build checks the signature, app identity, processor and Manager grant rules separately. These checks cannot establish hardware support.
 
-**Why two packages?** The [0.43 runner's SDK](https://github.com/NBTFoundry/sdk/blob/1f5d80e9dbb338fc4f04b935178fa97714adef05/module/sdk/diag_module.cpp) lacks a working diagnostic transport for this kind of application. The [diagnostic bridge](https://github.com/NBTFoundry/manager/blob/v0.57.2/docs/diag-bridge.md#wire) and [newer SDK](https://github.com/NBTFoundry/sdk/blob/cc79fbdf0afd2ec16b7bcc3ea38d1556feef0e24/docs/native-apps.md) document runner support with 1.26. Use Core for a stable Manager evaluation. The [phone OBD option](Setup.md#use-a-phone-obd-reader-with-either-edition) can supply battery data to either package. Full is the route to testing direct head unit reads without a phone adapter. A newer Manager is unnecessary for the arrow or offline map.
+**Why two packages?** The [0.43 runner's SDK](https://github.com/NBTFoundry/sdk/blob/1f5d80e9dbb338fc4f04b935178fa97714adef05/module/sdk/diag_module.cpp) lacks a working diagnostic transport for this kind of application. The [diagnostic bridge](https://github.com/NBTFoundry/manager/blob/v0.57.2/docs/diag-bridge.md#wire) and [newer SDK](https://github.com/NBTFoundry/sdk/blob/cc79fbdf0afd2ec16b7bcc3ea38d1556feef0e24/docs/native-apps.md) document runner support with 1.26. Use Core if limited to the older bridge. The earlier Android 0.76 [phone OBD option](Setup.md#use-a-phone-obd-reader-with-either-edition) can supply battery data to either package. Full is the route to testing direct head unit reads without a phone adapter. A newer Manager is unnecessary for the arrow or offline map.
 
 ## What the car may supply
 
@@ -23,7 +23,7 @@ The [car-data catalogue](https://github.com/NBTFoundry/manager/blob/main/docs/ca
 | --- | --- | --- |
 | sensors.temperatureExterior | Header, Cabin, Efficiency | Compare with the i3's outside display. Temperature observations can persist while an independent fresh speed heartbeat and the subscription are present |
 | driving.speedActual | Stationary charge checks, travel totals, efficiency bands and entry guard | Speed availability and updates, especially at rest |
-| sensors.SOCBatteryHybrid and driving.displayRangeElectricVehicle | Vehicle, journey estimates | Check the meaning and scaling of the reported percentage independently. The app prefers direct pack readings when available |
+| sensors.SOCBatteryHybrid and driving.displayRangeElectricVehicle | Vehicle, journey estimates | The reported range is independent. Both apps exclude the CDS percentage until separately verified and prefer direct SME readings. Compare several dashboard levels before opting in |
 | driving.odometer | Vehicle | Conversion from kilometres to miles |
 | sensors.temperatureInterior, climate.driverSettings, climate.seatHeatDriver | Cabin | Actual and requested temperature and reported seat heat where supported |
 | navigation.GPSPosition, navigation.finalDestination | Position matching and reuse of a BMW destination | A stationary point can be held only with current supporting car data. Check coordinates and freshness when BMW navigation is inactive |
@@ -67,7 +67,9 @@ The app adapts when its render surface becomes narrow. The [documented host inte
 | [nbtevo-id6-apps](https://github.com/FreZZZeR/nbtevo-id6-apps) | Earlier EVO work whose README describes a move toward ID6 Apps | Reference material for a different integration |
 | [myNBT-iD4-Apps](https://github.com/Kammelleon/myNBT-iD4-Apps) | Original iDrive 4 NBT Classic project | Different platform. Its packages do not target this ARM build |
 
-The [Manager Wi-Fi notes](https://github.com/NBTFoundry/manager/blob/main/docs/android-auto-wifi.md) describe sharing an existing car network with wireless Android Auto. This can allow a separate phone data connection. It does not give Wayline a simultaneous Android Auto video panel. Only the running foreground app owns its display. Wayline's existing Android Auto service is for points of interest. The native Music page sends playback keys to the phone. Bluetooth remains the practical audio path to try first. No streaming decoder, vehicle microphone or display overlay is included here.
+The [Manager Wi-Fi notes](https://github.com/NBTFoundry/manager/blob/main/docs/android-auto-wifi.md) describe sharing an existing car network with wireless Android Auto. The car receiver owns projection. Native Wayline can continue its data service if Manager keeps it alive. The Android Auto navigation app runs on the phone and reads its own paired Manager feed. Its Google Maps action hands over a destination. The phone overlay cannot draw on top of Android Auto. The native Music page accepts playback requests for an Android player.
+
+The [Hyundai example](https://github.com/willemcvu/egmp-aa-ev-feat/tree/v0.2.1) concerns the US Ioniq 5 Gen5W system. The [Foundry receiver source](https://github.com/NBTFoundry/Supra-iDrive6-Android-Auto/blob/main/milestone-7/src/sdr_builder.cpp) advertises unleaded fuel and clears the EV connector list in configureSensors. This build makes no changes to the receiver or Google Maps. [Wayline Auto](AndroidAuto.md) uses the separate, temporary EV feed for its own charger planner.
 
 I found a [2018 i3s REx owner's account with UK purchasing links](https://www.reddit.com/r/BMWi3MODS/comments/1yb3mjr/android_auto_free_if_you_already_have_carplay/) and the I01 compatibility entry above. Neither verifies a UK-spec 2021 i3 using Wayline, NBTFoundry or Android Auto in motion. The [Foundry installation guide](https://nbtfoundry.github.io/install.html) instructs parked use. A speed reading or absence of a software lock is insufficient evidence of safe operation. Keep this test build for parked evaluation.
 

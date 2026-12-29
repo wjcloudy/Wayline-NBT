@@ -98,29 +98,40 @@ void lanePanel(const LaneGroup& g,double progress,bool arrow){
     int span=std::min(432,lanes*124);
     auto side=[&](double i,int y){
         double depth=limit((y-top)/double(base-top),0,1);
-        return mid+int((i/lanes-.5)*span*(.43+.71*depth));
+        return mid+(i/lanes-.5)*span*(.43+.71*depth);
     };
     for(int y=top;y<base;y++){
         double z=(y-top)/double(base-top);
-        unsigned a=unsigned(255*limit(std::min(z*7,(1-z)*3.5),0.,1.));
-        screen.span(side(0,y)-21,side(lanes,y)+21,y,0x0b3259,a/2);
-        screen.span(side(0,y),side(lanes,y),y,0x142c46,a);
-        for(int i=0;i<lanes;i++){
-            if(!(g.mask&(1<<i)))continue;
-            int l=side(i+.09,y),r=side(i+.91,y);
-            screen.span(l,r,y,0x098d80,a*3/4);
-            screen.span(l+1,l+4,y,mint,a);screen.span(r-4,r-1,y,mint,a);
-            screen.span(l+4,l+12,y,mint,a/6);screen.span(r-12,r-4,y,mint,a/6);
+        unsigned a=unsigned(255*ease(std::min(z*5.6,(1.-z)*3.6)));
+        auto stripe=[&](double x,double width,unsigned color){
+            const int start=int(x-width),end=int(x+width)+1;
+            for(int k=start;k<end;k++){
+                double coverage=limit(width+.5-fabs(x-k),0.,1.);
+                screen.pixel(k,y,color,unsigned(a*coverage));
+            }
+        };
+        double left=side(0,y),right=side(lanes,y);
+        screen.span(int(left),int(right)+1,y,0x142c46,a);
+        for(int d=0;d<30;d++){
+            unsigned glow=unsigned(a*.44*ease(1.-d/30.));
+            screen.pixel(int(left)-d,y,0x124984,glow);
+            screen.pixel(int(right)+d,y,0x124984,glow);
         }
-    }
-    for(int j=0;j<=lanes;j++){
-        if(j==0||j==lanes){
-            screen.stroke(side(j,top+9),top+9,side(j,base-20),base-20,2,0x6b9bbd);
-            continue;
+        for(int i=0;i<lanes;i++)if(g.mask&(1<<i)){
+            double l=side(i+.09,y),r=side(i+.91,y);
+            screen.span(int(l),int(r)+1,y,0x068c80,a*3/4);
+            for(int d=0;d<12;d++){
+                unsigned glow=unsigned(a*.35*ease(1.-d/12.));
+                screen.pixel(int(l)+d,y,mint,glow);
+                screen.pixel(int(r)-d,y,mint,glow);
+            }
+            stripe(l,1.45,mint);stripe(r,1.45,mint);
         }
-        for(int k=0;k<8;k++){
-            int y=int(top+12+k*14+2.55*k*k);
-            screen.stroke(side(j,y),y,side(j,y+7+2*k),y+7+2*k,2,0x91aec6);
+        stripe(left,1.1,0x75a8ce);stripe(right,1.1,0x75a8ce);
+        for(int k=0;k<9;k++){
+            int start=int(top+12+k*14+2.55*k*k);
+            if(y>=start&&y<start+7+2*k)
+                for(int j=1;j<lanes;j++)stripe(side(j,y),1.1,0x91aec6);
         }
     }
     for(int i=0;i<lanes;i++){
@@ -141,13 +152,13 @@ void lanePanel(const LaneGroup& g,double progress,bool arrow){
 void routePanel(const State& t,const Estimate& e){
     const auto* r=t.book.active();
     if(!r){
-        title(Pin,"Wayline Android");
+        title(Pin,"Wayline Auto");
         text(909,235,7,white,"No active route");
         text(909,298,2,dim,"Choose a destination on your");
         text(909,332,2,dim,"phone and send it to iDrive.");
         rule(370);
-        text(910,418,2,t.book.problem?amber:blue,t.book.problem?"Route file could not be read":"Waiting for journey");
-        text(910,473,1,dim,"Press for Places");
+        text(910,418,3,t.book.problem?amber:blue,t.book.problem?"Route file could not be read":"Press for Places");
+        text(910,473,1,dim,t.book.problem?"Press for Places":t.parkedEntry()?"Use the dial to choose a stop.":"Park and wait for speed data to type.");
         return;
     }
     icon(Pin,907,113);
@@ -168,21 +179,31 @@ void routePanel(const State& t,const Estimate& e){
         text(910,292,4,dim,"%.1f mi    /    %.0f min",e.left,ceil(e.minutes));
         rule(320);
         if(e.first){
-            text(910,362,1,blue,"Next charge");
+            text(910,362,1,e.cachedStops?amber:blue,e.cachedStops?"Saved stop":"Next charge");
             fit(-1336,363,3,white,265,e.first->name);
-        }else stat(364,t.phoneBattery()?t.batterySource():"Battery",t.routeLevel(),0,"%");
-        stat(420,"On arrival",e.arrival,0,"%",e.surplus<0?amber:blue);
+        }else stat(364,t.sourceLabel(),t.routeLevel(),0,"%");
+        stat(420,e.arrivalLabel(),e.arrival,0,"%",e.surplus<0?amber:blue);
     }else{
         metric(e.left,"mi",e.left<100?1:0,e.left>=1000?9:10);
+        if(e.hasPower&&e.surplus<0&&std::isfinite(e.arrival))
+            text(911,315,1,amber,"Below reserve on this route");
         if(e.hasPower&&!std::isfinite(e.arrival))text(910,365,5,amber,"Additional charge needed");
-        else chargeRow(t.phoneBattery()&&t.book.levelCode>100?"Est. arrival":"On arrival",e.arrival,e.surplus<0);
+        else chargeRow(t.unverified()?"Verify CDS":e.topUp||e.cachedStops?e.arrivalLabel():t.phoneBattery()&&t.book.levelCode>100?"Est. arrival":e.arrivalLabel(),e.arrival,e.surplus<0);
         bottom(Clock,"Arrival");clockText(1304,452,3,e.arrivalTime);
     }
     if(t.book.problem||t.book.feedProblem)text(909,505,1,amber,"Update rejected   /   Using cache");
+    else if(t.unverified())text(909,505,1,amber,"Settings   /   BMW CDS level");
+    else if(e.cachedStops)text(909,505,1,amber,"Saved stops   /   Charge excluded");
+    else if(e.first&&e.first->target){
+        const bool known=e.first->known(t.book.utc);
+        text(909,505,1,known&&e.first->free?blue:amber,"Leave at %u%%   /   %s",e.first->target,
+            !known?"Availability unknown":e.first->free?"Spaces reported":"None free");
+    }
+    else if(t.cdsOnly()&&t.verifiedCDS)text(909,505,1,blue,"Battery source   /   BMW CDS");
     else if(t.book.preview)text(909,505,1,dim,"Dial route   /   No live updates");
     else if(e.traffic&&e.delay>0)text(909,505,1,amber,"Traffic   +%.0f min",ceil(e.delay/60));
     else text(909,505,1,e.traffic?mint:dim,e.traffic?"Traffic refreshed":"No current traffic data");
-    if(e.stops)text(-1340,505,1,blue,"%d stop%s",e.stops,e.stops==1?"":"s");
+    if(e.stops&&!e.first)text(-1340,505,1,blue,"%d stop%s",e.stops,e.stops==1?"":"s");
 }
 void guidance(State& t){
     Estimate e=t.prediction();

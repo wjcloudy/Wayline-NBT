@@ -35,6 +35,28 @@ static void testMeter(){
     r.stop();
     puts("PASS Android battery meter decoder, consent, precision, sign, expiry, out-of-order and malformed events");
 }
+static void parallelRoads(){
+    book.reset();
+    book.selected=0;
+    Route& r=book.routes[book.front];r.count=4;r.length=21011;
+    r.line[0]={Geo::degrees(-1,51),0};
+    r.line[1]={Geo::degrees(-.85,51),10500};
+    r.line[2]={Geo::degrees(-.85,51.0001),10511};
+    r.line[3]={Geo::degrees(-1,51.0001),21011};
+    Fix f;f.lon=-.9999;f.lat=51.00009;f.at=1000;
+    book.locate(f,f.at);assert(book.ready(f.at)&&book.progress<30);
+    f.lon=-.99;f.lat=51;f.at=16000;
+    book.locate(f,f.at);assert(book.ready(f.at)&&fabs(book.progress-700)<2);
+    f.at=56000;f.lat=51.00008;
+    book.locate(f,f.at);assert(book.ready(f.at)&&fabs(book.progress-700)<2);
+    f.at=55000;f.lon=-.85;
+    book.locate(f,56001);assert(book.ready(56001)&&book.lastGPS==56000);
+    f.at=146000;f.lon=-.94;f.lat=51;
+    book.locate(f,f.at);assert(!book.ready(f.at));
+    f.at+=1000;f.lon=-.9399;
+    book.locate(f,f.at);assert(book.ready(f.at)&&fabs(book.progress-4207)<2);
+    puts("PASS NBT parallel-road continuity, reordered GPS and confirmed long-gap recovery");
+}
 int main(){
     testMeter();
     size_t n=readFile("build/link","route0.wlr",bytes,sizeof bytes);
@@ -85,6 +107,9 @@ int main(){
     char value[23]={};
     assert(readFile("build/link","progress.txt",(uint8_t*)value,22)==22);
     assert(!book.event(value,epoch+10,100));
+    assert(book.event(value,epoch+7,8100));
+    assert(book.ready(9099)&&!book.ready(9100));
+    book.matched=book.phone=false;book.fixAt=book.phoneStamp=0;book.progress=0;
     assert(book.event(value,epoch+1,100)&&book.progress==100&&book.ready(101));
     assert(!book.event(value,epoch+2,500));
     assert(!book.ready(8200));
@@ -111,7 +136,18 @@ int main(){
     assert(std::isnan(stranded.arrival)&&stranded.surplus<0);
     for(int i=0;i<4;i++){history.bins[4][i].add(100,25);history.bins[2][i].add(100,33);}
     Estimate winter;winter.calculate(book,300,history,5.,70.,74.,12);
-    assert(winter.adjusted&&winter.draw>estimate.draw);
+    assert(!winter.adjusted&&winter.draw==estimate.draw&&winter.arrival==estimate.arrival);
+    assert(winter.topUp&&!winter.cachedStops);
+    auto savedTime=book.utc;
+    book.utc=book.feed()->stamp+900;
+    Estimate cached;cached.calculate(book,300,history,5.,70.,74.,12);
+    assert(cached.cachedStops&&!cached.topUp&&!cached.dwell&&cached.first&&cached.stops==1);
+    assert(fabs(cached.arrival-(74.-cached.draw*100/route.capacity))<.01);
+    book.utc=book.feed()->stamp+43200;
+    Estimate offline;offline.calculate(book,300,history,5.,70.,74.,12);
+    assert(offline.adjusted&&!offline.profiled&&!offline.topUp&&offline.dwell==0);
+    book.utc=savedTime;
+    puts("PASS authoritative section energy, expired stop credits and local temperature fallback");
     book.feeds[book.feedFront].profile=1;
     Estimate weather;weather.calculate(book,300,history,5.,70.,74.,12);
     assert(!weather.adjusted&&weather.draw==estimate.draw);
@@ -132,6 +168,8 @@ int main(){
     assert(!book.loadOffer("build/link",route,req,epoch,from,from,epoch));
     assert(book.loadOffer("build/link",route,req,epoch,from,to,epoch+8));
     assert(route.count==1200&&route.id==req);
+    assert(fabs(route.capacity-30.32)<.001&&fabs(route.efficiency-3.1)<.001);
+    assert(route.reserve==15&&route.target==85);
     puts("PASS route preview ID, origin, destination, time window and Android geometry");
     bytes[8]^=80;
     assert(storeFile(dir,"updates.wlf",bytes,n));
@@ -139,4 +177,5 @@ int main(){
     assert(storeFile(dir,"route0.wlr",bytes,100));
     book.scan(dir,epoch+2);assert(book.problem&&book.active()->length==87287);
     puts("PASS native Android route, TTLs, overlapping delay, stale occupancy, GPS, off-route, recovery, malformed files");
+    parallelRoads();
 }

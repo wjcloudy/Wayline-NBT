@@ -20,14 +20,14 @@ const path=require('node:path');
     if(name)assert.equal(file,name+'.png');
     return file;
   };
-  await check('arrow');
-  await p.keyboard.press('m');await check('lanes');
-  await p.click('#arrow');await check('arrow');
-  await p.keyboard.press('c');await check('compact-arrow');
-  await p.click('#bmw');await check('compact-lanes');
-  await p.keyboard.press('c');await check('lanes');
-  await p.keyboard.press('ArrowRight');await check('north-up');
-  await p.keyboard.press('m');await check('arrow-north');
+  await check('lanes');
+  await p.keyboard.press('m');await check('lanes-i3');
+  await p.click('#arrow');await check('lanes');
+  await p.keyboard.press('c');await check('compact-lanes');
+  await p.click('#bmw');await check('compact-lanes-i3');
+  await p.keyboard.press('c');await check('lanes-i3');
+  await p.keyboard.press('ArrowRight');await check('north-up-i3');
+  await p.keyboard.press('m');await check('north-up');
   await p.keyboard.press('m');
   const files=new Set();
   for(const group of await p.locator('#groups button').all()){
@@ -47,12 +47,13 @@ const path=require('node:path');
   }
   if(process.env.CAPTURE){
     await p.evaluate(()=>{location.hash='arrow'});
-    await p.waitForFunction(()=>document.querySelector('#frame').getAttribute('src')==='arrow.png');
+    await p.waitForFunction(()=>document.querySelector('#frame').getAttribute('src')==='lanes.png');
     await p.evaluate(()=>scrollTo(0,0));
     await p.screenshot({path:process.env.CAPTURE});
   }
   assert.deepEqual(errors,[]);
-  assert.equal(files.size,54);
+  assert.equal(files.size,62);
+  assert(files.has('send-data.png')&&files.has('sharing.png'));
   console.log('PASS',files.size,'images, marker and width switch, keyboard, deep links and mobile layout');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

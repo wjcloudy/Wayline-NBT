@@ -5,10 +5,10 @@ void studio(bool top){
     if(top)return;
     for(int y=0;y<150;y++){
         unsigned c=blend(0x5c94c9,0x0e4994,std::min(255,175+y));
-        unsigned a=y<65?y:y<126?127-y:0;
+        unsigned a=unsigned(67*ease(1.-fabs(y-65.)/65.));
         if(a){
             screen.span(0,635,290+y,c,a);
-            for(int d=0;d<203;d++)screen.pixel(635+d,290+y,c,a*(203-d)/203);
+            for(int d=0;d<203;d++)screen.pixel(635+d,290+y,c,unsigned(a*ease(1.-d/203.)));
         }
     }
     halo(404,373,484,99,0x9ed8ff,102);
@@ -40,7 +40,8 @@ void vehiclePage(const State& t){
     text(-781,519,12,dim,t.side?"Tilt up or down for front view":"Tilt up or down for side view");
     title(RouteIcon,"Electric range");
     metric(distance,"mi",0,distance>=1000?10:11);
-    chargeRow(available?"Battery":"iDrive report",soc);
+    bool reported=!available&&std::isfinite(soc);
+    chargeRow(!reported?"Battery":t.verifiedCDS?"BMW CDS":"CDS unverified",soc,reported&&!t.verifiedCDS);
     stat(439,"Cabin",cabin,1,"\177C");
     stat(489,"Cell average",p.temp,1,"\177C");
     if(!t.demo&&!std::isfinite(distance)&&!std::isfinite(cabin)&&!available)

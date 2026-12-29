@@ -5,7 +5,7 @@ import os, select, socket, struct, subprocess as sp, tempfile, time
 from PIL import ImageGrab, ImageChops, ImageStat
 
 BLUE=(105,214,255)
-PREVIEWS=Path("previews")
+PREVIEWS=Path(os.environ.get('WAYLINE_PREVIEWS','previews'))
 PREVIEWS.mkdir(exist_ok=True)
 
 
@@ -78,26 +78,47 @@ def compare(gpu,cpu,box):
     assert error<2.0
 
 
+def seamless(image):
+    # The full layout has a one-pixel divider. The compact surface is
+    # resampled and has no divider. Check the actual composited surfaces.
+    compact=image.width==960
+    side,edge=(611,612) if compact else (879,881)
+    def delta(a,b):
+        return max(abs(i-j) for i,j in zip(image.getpixel(a),image.getpixel(b)))
+    right=max(delta((side,y),(edge,y)) for y in range(116,412))
+    top=max(delta((x,74),(x,75)) for x in range(10,side-120))
+    assert right<=3 and top<=(9 if compact else 3),(image.width,right,top)
+    print("PASS map edge fades",image.width,"right",right,"top",top)
+
+
 def test(folder):
     with run(folder,demo=False,check=True):
         print("PASS lifecycle check")
     with run(folder,"--lane") as d:
-        lane=d.shot("lanes",2,.73)
+        # New installs start on the arrow. A saved car selection still wins.
+        first=d.shot("lanes",2,.73)
+        seamless(first)
+        d.push(8);d.push();d.turn(1);d.push();d.push(4)
+        lane=d.shot("lanes-i3",2,.73)
         d.push(8);d.push();d.turn(1)
         d.shot("marker-demo",12)
         d.push();d.push(4)
         arrow=d.shot("arrow",2,.66)
+        compare(first,arrow,(365,350,469,470))
         for box in [(355,351,470,464),(1000,350,1106,435)]:
             assert arrow.crop(box).tobytes()!=lane.crop(box).tobytes()
         assert arrow.crop((30,105,532,233)).tobytes()==lane.crop((30,105,532,233)).tobytes()
         d.push(8);d.push();d.turn(-1);d.push(4);d.push(4)
         assert d.shot(delay=.4).crop((355,351,470,464)).tobytes()==arrow.crop((355,351,470,464)).tobytes()
         d.push()
-        d.shot("arrow-north",2,.68)
+        north=d.shot("north-up",2,.68)
+        north.save(PREVIEWS/"arrow-north.png")
         d.push(8);d.push();d.turn(-1);d.push();d.push(4)
-        top=d.shot("north-up",2,.66)
+        top=d.shot("north-up-i3",2,.66)
+        assert north.crop((350,210,484,429)).tobytes()!=top.crop((350,210,484,429)).tobytes()
         assert lane.crop((30,240,740,465)).tobytes()!=top.crop((30,240,740,465)).tobytes()
         d.push()
+        d.push(8);d.push();d.turn(1);d.push();d.push(4)
         d.key("r");d.key("space")
         d.shot("journey",2,.85)
         d.turn(-1);d.shot("overview",1,.83)
@@ -122,9 +143,10 @@ def test(folder):
         assert select.select([d.ready],[],[],2)[0] and b"R" in os.read(d.ready,100)
         print("PASS wide replay, camera toggle, charging, all car views, efficiency, cabin, energy plan, winter and signal loss")
     with run(folder,"--lane",cpu=True) as d:
-        compare(lane,d.shot(delay=.78),(0,75,815,540))
+        compare(arrow,d.shot(delay=.78),(0,75,815,540))
     with run(folder,"--lane","--compact") as d:
         small=d.shot("compact-lanes",2,.72)
+        seamless(small)
         d.push(4);d.push(256);d.shot("compact-side",0)
         d.turn(4);d.shot("compact-charging",4)
         d.push(64);d.push();d.turn(-12);d.push();d.turn(9);d.push()
@@ -133,8 +155,10 @@ def test(folder):
         compare(small,d.shot(delay=.75),(0,75,612,423))
     with run(folder,"--lane","--compact") as d:
         d.push(8);d.push();d.turn(-1);d.push();d.push(4)
-        compact=d.shot("compact-arrow",2,.68)
+        compact=d.shot("compact-lanes-i3",2,.68)
+        small.save(PREVIEWS/"compact-arrow.png")
         assert compact.crop((249,278,368,410)).tobytes()!=small.crop((249,278,368,410)).tobytes()
+        d.push(8);d.push();d.turn(1);d.push();d.push(4)
     with run(folder,"--lane") as d:
         again=d.shot(delay=.7)
         compare(arrow,again,(365,350,469,470))
@@ -154,13 +178,26 @@ def test(folder):
         d.push(128);d.shot("no-route",2)
         d.push();d.shot(page=9)
         d.push(8);d.shot("settings",12)
-        d.turn(-1);d.shot("guide",12)
+        d.report(folder,"sensors.SOCBatteryHybrid",74.2,3)
+        d.report(folder,"driving.speedActual",0)
+        d.turn(-4)
+        before=d.shot(page=12,delay=.85)
+        d.push();confirm=d.shot("verify-cds",12)
+        # Confirming a battery source must not arm Clear learning above it.
+        row=(550,183,772,245)
+        assert before.crop(row).tobytes()==confirm.crop(row).tobytes()
+        d.push()
+        assert (folder/"settings.bin").read_bytes()[7]&16
+        d.push()
+        assert not (folder/"settings.bin").read_bytes()[7]&16
+        print("PASS dial confirmation and revocation for BMW CDS")
+        d.turn(4);d.turn(-1);d.shot("guide",12)
         d.push();d.push();d.shot("guide-dial",12)
         d.push();d.push();d.shot("credits",12)
         d.turn(1);d.turn(7);d.push();d.turn(-1);d.shot("map-marker",12)
         d.push();d.push(4)
         pref=(folder/"settings.bin").read_bytes()
-        assert pref[7]&8
+        assert not pref[7]&8
         d.push(8)
         d.turn(6);d.push();d.turn(1);d.push(4);d.push(4)
         assert not ((folder/"settings.bin").read_bytes()[7]&2)
@@ -171,7 +208,7 @@ def test(folder):
     with run(folder,demo=False,files=folder) as d:
         assert d.shot().crop((960,0,1440,540)).getbbox() is None
         d.push(128);d.push(8);d.push();d.turn(1);d.push()
-        assert (folder/"settings.bin").read_bytes()[7]&8==0
+        assert (folder/"settings.bin").read_bytes()[7]&8
         print("PASS display and marker preferences restored after relaunch")
 
 

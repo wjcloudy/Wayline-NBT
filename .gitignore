@@ -18,3 +18,11 @@ assets/DejaVu.txt
 *.keystore
 *.jks
 release/SHA256SUMS.txt
+release/Wayline-Auto-*.html
+release/AUTO-SHA256.txt
+*.pfx
+*.p12
+*.apks
+*.idsig
+*.pyc
+/output/wayline-review-*/

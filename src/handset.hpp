@@ -1,5 +1,6 @@
 #pragma once
 #include "postcodes.hpp"
+#include "car_share.hpp"
 #include "nbt/app/companion.hpp"
 
 namespace wayline {
@@ -48,6 +49,7 @@ struct Receipt {
 // Companion ownership stays in the service when granted. The page is
 // replaced on acknowledgement, viewer disconnect or expiry, never replayed.
 struct Board {
+    CarShare share;
     Request pending;
     Receipt receipt;
     bool show(nbt::app::Companion& phone,const Request& msg){
@@ -58,9 +60,18 @@ struct Board {
             char line[112];
             snprintf(line,sizeof line,"Wayline link %08x %08x %c %s",msg.id,msg.stamp,msg.type,msg.data);
             phone.text(line);
-            phone.text("Open BMW iDrive in Wayline Android for paired controls.");
-        }else phone.text("Plan and review routes on Wayline Android. Use the iDrive controls while parked.");
+            phone.text("Open BMW iDrive in Wayline Auto for paired controls.");
+        }else phone.text("Plan and review routes on Wayline Auto. Use the iDrive controls while parked.");
+        if(share.energy[0])phone.text(share.energy);
+        if(share.wheels[0])phone.text(share.wheels);
+        if(share.lease[0])phone.text(share.lease);
         return phone.publish();
+    }
+    void refresh(nbt::app::Companion& phone,uint64_t now,int64_t wall,const Car& car,const Sample& local){
+        if(share.until&&share.update(now,wall,car,local))show(phone,pending);
+    }
+    void revoke(nbt::app::Companion& phone){
+        share.stop();show(phone,pending);
     }
     void tick(nbt::app::Companion& phone,int64_t wall){
         if(pending.id&&(!pending.ok(wall)||(receipt.id==pending.id&&receipt.result)))show(phone,Request());

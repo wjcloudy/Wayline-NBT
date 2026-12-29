@@ -48,7 +48,7 @@ with open('build/atlas.h','w') as h, open('build/resources/wayline.bin','wb') as
     illustration('sideCar','side',(718,306))
     illustration('frontCar','front',(694,330))
     illustration('topCar','top',(231,373))
-    illustration('rearCar','rear',(79,80))
+    illustration('rearCar','nav',(74,82))
     symbols=layer('symbols',(504,36)).getchannel('A')
     print('static const int icon_offset=%d;'%out.tell(),file=h)
     out.write(symbols.tobytes())

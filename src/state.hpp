@@ -9,7 +9,7 @@
 namespace wayline {
 enum Page {Vehicle,Overview,Journey,Battery,Charge,Plan,Tyres,Chargers,Efficiency,Places,Cabin,Media,Options};
 enum Icon {CarIcon,Tiles,Nav,Cell,Plug,RouteIcon,Sliders,Clock,Pin,Thermo,Flag,Graph,Bolt,Sun,Music};
-enum Setting {Diagnostics,Reserve,Target,RouteSlot,TyreUnits,Ambient,Layout,MapMarker,MapFiles,Forget,PhoneBattery,Guide,SettingCount};
+enum Setting {Diagnostics,Reserve,Target,RouteSlot,TyreUnits,Ambient,Layout,MapMarker,MapFiles,Forget,VerifyCDS,ShareEV,PhoneBattery,Guide,SettingCount};
 static const char* const titles[]={"Vehicle","Overview","Journey","Battery","Charging",
                                   "Energy plan","Tyres","Chargers","Efficiency","Places","Cabin","Music","Settings"};
 static const int symbols[]={CarIcon,Tiles,Nav,Cell,Plug,RouteIcon,CarIcon,Pin,Graph,Pin,Thermo,Music,Sliders};
@@ -22,13 +22,14 @@ struct State:Trip {
     Postcodes postcodes;
     Board board;
     BatteryRelay relay;
-    bool tripView=false,wasMoving=false;
+    bool tripView=false,wasMoving=false,verifiedCDS=false;
     int guide=0;
     int priorValue=0,priorPage=Vehicle;
     Trip priorDemo;
     bool parkedEntry()const{
-        // Block text entry on known motion. Never claim a zero speed proves Park.
-        return demo||(!wasMoving&&(!std::isfinite(kph())||kph()<1));
+        // Consent and text entry need affirmative, recent evidence of rest.
+        // This cannot establish that the car is in Park.
+        return demo||(!wasMoving&&kph()==0);
     }
     Trip station;
     RouteBook book{};
@@ -54,7 +55,7 @@ struct State:Trip {
     int status=0,menu=0,previous=Vehicle,rate=30,targetPct=80,band=2;
     int slot=-1,site=0,nearCount=0,zoom=1,layout=0;
     bool narrow=false,chase=true,replay=false;
-    bool arrow=false,markerChoice=false;
+    bool arrow=true,markerChoice=true;
     bool guideMenu()const{return menu==(demo?6:int(Guide));}
     bool markerMenu()const{return menu==(demo?4:int(MapMarker));}
     bool showArrow()const{return page==Options&&markerMenu()&&editing?markerChoice:arrow;}
@@ -91,7 +92,14 @@ struct State:Trip {
     int clock()const{return demo&&(!followingDemo()||separate())?minute(active().seconds):ukMinute(book.utc);}
     double carLevel()const{
         if(demo||std::isfinite(sample.pack.soc))return sample.pack.soc;
-        return car.value(Car::Reported,now);
+        return verifiedCDS?car.value(Car::Reported,now):NAN;
+    }
+    bool cdsOnly()const{
+        return !demo&&!std::isfinite(sample.pack.soc)&&std::isfinite(car.value(Car::Reported,now));
+    }
+    bool unverified()const{return cdsOnly()&&!verifiedCDS&&!std::isfinite(book.phoneLevel());}
+    const char* sourceLabel()const{
+        return phoneBattery()?batterySource():cdsOnly()?(verifiedCDS?"BMW CDS":"Verify CDS"):fromPhone()?"Phone OBD":"Battery";
     }
     double routeLevel()const{return std::isfinite(carLevel())?carLevel():book.phoneLevel();}
     bool phoneBattery()const{return !std::isfinite(carLevel())&&std::isfinite(book.phoneLevel());}
@@ -125,6 +133,11 @@ struct State:Trip {
     bool granted()const{return service.attached?service.alive&&service.state.available:monitor.available();}
     bool nativeActive()const{return service.attached?service.alive&&service.state.enabled:monitor.active();}
     bool fromPhone()const{return service.attached?service.alive&&service.state.phoneMode==2:relay.active(now);}
+    unsigned shareMinutes()const{
+        uint64_t end=service.attached?(service.alive&&service.state.sharing?service.state.shareUntil:0):board.share.until;
+        return now<end&&end-now<=7200000?unsigned((end-now+59999)/60000):0;
+    }
+    bool sharing()const{return shareMinutes()>0;}
     bool relayAvailable()const{return service.attached?service.alive&&service.state.phoneMode!=0:phone.available();}
     bool enabled()const{return nativeActive()||fromPhone();}
     const char* diagText()const{
@@ -150,14 +163,15 @@ struct State:Trip {
             page=Journey;menu=1;
 #ifndef WAYLINE_HEADUNIT
             uint8_t marker=0;
-            if(readFile(getenv("WAYLINE_DESKTOP_PREFS"),"map-marker.bin",&marker,1)==1)arrow=marker==1;
+            if(readFile(getenv("WAYLINE_DESKTOP_PREFS"),"map-marker.bin",&marker,1)==1&&marker<=1)arrow=marker==1;
             book.scan(files,0);
             replay=book.active()!=nullptr;
 #endif
             // Clearly labelled, illustrative same-speed observations, never persisted.
             for(int i=0;i<8;i++)for(int b=0;b<4;b++){
                 const double e[]={2.54,2.86,3.12,3.48,3.7,3.86,3.81,3.66};
-                double miles=108+i*7+b*6;
+                const double exposure[]={8,22,75,156,232,180,92,28};
+                double miles=exposure[i]*(.8+.1*b);
                 climate.bins[i][b].add(miles,miles/(e[i]+.12*(2-b)));
             }
         }else{
@@ -169,8 +183,8 @@ struct State:Trip {
             climate.load(storage);
             uint8_t prefs[12]={};
             if(readFile(storage,"settings.bin",prefs,sizeof prefs)==sizeof prefs&&!memcmp(prefs,"WLS1",4)&&
-               le32(prefs+8)==crc(prefs,8)&&prefs[4]<=1&&prefs[5]<=1&&prefs[6]<4&&prefs[7]<=15){
-                psi=prefs[4];side=prefs[5];band=prefs[6];ccs=prefs[7]&1;layout=(prefs[7]>>1)&1;chase=!(prefs[7]&4);arrow=prefs[7]&8;
+               le32(prefs+8)==crc(prefs,8)&&prefs[4]<=1&&prefs[5]<=1&&prefs[6]<4&&prefs[7]<=31){
+                psi=prefs[4];side=prefs[5];band=prefs[6];ccs=prefs[7]&1;layout=(prefs[7]>>1)&1;chase=!(prefs[7]&4);arrow=prefs[7]&8;verifiedCDS=prefs[7]&16;
             }
         }
         vectorPack.changed(files,"uk.wlv");pointPack.changed(files,"uk.wlc");postalPack.changed(files,"gb.wlx");
@@ -179,11 +193,11 @@ struct State:Trip {
     }
     void persist(){
         if(demo||!storage||!*storage)return;
-        uint8_t p[12]={'W','L','S','1',uint8_t(psi),uint8_t(side),uint8_t(band),uint8_t(ccs+2*layout+4*(!chase)+8*arrow)};
+        uint8_t p[12]={'W','L','S','1',uint8_t(psi),uint8_t(side),uint8_t(band),uint8_t(ccs+2*layout+4*(!chase)+8*arrow+16*verifiedCDS)};
         uint32_t sum=crc(p,8);memcpy(p+8,&sum,4);
         saveFailed=(!service.attached&&!climate.save(storage))||!storeFile(storage,"settings.bin",p,sizeof p);
     }
-    void shutdown(){cancelEdit();painter.stop();postcodes.close();service.close();monitor.stop();persist();}
+    void shutdown(){cancelEdit();painter.stop();postcodes.close();service.close();if(board.share.until)board.revoke(phone);monitor.stop();persist();}
     void packs(bool force){
         if(force||!checkPacks||now>=checkPacks){
             if(vectorPack.changed(files,"uk.wlv")||force)painter.reload();
@@ -229,7 +243,8 @@ struct State:Trip {
             if(now>=nextScan)scan();
             if(car.connected&&now>=nextRead){car.poll(cds,now);nextRead=now+500;}
             // A lost speed signal must not unlock a previously moving car.
-            if(std::isfinite(kph()))wasMoving=kph()>=1;
+            if(std::isfinite(kph()))wasMoving=kph()>0;
+            if(menu==VerifyCDS&&!parkedEntry())resetArmed=false;
             book.locate(car.position(now),now);
             if(phone.available()){
                 nbt::app::Companion::Event event;
@@ -252,6 +267,7 @@ struct State:Trip {
                 relay.stop();sessions.pause();moving.pause();climate.resetStep();
             }
             sample=fromPhone()?relay.sample(now):monitor.snapshot(now,&status);
+            if(!fromPhone())board.refresh(phone,now,book.utc,car,sample);
             if(sample.powerAt&&sample.powerAt!=sessions.last)
                 climate.step(sample.powerAt,kph(),sample.pack.kw(),air());
             if(!sample.powerAt)climate.resetStep();
@@ -312,7 +328,6 @@ struct State:Trip {
         if(!atOrigin()){c.status=Controls::Unavailable;return;}
         if(!book.loadOffer(files,offer,c.sent.id,c.sent.stamp,origin,destination,book.utc))return;
         snprintf(offer.name,sizeof offer.name,"%s",proposedName);
-        offer.reserve=reserve;offer.target=targetPct;
         c.status=Controls::Idle;
         if(page!=Places)return;
         offered=now;c.focused=true;c.resume=c.mode;c.mode=Controls::Offer;
@@ -338,7 +353,7 @@ struct State:Trip {
         if(!parkedEntry()){c.status=Controls::NotParked;return;}
         if(c.mode==Controls::Offer){
             if(!atOrigin()||now-offered>120000)return;
-            book.accept(offer);routeId=offer.id;
+            book.accept(offer);routeId=offer.id;reserve=offer.reserve;targetPct=offer.target;
             site=0;nextSites=0;book.locate(car.position(now),now);
             c.status=Controls::Idle;go(Journey);return;
         }
@@ -482,7 +497,7 @@ struct State:Trip {
             return;
         }
         switch(menu){
-            case Reserve:reserve=std::max(0,std::min(60,reserve+delta));break;
+            case Reserve:reserve=std::max(0,std::min(100,reserve+delta));break;
             case Target:targetPct=std::max(5,std::min(100,targetPct+delta));break;
             case RouteSlot:
                 for(int i=0;i<4;i++){
@@ -524,12 +539,12 @@ struct State:Trip {
         if(demo&&(!followingDemo()||(page!=Journey&&page!=Overview))){adjust(-d);return;}
         if(page==Journey||page==Overview)zoom=(zoom+5+d)%5;
         if(page==Charge)targetPct=std::max(5,std::min(100,targetPct-d));
-        if(page==Plan)reserve=std::max(0,std::min(60,reserve-d));
+        if(page==Plan)reserve=std::max(0,std::min(100,reserve-d));
     }
     void restart(){active().seconds=0;active().paused=false;}
     void press(){
         if(page==Options){
-            if(guideMenu()){guide=(guide+1)%5;return;}
+            if(guideMenu()){guide=(guide+1)%6;return;}
             if(markerMenu()){
                 if(editing){arrow=markerChoice;editing=false;saveMarker();}
                 else{markerChoice=arrow;editing=true;}
@@ -540,15 +555,26 @@ struct State:Trip {
                 else if(menu==5){page=previous==Vehicle?Journey:previous;restart();}
                 else if(editing)editing=false;
                 else beginEdit();
+            }else if(menu==VerifyCDS){
+                if(verifiedCDS){verifiedCDS=false;resetArmed=false;persist();return;}
+                if(!parkedEntry()||!std::isfinite(car.value(Car::Reported,now))){resetArmed=false;return;}
+                if(!resetArmed){resetArmed=true;return;}
+                verifiedCDS=true;resetArmed=false;persist();
+            }else if(menu==ShareEV){
+                if(!relayAvailable()||fromPhone()||(!sharing()&&!parkedEntry()))return;
+                if(service.attached){
+                    if(!service.awaiting)service.send(sharing()?bridge::StopShare:bridge::AllowShare);
+                }else if(sharing())board.revoke(phone);
+                else board.share.allow(now);
             }else if(menu==PhoneBattery){
-                if(!relayAvailable()||nativeActive())return;
+                if(!relayAvailable()||nativeActive()||sharing()||(!fromPhone()&&!parkedEntry()))return;
                 if(service.attached){
                     if(!service.awaiting)service.send(fromPhone()?bridge::StopRelay:bridge::AllowRelay);
                 }else if(fromPhone()){
                     relay.stop();sessions.pause();moving.pause();climate.resetStep();sample=Sample();
                 }else relay.allow(now,book.utc);
             }else if(menu==Diagnostics){
-                if(fromPhone())return;
+                if(fromPhone()||(!enabled()&&!parkedEntry()))return;
                 if(service.attached){
                     if(granted()&&!service.awaiting)service.send(enabled()?bridge::Disable:bridge::Enable);
                 }else if(monitor.active()){

@@ -2,6 +2,10 @@
 
 Wayline renders its own vector data on the head unit. It uses neither the factory BMW navigation database nor a subscription to ConnectedDrive. The downloaded map stays available when the phone disconnects. Stored roads, a position, a route and current traffic are four separate inputs. Only the phone can calculate a new route or retrieve new traffic.
 
+## Android Auto map storage
+
+Wayline Auto opens the same vector, charging and postcode formats on the phone. The bundled starter data covers UK overview scales plus M40 detail. For full detail choose **BMW iDrive → Update Android Auto offline files**, select the intact ZIP and keep the phone app open until verification completes. The importer checks the index, file sizes and integrity, stages the new files and compares each digest before changing the local selection. Allow space for both the old and new copies. The existing car data is unaffected. **Send maps, chargers or postcodes** separately targets the car. A new or changed route still needs an online phone connection.
+
 ## Install or refresh the UK data
 
 The private data kit is **Wayline-UK-20261227.zip**. It occupies 333,614,674 bytes in transit and 409,082,427 bytes installed. The ZIP contains three files at its root.
@@ -36,7 +40,7 @@ The [Files bridge](https://github.com/NBTFoundry/manager/blob/main/docs/files-br
 
 The car looks for route changes roughly every three seconds. With automatic transfer enabled the Android guidance loop considers progress at most once per 2.5 seconds. Report changes are batched and periodic refreshes can run about every three minutes. These are scheduling limits, not guarantees of provider freshness. The phone's live traffic feature requires configuration and suitable coverage. The Android map tile cache and the NBT map files are independent.
 
-Wayline drops expired inputs. A usable matched route position needs a recent fix. A stationary GPS point can be held while an independent fresh zero-speed signal and valid car feed continue. Traffic requires current observations and a current envelope, both within 330 seconds. Charger counts expire after 15 minutes. Energy sections with weather expire after two hours, others after twelve. If a phone route lacks current weather, sufficient same-speed history can inform its estimate. Overlapping traffic sections are combined without summing the same delay twice.
+Wayline drops expired inputs. A usable matched route position needs a recent fix. A stationary GPS point can be held while an independent fresh zero-speed signal and valid car feed continue. Traffic requires current observations and a current envelope, both within 330 seconds. Charger counts expire after 15 minutes. Energy sections with weather expire after two hours, others after twelve. The WLE1 sections carry final phone energy estimates. These already include any learned temperature effect, even when weather is absent. The head unit uses local same-speed history only when usable sections are missing or expired. A saved stop remains on the map when the plan is 15 minutes old, with no extra energy or dwell counted. The dial preview uses the Android vehicle profile and displays its usable capacity and efficiency. Overlapping traffic sections are combined without summing the same delay twice.
 
 These files store data locally. Destinations, GPS route geometry, previous searches and proposed routes can identify sensitive places. **Forget this car** on Android does not delete them from the head unit.
 

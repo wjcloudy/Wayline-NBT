@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en-GB" class="night"><head>
+<meta name="color-scheme" content="dark"><meta name="theme-color" content="#131416">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; img-src 'self' https://flow.wayline.invalid; connect-src https://tiles.openfreemap.org; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-src 'none'">
+<title>Wayline · BMW i3</title><link rel="stylesheet" href="style.css">
+</head><body>
+<main>
+<header><div class="word"><svg viewBox="0 0 48 28" fill="#245bff"><path d="M0 1H9L15 19L23 1H31L18 27H10ZM25 27L38 1H47L34 27Z"/></svg>Wayline</div><button id="car"></button></header>
+<div id="directions"></div>
+<div id="map">
+<canvas id="ground" hidden aria-hidden="true"></canvas><canvas id="surface" aria-label="Route map"></canvas><div id="telemetry"><button id="mode"></button></div><div id="roadSpeed" hidden></div>
+<button id="traffic"></button><button id="focus" aria-label="Zoom to vehicle"></button>
+<button id="viewMode" hidden aria-label="Switch to 2D" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 14" width="22" height="13"><path d="M2 8l10-6 10 6-10 5z" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round"/></svg>3D</button>
+<button id="credits">OpenFreeMap · © OpenMapTiles · © OpenStreetMap</button>
+</div>
+<section>
+<div id="destination"></div>
+<div id="driveStops" class="stopStrip" role="group" aria-label="Charging stops in route order" hidden></div>
+<div id="prediction"></div>
+<div id="charging"></div>
+</section>
+<footer id="actions"></footer>
+</main>
+<dialog id="sharePlace" aria-labelledby="shareHeading">
+ <h2 id="shareHeading">Shared destination</h2>
+ <div id="sharePreview"></div>
+ <p id="shareInfo" role="status"></p>
+ <button class="primary" id="resolvePlace">Find shared destination</button>
+ <button id="ignoreShare">Discard</button>
+</dialog>
+<div id="overlay" hidden><article role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><div id="modalHead"><h2 id="sheetTitle"></h2><button id="close" aria-label="Close"></button></div><div id="sheet"></div></article></div>
+<script src="tiles.js"></script><script src="example.js"></script><script src="demomap.js"></script><script src="motion.js"></script><script src="perspective.js"></script><script src="map.js"></script><script src="app.js"></script>
+<script src="sites.js"></script><script src="trip.js"></script><script src="charge.js"></script><script src="connect.js"></script><script src="display.js"></script><script src="navigation.js"></script><script src="insights.js"></script><script src="review.js"></script><script src="corridor.js"></script><script src="atlas.js"></script><script src="preferences.js"></script><script src="booking.js"></script><script src="diagnostics.js"></script><script src="setup.js"></script></body></html>

@@ -55,7 +55,9 @@ def run(service):
             assert viewer.poll() is None
             frame = ImageGrab.grab(xdisplay=os.environ["DISPLAY"]).crop((0, 0, 1440, 540))
             if name:
-                frame.save(("previews/" if service else "build/test-") + name + ".png")
+                gallery=Path(os.environ.get('WAYLINE_PREVIEWS','previews'))
+                if service:gallery.mkdir(parents=True,exist_ok=True)
+                frame.save(gallery/(name+".png") if service else "build/test-"+name+".png")
             return frame
 
         def values():

@@ -6,7 +6,7 @@ APP := build/wayline
 all: $(APP)
 $(CORE):
 	$(MAKE) -s -C $(SDK) $@
-build/atlas.h build/resources/wayline.bin build/icon.png build/m40.wlmap &: tools/assets.py tools/glass.py assets/example.js assets/base.png assets/road.png assets/i3-side.png assets/symbols.png assets/i3-front.png assets/i3-top.png assets/i3-rear.png
+build/atlas.h build/resources/wayline.bin build/icon.png build/m40.wlmap &: tools/assets.py tools/glass.py assets/example.js assets/base.png assets/road.png assets/i3-side.png assets/symbols.png assets/i3-front.png assets/i3-top.png assets/i3-nav.png
 	mkdir -p build/resources
 	python3 tools/assets.py
 $(APP): build/m40.wlmap src/*.cpp src/*.hpp src/ui/*.inc build/atlas.h build/resources/wayline.bin build/icon.png $(CORE)
@@ -18,9 +18,14 @@ HOST_TESTS := $(addprefix build/,$(addsuffix -test,model telemetry chase maps po
 build/%-test: tests/%.cpp src/*.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
-.PHONY: test-core test-ui test-pack test-link test-arm test-worker
-test-core: $(HOST_TESTS)
-	mkdir -p build/test-files-profile build/test-postcodes
+.PHONY: test-core test-ui test-pack test-link test-arm test-worker test-transfer
+build/state-test: tests/state.cpp src/*.hpp src/*.cpp build/atlas.h $(CORE)
+	$(CXX) $(CXXFLAGS) $< $(filter-out src/main.cpp,$(wildcard src/*.cpp)) $(SDK)/ui/frame.cpp $(SDK)/ui/gl_presenter.cpp $(CORE) -lX11 -lEGL -lGLESv2 -lm -ldl -lpthread -o $@
+test-transfer: build/transfer-test
+	./build/transfer-test
+test-core: $(HOST_TESTS) build/state-test
+	mkdir -p build/test-files-profile build/test-postcodes build/test-settings
+	./build/state-test
 	./build/model-test
 	./build/telemetry-test $(REPLIES)
 	./build/chase-test
@@ -43,6 +48,7 @@ test-link: $(APP) build/routes-test
 	./build/routes-test
 	$(HOST_PY) tests/controls.py
 	$(HOST_PY) tests/relay.py
+	$(HOST_PY) tests/guidance.py
 test-arm: module
 	python3 tests/arm_runner.py
 	$(HOST_PY) tests/service.py --arm-service
@@ -50,9 +56,9 @@ test-worker:
 	python3 tests/worker.py "$(JAVA)" "$(UK_ZIP)"
 
 MGR := $(abspath deps/manager)
-VER := 0.5.0
-SEQ := 6
-CORE_SEQ := 5
+VER := 0.5.3
+SEQ := 12
+CORE_SEQ := 11
 CORE_PACKAGE := release/wayline-$(VER)-core.nbt
 PACKAGE := release/wayline-$(VER).nbt
 NBT_MOD_ROOT := $(SDK)

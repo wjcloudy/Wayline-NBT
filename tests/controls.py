@@ -45,7 +45,13 @@ def run(service):
             old_events.append('%d\tdesk\t%08x%08x%d%d\n'%(len(old_events)+1,int(time.time())-age,id,result,mode))
             (root/'tmp').write_text(''.join(old_events[-16:]))
             (root/'tmp').replace(ev)
+        # Keep the Manager speed heartbeat alive during long rotary edits.
+        speed=0
+        speedSeq=100
         def turn(by,btn=0):
+            nonlocal speedSeq
+            speedSeq+=1
+            report('driving.speedActual',speed,speedSeq)
             nonlocal rotation,wheel
             wheel+=1
             rotation+=by
@@ -75,7 +81,9 @@ def run(service):
         def shot(name):
             time.sleep(.4)
             img=ImageGrab.grab(xdisplay=os.environ['DISPLAY']).crop((0,0,1440,540))
-            img.save('previews/'+name+'.png')
+            gallery=Path(os.environ.get('WAYLINE_PREVIEWS','previews'))
+            gallery.mkdir(parents=True,exist_ok=True)
+            img.save(gallery/(name+'.png'))
             return img
         def report(name,value,seq):
             (root/('nbt-bridge1-cds-'+name)).write_text('%d {"%s":%s}\n'%(seq,name.split('.')[1],value))
@@ -127,13 +135,15 @@ def run(service):
             enter(1)
             req=task('G','51520000,-1200000')
             done(req,4)
-            report('driving.speedActual',44,2)
+            speed=44
+            report('driving.speedActual',speed,2)
             time.sleep(.65)
             enter();time.sleep(.45)
             assert 'Wayline link' not in page.read_text()
             # A fresh stationary GPS fix plus a separate, explicit permission
             # enables an Android-calculated route reviewed only with the dial.
-            report('driving.speedActual',0,3)
+            speed=0
+            report('driving.speedActual',speed,3)
             report('navigation.GPSPosition','{"latitude":51.509122,"longitude":-0.261426}',1)
             report('navigation.finalDestination','{"latitude":51.751023,"longitude":-1.258836}',3)
             tell(mode=3)

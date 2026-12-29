@@ -1,6 +1,6 @@
 """Generate the Android encoder fixtures for the native integration tests.
 
-Pass a built Wayline Android checkout, an android-all.jar for org.json and
+Pass a built Wayline Auto checkout, an android-all.jar for org.json and
 optionally the full UK ZIP to exercise the memory-bounded file importer.
 Uses local classes only. Run from this checkout's root with JDK 17 or newer.
 """
@@ -25,7 +25,7 @@ def main():
     classes = a.classes or a.checkout / "app/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes"
     package = Path("dev/wayline")
     if not (classes / package / "NbtLink.class").is_file():
-        parser.error("Build Wayline Android 0.76 first, or pass --classes")
+        parser.error("Build Wayline Auto in android-auto first, or pass --classes")
     if not a.android_all.is_file():
         parser.error("Supply an android-all.jar with a functional org.json implementation")
     dest = Path("build/bridge")

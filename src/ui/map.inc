@@ -86,6 +86,22 @@ void arrowMarker(Ink& pen,int cx,int cy,double dx,double dy,double scale){
         pen.pixel(x,y,blueFace,cover(e));
     }
 }
+// North-up cameras can face any bearing. Map screen offsets back to the
+// original portrait sprite and sample both axes at the same scale.
+void overhead(Ink& pen,int cx,int cy,double dx,double dy){
+    const int w=rearCar.w,h=rearCar.h;
+    const unsigned char* tex=data+rearCar.offset;
+    const int radius=int(.39*sqrt(w*w+h*h))+2;
+    for(int j=-radius;j<=radius;j++)for(int i=-radius;i<=radius;i++){
+        double a=(w-1)*.5+(j*dx-i*dy)/.78,b=(h-1)*.5-(i*dx+j*dy)/.78;
+        if(a<0||b<0||a>=w-1||b>=h-1)continue;
+        int x=int(a),y=int(b);
+        const unsigned char* p=tex+4*(y*w+x);
+        unsigned u=unsigned(255*(a-x)),v=unsigned(255*(b-y));
+        unsigned rgb=blend(blend(le32(p),le32(p+4),u),blend(le32(p+4*w),le32(p+4*w+4),u),v);
+        pen.pixel(cx+i,cy+j,rgb&0xffffff,rgb>>24);
+    }
+}
 struct View {
     Camera proj;
     int x,y;
@@ -145,26 +161,19 @@ struct View {
             else paint(rearCar,cx-rearCar.w/2,cy-rearCar.h+5);
             return;
         }
-        if(arrow&&r&&matched&&distance+8<r->length){
+        if(r&&matched&&distance+8<r->length){
             Geo next=r->point(distance+30);
             double angle=atan2(v(next)-v(here),u(next)-u(here));
-            arrowMarker(pen,cx,cy,cos(angle),sin(angle),.72);
+            if(arrow)arrowMarker(pen,cx,cy,cos(angle),sin(angle),.72);
+            else overhead(pen,cx,cy,cos(angle),sin(angle));
             return;
         }
         pen.disc(cx,cy,32,0x32a9ff,80);pen.disc(cx,cy,25,0x062743);
         pen.disc(cx,cy,23,white);pen.disc(cx,cy,20,0x0878e8);
-        if(!r||!matched||distance+8>=r->length){pen.disc(cx,cy,7,white);return;}
-        Geo next=r->point(distance+30);
-        double direction=atan2(v(next)-v(here),u(next)-u(here));
-        double dx=cos(direction),dy=sin(direction);
-        for(int j=-15;j<=15;j++)for(int i=-15;i<=15;i++){
-            double a=i*dx+j*dy,b=fabs(j*dx-i*dy);
-            double d=std::min((15-a)*.47-b,a+6+.34*b);
-            if(d>-.5)pen.pixel(cx+i,cy+j,white,unsigned(255*std::min(1.,d+.5)));
-        }
+        pen.disc(cx,cy,7,white);
     }
 };
-void labels(const atlas::Backdrop& frame,int ox,int oy,bool guidance){
+void labels(const atlas::Backdrop& frame,int ox,int oy,bool guidance,bool compact){
     struct Box {int x,y,w;const char* label;};
     Box placed[26];
     unsigned count=0;
@@ -182,7 +191,7 @@ void labels(const atlas::Backdrop& frame,int ox,int oy,bool guidance){
             cx=int(pt.x);cy=int(pt.y);
             if(cy<218||(!town&&cy<254)||(abs(cx-414)<w/2+70&&cy>333&&cy<460))continue;
         }
-        if(cx-w/2<15||cx+w/2>805||cy<115||cy>476)continue;
+        if(cx-w/2<15||cx+w/2>(compact?750:791)||cy<115||cy>476)continue;
         // Reserve the route stroke, vehicle, pins and the guidance panel.
         // A label may move a little vertically. Omit it if nowhere is clear.
         int origin=cy;
@@ -229,6 +238,28 @@ Camera camera(const State& t,Geo here,bool valid){
     const double follow[]={.9,1.8,3.25,7.,15.};
     return Camera(here,t.chase&&t.page==Journey?follow[t.zoom]:scales[t.zoom]);
 }
+void waitingMap(State& t){
+    bool invalid=false;
+    unsigned date=t.painter.date(invalid);
+    constexpr int x=415,y=233;
+    halo(x,y,350,157,0x074b94,164);
+    halo(x,y,181,149,0x0e73cb,115);
+    // A locator reticle, deliberately without a position or compass heading.
+    for(int r:{93,66,40})for(int i=0;i<144;i++){
+        const double a=i*(6.28318530718/144.),b=(i+1)*(6.28318530718/144.);
+        screen.stroke(x+r*cos(a),y+r*sin(a),x+r*cos(b),y+r*sin(b),1.6,
+                      r==40?0x75d9ff:r==66?0x318ac6:0x16518b);
+    }
+    for(int d:{-1,1}){
+        screen.stroke(x+28*d,y,x+51*d,y,3,white);
+        screen.stroke(x,y+28*d,x,y+51*d,3,white);
+    }
+    screen.disc(x,y,12,white);screen.disc(x,y,9,0x0086ff);
+    centre(x,386,7,white,"Waiting for position");
+    centre(x,427,2,dim,"Wayline can use the car or your phone for GPS.");
+    centre(x,495,1,invalid?amber:blue,invalid?"UK map rejected   /   Check Map files":
+           date?"UK map installed":"Add the UK map in Manager for offline roads");
+}
 void draw(State& t){
     const RouteBook& book=t.book;
     bool preview=t.page==Places&&t.remote.mode==Controls::Preview&&unsigned(t.remote.row)<t.remote.hits.count;
@@ -263,6 +294,10 @@ void draw(State& t){
         cy-=int(lround(view.dy(desired.centre)));
     }
     bool roads=frame&&frame->tiles;
+    if(!route&&!preview&&!valid&&!roads){
+        waitingMap(t);
+        return;
+    }
     const int ox=atlas::Backdrop::Width/2-cx,oy=atlas::Backdrop::Height/2-cy;
     if(plane.active){
         plane.anchor(view,here);
@@ -306,17 +341,28 @@ void draw(State& t){
         }
     }
     if(plane.active)for(int j=-52;j<74;j++)wash(0,149+j,880,1,0x143556,
-        unsigned(255*limit(1.-fabs(j)/(j<0?52.:74.),0,1)));
+        unsigned(244*ease(1.-fabs(j)/(j<0?52.:74.))));
     if(valid)map.car(here,route,book.progress,matched,t.arrow);
-    if(roads)labels(*frame,ox,oy,guide);
+    if(roads)labels(*frame,ox,oy,guide,t.compact());
     if(preview){
         marker(415,302,21,0x008ef8);screen.disc(415,302,5,white);
         glass(83,103,651,66);
         icon(Pin,101,117);fit(151,146,5,white,563,t.remote.hits.items[t.remote.row].label);
     }
-    for(int i=0;i<105;i++)wash(775+i,75,1,H-75,bg,unsigned(254*i/104));
-    for(int j=0;j<36;j++)wash(0,75+j,880,1,bg,201-5*j);
-    for(int j=0;j<67;j++)wash(0,473+j,880,1,bg,3*j);
+    // Fade into the actual adjacent surface. Compact mode drops x=824..889
+    // before downsampling, so a transition tied to x=880 gets cut in half.
+    const int edge=t.compact()?824:880,source=t.compact()?890:881;
+    for(int j=0;j<66;j++){
+        unsigned a=unsigned(255*ease(1.-j/65.));
+        for(int x=0;x<edge;x++)screen.pixel(x,75+j,pixels[74][x],a);
+    }
+    for(int j=0;j<82;j++)wash(0,H-82+j,edge,1,bg,unsigned(216*ease(j/81.)));
+    unsigned ramp[140];
+    for(int i=0;i<140;i++)ramp[i]=unsigned(255*ease(i/138.));
+    for(int y=75;y<H;y++){
+        unsigned c=pixels[y][source];
+        for(int i=0;i<140;i++)screen.pixel(edge-140+i,y,c,ramp[i]);
+    }
     text(26,519,0,white,"~ OpenStreetMap contributors");
     if(!roads)text(295,519,12,amber,!frame?"Loading view":"Road map unavailable");
     else if(frame->bad)text(295,519,12,amber,"Partial coverage");
@@ -325,6 +371,7 @@ void draw(State& t){
     else if(!valid)text(295,519,12,dim,"Preview   /   No position");
     else if(t.demo)text(295,519,12,blue,"Route replay");
     else if(t.phoneBattery()&&matched)text(295,519,12,blue,"Charge   /   %s",t.batterySource());
+    else if(matched&&t.cdsOnly()&&t.verifiedCDS)text(295,519,12,blue,book.phone?"Phone GPS   /   BMW CDS":"Vehicle GPS   /   BMW CDS");
     else text(295,519,12,blue,matched&&book.phone?"Phone position":"Vehicle GPS");
     if(guide){
         glass(602,482,195,48,12);

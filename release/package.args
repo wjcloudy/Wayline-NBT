@@ -27,6 +27,6 @@ Read-only i3 data where available. Diagnostics require opt-in. Parked testing on
 --text
 UK offline map and phone route preview. Check with BMW instruments. No vehicle commands.
 --text
-Wayline Android supplies routes and updates. Check age, availability and coverage.
+Opt in to share EV readings with paired Manager phones for up to two hours.
 --text
 Includes OpenStreetMap data (ODbL), NBTFoundry SDK (MPL-2.0) and Lato (OFL).

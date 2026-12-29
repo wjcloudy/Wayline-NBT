@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Wayline · BMW i3 parked test</title>
+<style>
+:root{color-scheme:dark;--text:#f2f7ff;--soft:#b7cce1;--blue:#84ddff;--rule:#284867}
+*{box-sizing:border-box}body{background:radial-gradient(ellipse 960px 530px at 10% 0,#123c69,transparent),#040d1b;color:var(--text);font:16px/1.5 system-ui,-apple-system,sans-serif;margin:0}main{width:min(1120px,92%);margin:auto;padding-bottom:52px}header,.row,footer{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--rule);padding:20px 0}header strong{display:flex;align-items:center;gap:10px;font-size:24px;letter-spacing:-.6px}header small{color:#bddbf7;font-weight:500}
+svg{width:28px;height:32px}.eyebrow,summary,small{font-size:14px;font-weight:600;color:var(--blue)}h1,h2,h3,p,ol{margin:0}h1{font-size:clamp(32px,4.4vw,52px);line-height:1.12;letter-spacing:-.047em;margin:34px 0 12px}h2{font-size:24px;line-height:1.28;letter-spacing:-.55px}h3{font-size:18px;margin-bottom:8px}p,li{color:var(--soft)}p{max-width:80ch}strong,b{color:var(--text);font-weight:620}a{color:var(--blue);text-decoration-thickness:1px;text-underline-offset:4px}a:focus-visible,input:focus-visible+label,summary:focus-visible{outline:3px solid #fff;outline-offset:4px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:24px 0}article,.check{border-radius:21px;border:1px solid var(--rule);box-shadow:inset 0 1px #a4deff24,0 12px 46px #0002;background:linear-gradient(152deg,#12335994,#071426b0 75%),#09172b;overflow:hidden}.content,.check{padding:clamp(17px,2.25vw,27px)}article .content{padding-top:19px}.label{padding:19px 25px 16px}.label h2{margin-top:5px}img{display:block;width:100%;height:auto;aspect-ratio:8/3;border-block:1px solid #284867}ol{padding-left:22px;margin:16px 0}li{padding-left:3px}li+li{margin-top:12px}li::marker{color:var(--blue);font-weight:600}
+.files{display:flex;gap:12px;flex-wrap:wrap;margin:18px 0 2px}.files a{font-weight:650;background:#84d9ff;color:#02203a;border-radius:28px;display:inline-block;text-decoration:none;padding:10px 20px}.files a+a{background:#153452;color:#a8e5ff;border:1px solid #406b92;padding:9px 17px}.files a:hover{background:#fff;color:#06203c}
+.switch{position:relative;margin-top:27px;display:flex;align-items:center;gap:7px;flex-wrap:wrap}.switch span{margin-right:6px}.switch input{position:absolute;opacity:0;width:1px;height:1px}.switch label{border-radius:24px;color:#b6cce3;border:1px solid #3b5876;cursor:pointer;padding:6px 17px}.switch input:checked+label{border-color:#75d6ff;background:#16466c;color:white}
+.blue-car{display:none}main:has(#car:checked) .arrow{display:none}main:has(#car:checked) .blue-car{display:block}
+code{font:500 .92em ui-monospace,monospace;color:#ecfaff;overflow-wrap:anywhere}.key{padding:12px 15px;background:#051323;border-radius:12px;margin:13px 0}.key code{display:block;font-size:18px;letter-spacing:.065em;margin-top:4px}.key small{color:#a9c6df}
+.check{margin:14px 0 24px}.check ol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 45px}.check li{margin-top:0}.check p{max-width:none}details{padding:14px 0 2px}summary{cursor:pointer}details p{margin:10px 0 4px}footer{font-size:14px;border-top:1px solid var(--rule);padding-top:21px;color:#aac3de}
+@media(max-width:820px){.grid,.check ol{grid-template-columns:1fr}.label{padding:17px}.switch{margin-bottom:-7px}h1{margin-top:25px}header{gap:8px}}
+@media(max-width:490px){body{font-size:15px}header small{width:100%}.switch span{width:100%}.files a{font-size:14px}main{width:93%}}
+</style>
+</head>
+<body>
+<main>
+<header><strong><svg viewBox="0 0 32 34" aria-hidden="true"><path d="M16 2 30 31 16 24 2 31Z" fill="#219fff" stroke="#f1fbff" stroke-width="2.4" stroke-linejoin="round"/><path d="M16 5 16 22.6 4.6 28.4Z" fill="#88e0ff"/></svg>Wayline</strong><small>BMW i3 &nbsp; / &nbsp; NBT EVO &nbsp; / &nbsp; Parked test</small></header>
+<h1>Start with the car parked</h1>
+<p>This kit pairs your i3 with the phone using Foundry. Leave the OBD port empty. Check for <strong>Manager bridge 1.26</strong> before installing Full. If you have bridge 1.23, use the separate Core kit. It cannot request direct pack or tyre readings.</p>
+<div class="switch" role="group" aria-label="Preview the navigation marker">
+<span>Preview map marker</span><input type="radio" id="arrow" name="marker" checked><label for="arrow">Arrow · default</label>
+<input type="radio" id="car" name="marker"><label for="car">Blue i3</label>
+</div>
+<div class="grid">
+<article>
+<div class="label"><small>01 &nbsp; / &nbsp; Head unit</small><h2>Wayline NBT Full 0.5.3</h2></div>
+<img src="../previews/lanes.png" class="arrow" width="1440" height="540" alt="Native lane guidance with the default arrow">
+<img src="../previews/lanes-i3.png" class="blue-car" width="1440" height="540" alt="Native lane guidance with the high-angle blue i3">
+<div class="content">
+<p>The viewer and background service install together. Stop other diagnostic readers before starting.</p>
+<div class="files"><a href="wayline-0.5.3.nbt" download>NBT package</a><a href="wayline-public.pem" download>Public key</a></div>
+<ol>
+<li>Copy both files to your phone. In NBT Manager open <b>Car → Tools → Developer keys</b>. Add the key if missing and check it in iDrive.</li>
+</ol>
+<div class="key"><small>Developer key fingerprint</small><code>aac9 9184 8083 eb97</code></div>
+<ol start="2">
+<li>Only approve a match. Use <b>More → Downloads → Add file</b> in Manager. Select <code>wayline-0.5.3.nbt</code> and install. Review permissions on iDrive.</li>
+<li>Open <b>Media/Radio → App Manager → Wayline</b>. Wait for a fresh zero-speed reading, then select <b>OPTION → Diagnostics</b>. Leave <b>Phone battery</b> off.</li>
+</ol>
+<a href="START.html">Detailed NBT installation</a> &nbsp; · &nbsp; <a href="INSTALL.txt">Checksums and removal</a>
+</div>
+</article>
+<article>
+<div class="label"><small>02 &nbsp; / &nbsp; Phone</small><h2>Wayline Auto 0.78</h2></div>
+<img src="../previews/auto/media/navigation-1440.png" class="arrow" width="1440" height="540" alt="Android Auto map test render with arrow and roadworks">
+<img src="../previews/auto/media/navigation-i3-1440.png" class="blue-car" width="1440" height="540" alt="Android Auto map test render with the blue i3">
+<div class="content">
+<p>For projection in the BMW, choose a trusted install <b>before pairing</b>. The direct APK supports the phone and Google Desktop Head Unit.</p>
+<div class="files"><a href="dhu/Wayline-0.78-Auto-rotary-debug.apk" download>Live phone APK</a><a href="../previews/auto/index.html">Try offline</a></div>
+<ol>
+<li><b>To project in the i3</b>, use a working Android Auto receiver and an authorised Play tester install, such as Internal App Sharing. A change of signing key may require a reinstall.</li>
+<li>On the phone allow precise location and join the car’s Wi-Fi. In Wayline Auto select <b>Settings → BMW iDrive</b> and choose the matching network.</li>
+<li>Start a new pairing in Manager on iDrive. Select <b>Pair with iDrive</b> in Wayline Auto. Match the six digits on both screens, approve, then select <b>Check confirmation</b>.</li>
+</ol>
+<a href="../docs/AndroidAuto.md">Phone setup and privacy</a> &nbsp; · &nbsp; <a href="https://developer.android.com/training/cars/testing#test-real-vehicles">Google’s testing guide</a>
+</div>
+</article>
+</div>
+<section class="check">
+<h2>Check the readings before you rely on them</h2>
+<ol>
+<li>Compare the charge with the BMW display. <b>SME</b> is the direct pack reading. Leave the generic <b>CDS</b> percentage unverified until you have compared several charge levels. Each app has its own confirmation.</li>
+<li>On trusted car Wi-Fi choose <b>OPTION → Send car data</b> in native Wayline. All authorised Manager phones with Companion access can read the feed for up to two hours. The local HTTP response is unencrypted.</li>
+<li>Enable <b>Read from iDrive</b> in the phone app. Check the live source and timestamp. Press <b>MENU</b> on iDrive. Check for fresh updates for at least 15 seconds, then repeat with the receiver running.</li>
+<li>When plugged in, open <b>Journey and battery → Battery</b> on the projected screen. Check pack power and cell data with no route. Finish by stopping reading, sharing and diagnostics. Stop the service in Manager.</li>
+</ol>
+<p><a href="../docs/ParkedTest.md">Open the full parked checklist</a></p>
+<details><summary>Map marker and controller</summary>
+<p>The illustrations above use simulated data. The arrow is the default for new installations. In native Journey select <b>OPTION → Map marker</b>, press, turn and press to save. In Android Auto choose <b>Navigation → Map display → Map marker</b>. The host places its own panels over the map surface.</p></details>
+<details><summary>Offline UK coverage</summary>
+<p>Import <code>Wayline-UK-20261227.zip</code> separately on both targets. Keep it zipped. A new route, traffic and live charger reports require phone connectivity and the relevant services. See <a href="../docs/Maps.md">Maps and updates</a>.</p></details>
+</section>
+<footer><span>Private development build · Parked testing only</span><span>Full sequence 12 &nbsp; / &nbsp; Android version code 78</span></footer>
+</main>
+</body></html>
