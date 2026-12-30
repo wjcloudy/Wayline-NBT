@@ -83,13 +83,16 @@ struct Trip {
     double level()const{
         if(scenario==Charging)return std::min(target(),startSoc()+duration()*dc(seconds/duration(),true)/36/capacity());
         // Integral of the load variations used in power(), in kWh.
-        double recovery=(9*(1-cos(seconds*.036))/.036+8*(1-cos(seconds*.012))/.012)/3600;
+        double recovery=(9*(1-cos(seconds*.036))/.036+8*(1-cos(seconds*.012))/.012+
+                        19*(1-cos(seconds*.306))/.306+8*(1-cos(seconds*.711))/.711)/3600;
         return startSoc()+100*(recovery-miles()/efficiency())/capacity();
     }
     double power(double t)const{
         if(t>=duration())return 0;
         if(scenario==Charging)return dc(t/duration(),false);
-        return -54/efficiency()+9*sin(t*.036)+8*sin(t*.012);
+        // Simulate short coasting and recovery intervals around the mean
+        // cruising load. The live display never uses this waveform.
+        return -54/efficiency()+9*sin(t*.036)+8*sin(t*.012)+19*sin(t*.306)+8*sin(t*.711);
     }
     void step(double dt){if(!paused)seconds=std::min(duration(),seconds+dt);}
     void change(int direction){scenario=(scenario+direction+4)%4; seconds=0;}

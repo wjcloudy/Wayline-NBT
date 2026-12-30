@@ -31,6 +31,7 @@ final class HeadUnitFeed {
         return h!=null&&h.level(now)&&(h.source=='S'||(h.source=='C'&&verified(c)));
     }
     static void configure(Context c,boolean enable,boolean trustCds){
+        if(!enable||!NbtLink.paired(c))NbtDashboard.stop();
         app=(Application)c.getApplicationContext();
         generation++;next=lastStamp=0;reading=null;history.clear();parked.clear();
         NbtLink.prefs(app).edit().putBoolean(ENABLED,enable&&NbtLink.paired(app))

@@ -115,6 +115,245 @@ public class MapTest {
         assertEquals(key,AutoPack.revision(c,"uk.wlc"));
         assertThrows(IOException.class,()->new NbtPack(()->new ByteArrayInputStream(bytes),(a,b,d)->{}));
     }
+    private static HuReading powerAt(int index,long now,int amps){
+        return HuReading.parse(HuReadingTest.page().replace("1113 0 358194989",amps+" 0 "+(index+1)),1798477750L,now);
+    }
+    private static void verifyTile(View v,View root,Bitmap image){
+        if(v.getVisibility()!=View.VISIBLE)return;
+        if(v instanceof android.view.ViewGroup){
+            android.view.ViewGroup branch=(android.view.ViewGroup)v;
+            for(int i=0;i<branch.getChildCount();i++)verifyTile(branch.getChildAt(i),root,image);
+        }
+        if(!(v instanceof TextView))return;
+        TextView label=(TextView)v;
+        String value=label.getText().toString();
+        if(value.isEmpty())return;
+        assertFalse(value,value.contains("Wayline")||value.matches(".*[0-9]{1,2}:[0-9]{2}.*"));
+        Rect box=new Rect(0,0,v.getWidth(),v.getHeight());
+        ((android.view.ViewGroup)root).offsetDescendantRectToMyCoords(v,box);
+        String info=value+" @"+image.getWidth()+" "+box+" size "+label.getTextSize();
+        assertTrue(info,box.top>=0&&box.left>=0&&box.right<=image.getWidth()&&box.bottom<=image.getHeight());
+        assertEquals(info,0,label.getLayout().getEllipsisCount(0));
+        assertTrue(info,label.getLayout().getLineWidth(0)<=v.getWidth()+1);
+        int pixels=0;
+        for(int y=box.top;y<box.bottom;y++)for(int x=box.left;x<box.right;x++){
+            int color=image.getPixel(x,y);
+            if(Color.green(color)>111&&Math.max(Color.blue(color),Color.red(color))>140)pixels++;
+        }
+        assertTrue(info+" visible pixels "+pixels,pixels>Math.min(15,value.length()*4));
+    }
+    private static String label(View root,int id){return ((TextView)root.findViewById(id)).getText().toString();}
+    @Test public void widgetHistoryLeavesHolesAndDropsOldOrReplayedSamples(){
+        PackPlot.History history=new PackPlot.History();
+        HuReading early=powerAt(1,20000,220),first=powerAt(2,35000,-600),last=powerAt(3,90000,200);
+        history.accept(early,20000);history.accept(first,35000);history.accept(first,35000);history.accept(last,90000);
+        WidgetTrace graph=new WidgetTrace(history,90000,last,false,null);
+        assertEquals(2,graph.count);assertEquals(22.154,graph.out,.01);assertEquals(7.385,graph.in,.01);
+        Bitmap gap=graph.plot();
+        // The middle of a 55 s dropout contains only the translucent grid.
+        for(int x=180;x<320;x++)for(int y=0;y<gap.getHeight();y++)assertTrue(Color.alpha(gap.getPixel(x,y))<180);
+        history.clear();assertEquals(0,history.recent(0,120000).length);
+        assertFalse(new WidgetTrace(history,90000,last,false,null).visible());
+    }
+    @Test public void widgetHidesAllTelemetryOnDisconnectAndRecoversOnReapply()throws Exception{
+        Context c=RuntimeEnvironment.getApplication();
+        HuReading h=HuReadingTest.example(90000);
+        JSONObject trip=CarSessionTest.road().put("legShared",true).put("external",true);
+        RemoteViews active=EnergyWidget.card(c,h,90000,trip,true);
+        View view=active.apply(c,new FrameLayout(c));
+        assertEquals("~34%",label(view,R.id.energy_sub));
+        EnergyWidget.card(c,h,99000,trip,true).reapply(c,view);
+        assertTrue(view.findViewById(R.id.energy_dial).getContentDescription().toString().startsWith("Waiting for battery"));
+        assertEquals(View.GONE,view.findViewById(R.id.energy_stats).getVisibility());
+        assertEquals(View.GONE,view.findViewById(R.id.energy_trace).getVisibility());
+        assertEquals(View.GONE,view.findViewById(R.id.energy_conditions).getVisibility());
+        assertEquals("",label(view,R.id.energy_air));
+        active.reapply(c,view);
+        assertEquals(View.VISIBLE,view.findViewById(R.id.energy_stats).getVisibility());
+        assertEquals(View.VISIBLE,view.findViewById(R.id.energy_trace).getVisibility());
+        assertEquals(View.GONE,view.findViewById(R.id.energy_hint).getVisibility());
+        assertTrue(view.findViewById(R.id.energy_dial).getContentDescription().toString().startsWith("67.3%, BMW 97 mi"));
+        trip.put("simulation",true);
+        EnergyWidget.card(c,h,90000,trip,true).reapply(c,view);
+        assertTrue(view.findViewById(R.id.energy_dial).getContentDescription().toString().startsWith("Waiting for battery"));
+        assertEquals(View.GONE,view.findViewById(R.id.energy_readings).getVisibility());
+    }
+    @Test public void chargingWithoutTargetKeepsDistinctReadings()throws Exception{
+        Context c=RuntimeEnvironment.getApplication();
+        JSONObject trip=CarSessionTest.road().put("speed",0).put("powerLive",true).put("kw",41.1)
+                .put("chargeStats",new JSONObject().put("receiving",true));
+        HuReading h=HuReadingTest.example(90000);
+        View shortCard=WidgetPanel.wide(c,h,90000,trip).apply(c,new FrameLayout(c));
+        assertEquals("Pack voltage",label(shortCard,R.id.left_label));
+        assertEquals("Cell avg",label(shortCard,R.id.centre_label));
+        View tall=EnergyWidget.card(c,h,90000,trip,true).apply(c,new FrameLayout(c));
+        assertEquals("Pack voltage",label(tall,R.id.rate_label));
+        assertEquals("Coldest",label(tall,R.id.left_label));
+        assertEquals("Warmest",label(tall,R.id.right_label));
+    }
+    @Test public void batteryGaugeChoicesKeepReachableTextAndRespectExpiry()throws Exception{
+        Context c=RuntimeEnvironment.getApplication();
+        HuReading h=HuReadingTest.example(90000);
+        JSONObject trip=CarSessionTest.road();
+        try{
+            for(int i=0;i<BatteryFace.NAMES.length;i++){
+                BatteryFace.select(c,i);
+                assertEquals(i,BatteryFace.selected(c));
+                RemoteViews rv=WidgetPanel.wide(c,h,90000,trip);
+                View v=rv.apply(c,new FrameLayout(c));
+                ImageView image=v.findViewById(R.id.energy_dial);
+                assertTrue(image.getContentDescription().toString().startsWith("67.3%, BMW 97 mi"));
+                WidgetPanel.wide(c,h,99000,trip).reapply(c,v);
+                assertTrue(image.getContentDescription().toString().startsWith("Waiting for battery"));
+                for(double value:new double[]{0,.1,9.9,99.9,100,Double.NaN}){
+                    Bitmap b=BatteryFace.meter(c,value,"BMW 999 km",15,80,false);
+                    assertTrue(b.getWidth()>0);
+                    assertSame(b,BatteryFace.meter(c,value,"BMW 999 km",15,80,false));
+                }
+            }
+        }finally{BatteryFace.select(c,BatteryFace.HORIZONTAL);}
+    }
+    @Test public void responsiveWidgetSurvivesHostTransport()throws Exception{
+        Context c=RuntimeEnvironment.getApplication();
+        RemoteViews rv=EnergyWidget.responsive(c,HuReadingTest.example(90000),90000,CarSessionTest.road());
+        android.os.Parcel p=android.os.Parcel.obtain();
+        try{
+            rv.writeToParcel(p,0);
+            p.setDataPosition(0);
+            RemoteViews restored=RemoteViews.CREATOR.createFromParcel(p);
+            assertNotNull(restored.apply(c,new FrameLayout(c)));
+        }finally{p.recycle();}
+    }
+    @Test public void projectedWidgetSizesAndPower()throws Exception{
+        Context c=RuntimeEnvironment.getApplication();
+        JSONObject trip=CarSessionTest.road().put("external",true).put("legShared",true)
+                .put("speedFresh",true).put("speed",62).put("powerLive",true).put("kw",41.1)
+                .put("rollingWhKm",164).put("capacity",34.11).put("efficiency",3.7)
+                .put("arrival",41.4).put("miles",33.2).put("use",8.85);
+        JSONArray points=new JSONArray();
+        for(int i=0;i<=36;i++){
+            double power=i==0?.5:i==1?26:i<23?47.5+Math.sin(i*.7)*.6:47.5-(i-23)*6.4/13.;
+            points.put(new JSONArray().put(1798476500000L+30000L*i).put(power));
+        }
+        trip.put("chargeStats",new JSONObject().put("receiving",true).put("minutes",13).put("target",80)
+                .put("sampleMs",30000).put("points",points));
+        List<String> issues=new ArrayList<>();
+        for(String name:new String[]{"drive","coast","disconnected","charge","solo","unknown-speed","low","metric","gps"}){
+            boolean charge=name.equals("charge"),lost=name.equals("disconnected"),solo=name.equals("solo");
+            boolean drive=name.equals("drive")||solo||name.equals("low")||name.equals("metric")||name.equals("gps");
+            trip.put("speed",charge?0:62).put("speedFresh",!name.equals("unknown-speed"))
+                .put("metric",name.equals("metric")).put("positionFresh",!name.equals("gps"))
+                .put("arrival",name.equals("low")?10:41.4).put("kw",drive?-15.1:41.1);
+            HeadUnitFeed.history.clear();
+            HuReading car=null;
+            for(int i=0;i<=30;i++){
+                long stamp=30000+i*2000;
+                int amps=i==30?(drive?-409:1113):(int)(-332-420*Math.sin(i*.51)-310*Math.sin(i*.82));
+                car=powerAt(i,stamp,amps);
+                HeadUnitFeed.history.accept(car,stamp);
+            }
+            long now=lost?99000:90000;
+            assertNotNull(EnergyWidget.responsive(c,car,now,trip));
+            RemoteViews widget=EnergyWidget.card(c,car,now,solo?null:trip,true);
+            View v=widget.apply(c,new FrameLayout(c));
+            assertTrue(v.findViewById(R.id.energy_dial).getContentDescription().toString().startsWith(lost?"Waiting for battery":"67.3%, BMW "));
+            if(lost){
+                assertEquals("Enable Read from iDrive",label(v,R.id.energy_hint));
+                assertEquals(View.GONE,v.findViewById(R.id.energy_trace).getVisibility());
+                assertEquals(View.GONE,v.findViewById(R.id.energy_stats).getVisibility());
+            }else{
+                assertEquals(drive?"15.1 kW":"41.1 kW",label(v,R.id.energy_power));
+                assertEquals(drive?"Power out":charge?"Charging":name.equals("unknown-speed")?"Power in":"Regen",label(v,R.id.power_label));
+                if(charge){
+                    assertEquals("15 mV",label(v,R.id.energy_sub));
+                    assertEquals("20.2 °C",label(v,R.id.energy_cell));
+                    assertEquals("~13 min",label(v,R.id.energy_rate));
+                    assertEquals("18 min charging",label(v,R.id.trace_label));
+                }else if(name.equals("gps"))assertEquals("Waiting for GPS",label(v,R.id.energy_hint));
+                else if(!solo)assertEquals(name.equals("low")?"~10%":"~41%",label(v,R.id.energy_sub));
+                if(name.equals("drive"))assertEquals("70 mi",label(v,R.id.right_value));
+            }
+            for(int[] size:new int[][]{{188,224},{288,360},{432,510},{264,140},{396,192},{140,96}}){
+                int w=size[0],h=size[1];
+                if(h<224){
+                    RemoteViews shorter=h<140?EnergyWidget.views(c,car,now,solo?null:trip):
+                            WidgetPanel.wide(c,car,now,solo?null:trip);
+                    v=shorter.apply(c,new FrameLayout(c));
+                    if(h>=140&&charge)assertEquals("~13 min",label(v,R.id.left_value));
+                }
+                v.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(h,View.MeasureSpec.EXACTLY));
+                v.layout(0,0,w,h);
+                if(!lost)assertEquals("8.0 °C",label(v,R.id.energy_air));
+                if(h>=140)assertTrue(((ImageView)v.findViewById(R.id.energy_dial)).getDrawable()!=null);
+                if(h>=140&&(name.equals("drive")||charge)){
+                    for(int face=0;face<BatteryFace.NAMES.length;face++){
+                        BatteryFace.select(c,face);
+                        RemoteViews option=h<224?WidgetPanel.wide(c,car,now,trip):EnergyWidget.card(c,car,now,trip,true);
+                        View layout=option.apply(c,new FrameLayout(c));
+                        layout.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),
+                                View.MeasureSpec.makeMeasureSpec(h,View.MeasureSpec.EXACTLY));
+                        layout.layout(0,0,w,h);
+                        Bitmap example=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
+                        layout.draw(new Canvas(example));png(example,"gauge-"+face+"-"+name+"-"+w);
+                        verifyTile(layout,layout,example);
+                    }
+                    BatteryFace.select(c,BatteryFace.HORIZONTAL);
+                }
+                Bitmap image=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
+                Canvas canvas=new Canvas(image);v.draw(canvas);png(image,"panel-"+name+"-"+w);
+                try{verifyTile(v,v,image);}catch(AssertionError e){issues.add(name+" "+w+" "+e.getMessage());}
+            }
+        }
+        HeadUnitFeed.history.clear();
+        assertTrue(issues.toString(),issues.isEmpty());
+        png(AutoCockpit.picture(c,67.3,false),"live-i3");
+        png(AutoCockpit.picture(c,67.3,true),"live-charge");
+        png(AutoCockpit.picture(c,Double.NaN,false),"live-wait");
+    }
+
+    // Export the exact AndroidX pane and artwork for the optional host layout proof.
+    @Test public void projectedCockpitContent()throws Exception{
+        Context c=RuntimeEnvironment.getApplication();
+        androidx.car.app.testing.TestCarContext host=androidx.car.app.testing.TestCarContext.createCarContext(c);
+        AutoHome home=new AutoHome(host,null);
+        android.graphics.drawable.Drawable icon=c.getApplicationInfo().loadIcon(c.getPackageManager());
+        Bitmap logo=Bitmap.createBitmap(124,124,Bitmap.Config.ARGB_8888);
+        icon.setBounds(0,0,124,124);icon.draw(new Canvas(logo));png(logo,"launcher-icon");
+        android.os.SystemClock.sleep(90000);
+        NbtLink.prefs(c).edit().putString("bssid","02:01:02:03:04:05").apply();
+        HeadUnitFeed.configure(c,true,false);
+        HeadUnitFeed.watch(c,home);
+        try{
+            String page=HuReadingTest.page().replace(" 1113 "," -410 ");
+            HuReading h=HuReading.parse(page,1798477750L,android.os.SystemClock.elapsedRealtime());
+            assertNotNull(h);
+            HeadUnitFeed.complete(HeadUnitFeed.generation(),h,null);
+            for(String name:new String[]{"live","shared","wait"}){
+                JSONObject s=CarSessionTest.road().put("external",true).put("legShared",true).put("powerLive",true)
+                    .put("rollingWhKm",163).put("speed",63).put("miles",32.5).put("use",8.7).put("arrival",41.8);
+                androidx.car.app.model.PaneTemplate t=name.equals("shared")?
+                    AutoCockpit.pane(home,new AutoCockpit.Snapshot(c,h,s,android.os.SystemClock.elapsedRealtime()),true):
+                    (androidx.car.app.model.PaneTemplate)home.onGetTemplate();
+                androidx.car.app.model.Pane pane=t.getPane();
+                JSONArray rows=new JSONArray(),actions=new JSONArray();
+                for(androidx.car.app.model.Row row:pane.getRows())rows.put(new JSONArray()
+                        .put(row.getTitle().toString()).put(row.getTexts().get(0).toString()));
+                for(androidx.car.app.model.Action a:pane.getActions())actions.put(a.getTitle().toString());
+                assertEquals(2,actions.length());assertEquals(3,rows.length());
+                assertEquals(!name.equals("wait"),rows.toString().contains("15.1 kW out"));
+                assertEquals(name.equals("shared"),rows.toString().contains("Oxford"));
+                assertNotNull(t.getActionStrip());
+                png(pane.getImage().getIcon().getBitmap(),name+"-pane");
+                try(Writer w=new OutputStreamWriter(new FileOutputStream(new File(out,name+"-pane.json")),"UTF-8")){
+                    w.write(new JSONObject().put("title",t.getTitle().toString())
+                            .put("nav",t.getActionStrip().getActions().get(0).getTitle().toString()).put("rows",rows).put("actions",actions).toString());
+                }
+                if(name.equals("shared"))android.os.SystemClock.sleep(HuReading.LINK_MS);
+            }
+        }finally{HeadUnitFeed.leave(home);}
+    }
+
     @Test public void widgetAndLanes()throws Exception{
         Context c=RuntimeEnvironment.getApplication();
         Step.Builder step=new Step.Builder("Keep right");
@@ -133,7 +372,7 @@ public class MapTest {
             v.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(h,View.MeasureSpec.EXACTLY));
             v.layout(0,0,w,h);Bitmap b=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);v.draw(new Canvas(b));
             png(b,connected?"widget":"offline");
-            assertTrue(v.findViewById(R.id.energy_car).getWidth()>160);
+            assertTrue(v.findViewById(R.id.energy_indicator).getWidth()>=w-24);
             w=158;h=100;
             v.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(h,View.MeasureSpec.EXACTLY));
             v.layout(0,0,w,h);
@@ -148,12 +387,19 @@ public class MapTest {
         HuReading car=HuReadingTest.example(90000);
         JSONObject s=CarSessionTest.road().put("external",true).put("powerLive",true).put("kw",41)
             .put("chargeStats",new JSONObject().put("receiving",true).put("minutes",13).put("target",80)).put("speed",55);
-        assertEquals("Wayline route only",subtitle(c,car,s));
-        s.put("legShared",true);assertEquals("Wayline est. 34%",subtitle(c,car,s));
+        assertEquals("No shared stop",subtitle(c,car,s));
+        s.put("legSelected",true).put("positionFresh",false);
+        assertEquals("Waiting for GPS",subtitle(c,car,s));
+        s.put("positionFresh",true).put("valid",false);
+        assertEquals("Matching route",subtitle(c,car,s));
+        s.put("status","Route unavailable · retry");
+        assertEquals("Route unavailable",subtitle(c,car,s));
+        s.put("valid",true).remove("status");
+        s.put("legShared",true);assertEquals("~34% at arrival",subtitle(c,car,s));
         s.put("plan",new JSONObject().put("active",true).put("possible",true).put("finalPct",29)
             .put("rows",new JSONArray().put(new JSONObject().put("arrival",17.4))));
-        assertEquals("Wayline stop 17%",subtitle(c,car,s));
-        s.put("mapsPending",true);assertEquals("Wayline route only",subtitle(c,car,s));
+        assertEquals("~17% at stop",subtitle(c,car,s));
+        s.put("mapsPending",true);assertEquals("Route changed",subtitle(c,car,s));
         s.put("speed",0);assertEquals("41.1 kW charging",subtitle(c,car,s));
         View root=EnergyWidget.views(c,car,90000,s).apply(c,new FrameLayout(c));
         assertEquals("~13 min to 80%",((TextView)root.findViewById(R.id.energy_range)).getText().toString());
@@ -294,7 +540,14 @@ public class MapTest {
                 painter.setCarMarker(app,true);
                 painter.draw(new Canvas(b),f,tiles);png(b,"navigation-i3-"+width);
                 assertFalse("The vehicle option must visibly change the map",b.sameAs(arrow));
-                arrow.recycle();painter.setCarMarker(app,false);b.recycle();
+                arrow.recycle();
+                AutoRenderer.Frame plan=new AutoRenderer.Frame(route,f.here,at,s,area,1.3f,0,0,true,false,AutoMap.NORTH);
+                painter.draw(new Canvas(b),plan,tiles);png(b,"navigation-plan-"+width);
+                Bitmap overhead=b.copy(Bitmap.Config.ARGB_8888,false);
+                painter.setCarMarker(app,false);
+                painter.draw(new Canvas(b),plan,tiles);
+                assertFalse("The north-up map needs its own vehicle marker",b.sameAs(overhead));
+                overhead.recycle();b.recycle();
             }
         }
     }

@@ -127,6 +127,7 @@ public final class AutoService extends CarAppService {
                 if(top instanceof AutoStops)((AutoStops)top).refresh();
                 else if(top instanceof AutoStops.Detail)((AutoStops.Detail)top).refresh();
                 else if(top instanceof AutoHome.Options)((AutoHome.Options)top).refresh();
+                else if(top instanceof AutoCockpit)((AutoCockpit)top).refresh();
                 else if(top instanceof AutoEnergy)((AutoEnergy)top).refresh();
                 else if(top instanceof AutoJourney)((AutoJourney)top).refresh();
                 else if(top instanceof AutoLearning)((AutoLearning)top).refresh();

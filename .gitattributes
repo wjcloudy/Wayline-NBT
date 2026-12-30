@@ -9,5 +9,9 @@
 *.wlr binary
 *.wlf binary
 *.wlp binary
+*.wl3 binary
+*.ttf binary
+# Preserve the upstream font licence exactly as bundled in the APK.
+android-auto/app/src/main/assets/credits/lato-ofl.txt -text whitespace=-blank-at-eol
 *.bat text eol=crlf
 *.jar binary

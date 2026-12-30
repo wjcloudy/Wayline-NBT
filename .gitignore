@@ -2,6 +2,8 @@
 /deps/
 /.codex-attachments/
 *.zip
+!assets/i3-markers.zip
+!assets/i3s-markers.zip
 core
 core.*
 !release/core.args
@@ -16,6 +18,8 @@ assets/DejaVu.txt
 *.apk
 *.aab
 *.keystore
+*.hprof
+hs_err_pid*.log
 *.jks
 release/SHA256SUMS.txt
 release/Wayline-Auto-*.html
@@ -26,3 +30,5 @@ release/AUTO-SHA256.txt
 *.idsig
 *.pyc
 /output/wayline-review-*/
+/output/wayline-studio/
+/output/wayline-drive/

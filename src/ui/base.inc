@@ -158,6 +158,9 @@ double ease(double t){
 // chrome once, avoiding gradients over the whole viewport on each redraw.
 void prepareChrome(){
     sprite(chrome);
+    // Extend the unbranded portion of each header scanline over the old mark.
+    // The launcher still uses its own icon.
+    for(int y=0;y<70;y++)screen.span(0,104,y,pixels[y][104]);
     for(int y=74;y<H;y++){
         double z=(y-74.)/(H-74);
         double sweep=ease(z*4.)*(1.-ease((z-.35)*1.65));
@@ -175,42 +178,82 @@ void prepareChrome(){
     for(int y=0;y<H;y++)memcpy(data+chrome.offset+y*W*4,pixels[y],W*4);
 }
 void activeTab(int x,int w){
-    halo(x+w/2,67,w*3/4,15,0x2186ff,57);
+    halo(x+w/2,67,w*3/4,26,0x2186ff,40);
     screen.stroke(x+1,67,x+w-2,67,3.0,blue);
     screen.span(x+3,x+w-3,67,blue);
 }
-void glass(int x,int y,int w,int h,int radius=13,bool bright=false){
-    radius=std::max(1,std::min(radius,std::min(w,h)/2));
-    const unsigned ice=bright?0x96dcff:0x77b7ee;
-    for(int j=0;j<h;j++){
-        const double t=(j+.5)/h,k=1.-t;
-        unsigned color=blend(bright?0x1b5493:0x193f67,bright?0x092445:0x061425,
-                             unsigned(255*(1.-k*k*k)));
-        const int nearest=std::min(j,h-1-j);
-        const int r=nearest<radius?radius:1;
-        const unsigned edge=unsigned((bright?157:111)*(1.-.70*ease(t)));
-        screen.span(x+r,x+w-r,y+j,color,231);
-        if(nearest==0){
-            screen.span(x+r,x+w-r,y+j,ice,edge);
-            if(!j)for(int i=r;i<w-r;i++){
-                double s=1.-fabs(i-.26*w)/(.44*w);
-                screen.pixel(x+i,y,white,unsigned(80*ease(s)));
-            }
-        }
-        // Analytic coverage of the curved part of the 1px rim. Keep alpha
-        // intact where the renderer will composite a GLES map underneath.
-        for(int i=0;i<r;i++){
-            double u=radius-i-.5,v=std::max(0.,radius-nearest-.5);
-            double d=radius+.5-sqrt(u*u+v*v);
-            if(d<=0)continue;
-            const unsigned a=unsigned(231*std::min(1.,d));
-            const unsigned b=unsigned(edge*limit(1.-fabs(d-1.),0.,1.));
-            for(int X:{x+i,x+w-i-1}){
-                screen.pixel(X,y+j,color,a);
-                if(b)screen.pixel(X,y+j,ice,b);
+// Quiet surfaces carry information. Focus uses a lateral pool of colour and
+// a narrow reflected rail. There is no bevel around every row or control.
+void glass(int x,int y,int w,int h,int radius=14,bool bright=false){
+    if(w<2||h<2)return;
+    const int r=std::max(1,std::min(std::max(10,radius),std::min(w,h)/2));
+    for(int row=0;row<h;row++){
+        const double v=(row+.5)/h;
+        const int edge=std::min(row,h-1-row);
+        const double b=std::max(0.,r-edge-.5),inset=r-sqrt(r*r-b*b);
+        const int begin=int(ceil(inset));
+        const unsigned tint=blend(bright?0x13375f:0x0c2643,bright?0x091b35:0x071629,unsigned(255*ease(v)));
+        const unsigned alpha=bright?220:197;
+        screen.span(x+begin,x+w-begin,y+row,tint,alpha);
+        if(begin>0)for(int u:{begin-1,w-begin})
+            screen.pixel(x+u,y+row,tint,unsigned(alpha*(begin-inset)));
+        // Shallow diagonal softbox and a glint that dies before the ends.
+        const int start=std::max(begin,int(w*.38)-row*2);
+        if(start<w-begin)screen.span(x+start,x+w-begin,y+row,0x8bceff,unsigned((bright?9:5)*(1.-v)));
+        if(edge<=1){
+            const double energy=(!edge?1.:.24)*(row<h/2?1.:.24);
+            for(int i=begin;i<w-begin;i++){
+                const double u=(i+.5)/w;
+                const double glint=.13+.87*ease(1.-fabs(u-.34)/.67);
+                screen.pixel(x+i,y+row,0xc6f3ff,unsigned(energy*glint*(bright?105:61)));
             }
         }
     }
+}
+#include "optics.inc"
+enum class Control {Press,Turn,Right,Left,Up,Down,Vertical,Across};
+void glyph(Control key,int x,int y,unsigned c,bool badge=true){
+    const int shape=markerFinish;
+    const bool lit=c==blue||c==white||c==mint;
+    const unsigned colour=lit?(shape==0?0x168bff:shape==1?0x27caff:0x2d99ff):dim;
+    const int r=shape==1?15:shape==2?10:8;
+    if(badge){
+        optic::pane(x-15,y-15,31,31,r,shape==3?0x1384e0:colour,shape,lit?(shape==3?.79:.93):.5);
+        c=lit?0xecfcff:dim;
+    }
+    auto lineAt=[&](double l,double a,double r,double b){
+        screen.stroke(x+l,y+a,x+r,y+b,2.1,c);
+        screen.disc(x+l,y+a,1.02,c);screen.disc(x+r,y+b,1.02,c);
+    };
+    auto arrow=[&](int dx,int dy,int at){
+        lineAt(dx*at,dy*at,dx*(at-5)+dy*5,dy*(at-5)-dx*5);
+        lineAt(dx*at,dy*at,dx*(at-5)-dy*5,dy*(at-5)+dx*5);
+    };
+    if(key==Control::Press||key==Control::Turn){
+        const bool turn=key==Control::Turn;
+        const double pi=3.14159265359;
+        for(int i=0;i<36;i++){
+            double a=pi*i/18.,b=a+pi/18.;
+            if(turn&&fabs(sin((a+b)*.5))<.35)continue;
+            screen.stroke(x+9*cos(a),y+9*sin(a),x+9*cos(b),y+9*sin(b),2,c);
+        }
+        if(turn){lineAt(6,-8,10,-3);lineAt(10,-3,11,-9);lineAt(-6,8,-10,3);lineAt(-10,3,-11,9);}
+        else screen.disc(x,y,4.5,c);
+        return;
+    }
+    bool across=key==Control::Across||key==Control::Right||key==Control::Left;
+    int dx=across?(key==Control::Left?-1:1):0,dy=across?0:key==Control::Up?-1:1;
+    lineAt(-dx*9,-dy*9,dx*9,dy*9);arrow(dx,dy,9);
+    if(key==Control::Across||key==Control::Vertical)arrow(-dx,-dy,9);
+}
+int cue(int x,int y,Control key,const char* label,int font=1,unsigned color=white){
+    glyph(key,x+11,y-(font==3?9:7),blue);
+    return text(x+36,y,font,color,"%s",label);
+}
+void activeLine(int x,int y,int w,unsigned c=blue){
+    halo(x+w/2,y,w*4/5,10,c==blue?0x168afa:c,98);
+    screen.stroke(x,y,x+w,y,2.8,c);
+    screen.disc(x,y,1.4,c);screen.disc(x+w,y,1.4,c);
 }
 void rule(int y){
     rect(908,y,431,1,0x2b435c);
@@ -229,31 +272,77 @@ void clockText(int right,int y,int font,int when){
     if(when<0)text(-right,y,font,dim,"--:--");
     else text(-right,y,font,white,"%02d:%02d",when/60%24,when%60);
 }
+constexpr int CW=960;
+Motion motion;
+void backCue(int x,int y,const char* label){
+    screen.stroke(x+6,y-6,x,y,2.2,blue);
+    screen.stroke(x,y,x+6,y+6,2.2,blue);
+    text(x+16,y+6,12,blue,"%s",label);
+}
+// Top destinations stay in the same order across both sizes. The main
+// title always names the actual page, even inside a secondary screen.
+void quickBar(const State& t,bool small){
+    static const char* const labels[]={"Car","Drive","Map","Energy","Music","Setup"};
+    static const int icons[]={CarIcon,Graph,Nav,Cell,Music,Sliders};
+    const int first=small?196:254,gap=small?79:131;
+    const bool focus=t.inShortcuts();
+    const int active=State::quickIndex(t.highlighted());
+    const int pos=first+int(lround(motion.group.value(t.now)*gap));
+    if(focus)focusBand(pos-gap/2+2,9,gap-3,54);
+    for(int i=0;i<State::QuickCount;i++){
+        int cx=first+gap*i;
+        const bool on=i==active;
+        int font=small?12:2;
+        int x=cx-width(labels[i],font)/2;
+        if(!small){icon(icons[i],x-21,19,on?blue:dim);x+=19;}
+        text(x,46,font,on?white:dim,"%s",labels[i]);
+    }
+    if(!focus){int size=small?68:108;activeTab(pos-size/2,size);}
+}
 void header(const State& t){
-    text(102,49,5,white,"Wayline");
-    int first=t.page==Options?3:t.page/3*3;
-    for(int i=0;i<3;i++){
-        int j=t.page==Options?(i==2?Options:Charge+i):first+i,x=385+i*237;
-        bool on=t.page==j;
-        icon(symbols[j],x-3,21,on?blue:dim);
-        text(x+41,49,on?3:2,on?white:dim,"%s",titles[j]);
-        if(on)activeTab(x-9,177);
-    }
-    if(t.demo){
-        const Trip& trip=t.active();
-        text(236,48,1,blue,"DEMO");
-        if(trip.seconds>=trip.duration())text(-1277,48,2,dim,"Finished");
-        else if(trip.paused)text(-1277,48,2,dim,"Paused");
-        else text(-1277,48,2,dim,"%s  %dx",trip.scenario==Charging?"DC":trip.scenario==Winter?"Winter":"",t.rate);
+    const bool small=t.compact();
+    const int end=small?CW:W,left=small?18:40;
+    const char* page=t.directory?"All pages":t.carView.open?"3D view":
+        t.page==Drive&&t.tripView?"Trip data":t.page==Charge&&t.chargeSummary?"Session":
+        destinationName(t.destinationIndex());
+    const bool deleting=t.page==Places&&t.remote.mode==Controls::Keyboard&&t.remote.query[0];
+    fit(left,34,small?3:5,white,small?150:187,t.controlsVisible?"Controls":page);
+    if(t.controlsVisible){
+        text(left,59,12,blue,"Control guide");
+        text(small?183:273,46,small?1:3,white,small?"Try a turn or tilt":"Try a turn or a tilt");
+        cue(small?406:580,46,Control::Press,small?"Close":"Close guide",small?1:2,white);
+        if(!small)text(827,46,1,dim,"BACK returns");
+    }else if(t.directory){
+        text(left,59,12,dim,t.inShortcuts()?"Quick access":t.minimiseFocus?"Press to leave":"BACK returns");
+        quickBar(t,small);
     }else{
-        if(t.sharing()&&t.shareMinutes()<=10)text(231,48,1,amber,"LINK %u min",t.shareMinutes());
-        else text(231,48,1,blue,t.fromPhone()?"PHONE OBD":t.sharing()?"SHARING":"READ ONLY");
-        if(std::isfinite(t.air())){
-            icon(Sun,t.air()<=-10?1124:1151,20,white);text(-1276,48,2,white,"%.1f\177C",t.air());
-        }
+        const char* hint=deleting?"Delete":t.page==Options&&(t.editing||t.resetArmed)?"Cancel":
+             t.page==Efficiency&&t.plot!=State::Bars?"Prev chart":t.leftReturns()?"Back":"All pages";
+        if(t.rootNotice>t.now)text(left,59,12,blue,"MENU for pages");
+        else backCue(left+2,53,hint);
+        quickBar(t,small);
     }
-    rect(1300,29,1,21,0x475b70);
-    clockText(1393,49,3,t.clock());
+    // Leave dedicated space for outside air and charge. Never make the
+    // sharing timer, an active demo or a phone source hide the temperature.
+    const int clockEdge=end-(small?85:117),airEdge=clockEdge-(small?14:22);
+    rect(clockEdge,25,1,24,0x365572);
+    clockText(end-(small?13:31),46,small?1:3,t.clock());
+    const double air=t.air(),level=t.shownLevel();
+    const int smallFont=small?12:1;
+    if(std::isfinite(air))text(-airEdge,46,smallFont,white,"%.1f\177C",air);
+    else text(-airEdge,46,smallFont,dim,"--\177C");
+    int batteryEdge=airEdge-(small?86:105),statusEdge=batteryEdge-(small?81:107);
+    bool unverified=t.cdsOnly()&&!t.verifiedCDS;
+    if(!small)icon(Cell,batteryEdge-95,18,t.charging()?mint:unverified?amber:blue);
+    if(std::isfinite(level)){
+        text(-batteryEdge,46,smallFont,unverified?amber:t.charging()?mint:white,
+             unverified?"%.0f%%*":"%.0f%%",level);
+    }else text(-batteryEdge,46,smallFont,dim,"--%%");
+    if(t.demo)text(-statusEdge,46,12,blue,small?"DEMO":t.active().paused?"DEMO   II":"DEMO");
+    else if(t.sharing())text(-statusEdge,46,12,t.shareMinutes()<=10?amber:mint,"EV %um",t.shareMinutes());
+    else if(t.fromPhone())text(-statusEdge,46,12,blue,small?"OBD":"Phone OBD");
+    else if(t.charging())icon(Plug,statusEdge-31,18,mint);
+    else if(unverified)text(-statusEdge,46,12,amber,"BMW");
 }
 void point(int x,int y,unsigned c=blue){
     screen.disc(x,y,12,0x081c35);screen.disc(x,y,9,c);screen.disc(x,y,4,white);
@@ -278,6 +367,6 @@ void curveLine(int x,int y,int u,int v,int floor,int reserve){
 }
 void hint(const State& t){
     if(t.demo)return;
-    if(!t.enabled())text(910,506,1,blue,t.granted()?"Options   /   Start diagnostics":"Settings   /   Phone battery");
+    if(!t.enabled())text(910,506,1,dim,t.page==Plan?"Choose a route in Places":"OPTION   /   Car readings");
     else if(!t.sample.any)text(910,506,1,amber,"%s",t.diagText());
 }

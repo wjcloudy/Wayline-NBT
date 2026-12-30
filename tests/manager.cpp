@@ -6,9 +6,7 @@
 #include <cstdio>
 #include <cstring>
 
-int main(int argc,char** argv){
-    if(argc!=2)return 2;
-    bool core=!strcmp(argv[1],"core");
+int main(){
     char data[4096]={};
     size_t n=fread(data,1,sizeof(data)-1,stdin);
     assert(n>0&&n<sizeof(data)-1);
@@ -23,16 +21,15 @@ int main(int argc,char** argv){
     nbt_bridge_version grant{};
     char error[256]={};
     int result=nbt_bridge_check(&need,&provider,nullptr,&grant,error,sizeof(error));
-    assert(need.major==1&&need.minor==(core?23:26));
+    assert(need.major==1&&need.minor==26);
     if(provider.versions[0].minor<need.minor){
         assert(result&&error[0]);
-        printf("PASS incompatible edition declined, %s\n",error);
+        printf("PASS incompatible bridge declined, %s\n",error);
         return 0;
     }
     assert(!result);
-    for(auto name:{"show","controller","runner","files","service","companion","car-data"})
+    for(auto name:{"show","controller","runner","files","service","companion","car-data","diag","number-keys","most"})
         assert(nbt_bridge_cap_has(grant.caps,name));
-    assert(bool(nbt_bridge_cap_has(grant.caps,"diag"))==!core);
     printf("PASS bridge %u.%u grants %s\n",grant.major,grant.minor,grant.caps);
     assert(!nbt_bridge_check(&need,&provider,"show,controller,runner",&grant,error,sizeof(error)));
     assert(!nbt_bridge_cap_has(grant.caps,"diag")&&!nbt_bridge_cap_has(grant.caps,"files"));

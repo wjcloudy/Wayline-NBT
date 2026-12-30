@@ -20,7 +20,7 @@ PORT = 42751
 WAYLINE = "dev.wayline.dhu"
 APK = BASE / "sim/app/build/outputs/apk/debug/app-debug.apk"
 if not APK.is_file():
-    APK = ROOT / "release/dhu/Wayline-0.78-SIM-debug.apk"
+    APK = ROOT / "release/dhu/Wayline-0.81-SIM-debug.apk"
 DHU = BASE / "google-2.1/desktop-head-unit.exe"
 PROFILE = ROOT / "tools/dhu/i3.ini"
 PROFILES = ("low", "high", "charge", "lost")

@@ -13,8 +13,8 @@ import java.util.concurrent.*;
 import java.util.zip.*;
 import org.json.JSONObject;
 
-/** An optional transport. No additional service and no process-wide network
- * binding. The existing navigation service owns position and route lifetime. */
+/** The navigation service owns location and route lifetime. The optional
+ * music link uses the same paired network, never a process-wide binding. */
 final class NbtLink {
     static final String DIRECT="172.16.222.1:8080", HOTSPOT="172.16.224.1:8080";
     static final String ALIAS="wayline.nbt.car.v1";
@@ -158,7 +158,7 @@ final class NbtLink {
     }
     static void forget(Context app){
         if(busy())return;
-        HeadUnitFeed.configure(app,false,false);NbtControls.stop();enable(app,false);pin="";
+        HeadUnitFeed.configure(app,false,false);NbtControls.stop();NbtMusic.stop();enable(app,false);pin="";
         prefs(app).edit().remove("host").remove("bssid").apply();
         task("Removing the local key…",()->{
             NbtWifi.release();store().deleteEntry(ALIAS);

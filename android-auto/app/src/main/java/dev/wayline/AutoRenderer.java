@@ -90,12 +90,35 @@ final class AutoRenderer {
     private final ArrayList<Label> labels=new ArrayList<>();
     private Camera camera;
     private final AutoDriveHud hud=new AutoDriveHud();
-    private Bitmap vehicle;
+    private Bitmap vehicle,vehiclePlan;
     private boolean carMarker;
     private final Shader halo=new RadialGradient(0,0,51,new int[]{0xaf031128,0x8724659c,0x003a88db},
             new float[]{0,.54f,1},Shader.TileMode.CLAMP);
-    private final Shader arrowLight=new LinearGradient(0,-31,0,24,0xff72e1ff,0xff087bf4,Shader.TileMode.CLAMP);
-    private final Shader arrowShade=new LinearGradient(0,-31,0,24,0xff169fff,0xff0047c2,Shader.TileMode.CLAMP);
+    // Same rounded silhouette and blue facets as the native map. Build the
+    // paths once as the map can be redrawn on every location or pan event.
+    private static Path pointer(boolean right){
+        Path a=new Path();
+        if(right){a.moveTo(0,-34.3f);a.quadTo(1.1f,-34.3f,2.2f,-32);}
+        else{a.moveTo(-2.2f,-32);a.quadTo(0,-36.6f,2.2f,-32);}
+        a.cubicTo(10.8f,-15.2f,21.5f,6.3f,28.4f,24.2f);
+        a.cubicTo(29.4f,27,27.5f,28.9f,24.8f,27.6f);
+        a.lineTo(3.2f,17.6f);
+        if(right)a.lineTo(0,16.85f);
+        else{
+            a.quadTo(0,16.1f,-3.2f,17.6f);a.lineTo(-24.8f,27.6f);
+            a.cubicTo(-27.5f,28.9f,-29.4f,27,-28.4f,24.2f);
+            a.cubicTo(-21.5f,6.3f,-10.8f,-15.2f,-2.2f,-32);
+        }
+        a.close();return a;
+    }
+    private static Path rim(){
+        Path a=new Path();a.moveTo(-27.3f,26.7f);a.lineTo(0,13.6f);
+        a.lineTo(27.3f,26.7f);a.lineTo(0,16.5f);a.close();return a;
+    }
+    private final Path arrow=pointer(false),shade=pointer(true),bevel=rim();
+    private final Shader arrowLight=new LinearGradient(0,-34,0,28,0xffb6f7ff,0xff087cf5,Shader.TileMode.CLAMP);
+    private final Shader arrowShade=new LinearGradient(0,-34,0,28,0xff3bcbff,0xff073fb9,Shader.TileMode.CLAMP);
+    private final Shader arrowTrim=new LinearGradient(0,-35,0,29,0xfffcffff,0xff96dbff,Shader.TileMode.CLAMP);
     private Shader horizon;
     private int horizonHeight;
     private final Region roadMask=new Region(), probe=new Region();
@@ -103,11 +126,13 @@ final class AutoRenderer {
     private final ArrayList<RectF> pins=new ArrayList<>();
     void setCarMarker(Context c,boolean value){
         carMarker=value;
-        if(!value||vehicle!=null)return;
+        if(!value||(vehicle!=null&&vehiclePlan!=null))return;
         BitmapFactory.Options opt=new BitmapFactory.Options();
-        opt.inSampleSize=8;opt.inScaled=false;
+        opt.inSampleSize=2;opt.inScaled=false;
         vehicle=BitmapFactory.decodeResource(c.getResources(),R.drawable.i3_rear,opt);
+        vehiclePlan=BitmapFactory.decodeResource(c.getResources(),R.drawable.i3_plan,opt);
         if(vehicle!=null)vehicle.setHasMipMap(true);
+        if(vehiclePlan!=null)vehiclePlan.setHasMipMap(true);
     }
     private float unit;
     private int width,height;
@@ -236,28 +261,38 @@ final class AutoRenderer {
         float scale=unit*(compact?.62f:1);
         c.save();c.translate(x,y);c.rotate((float)Math.toDegrees(heading));c.scale(scale,scale);
         p.setStyle(Paint.Style.FILL);
-        p.setColor(Color.WHITE);p.setShader(halo);c.drawCircle(0,0,51,p);p.setShader(null);
-        if(carMarker&&vehicle!=null&&valid){
-            // Rotate the same high-angle illustration with the heading, and
-            // scale uniformly for overview, 2D, 3D and split-screen hosts.
-            float h=camera.perspective?86f:75f,w=h*vehicle.getWidth()/vehicle.getHeight();
+        Bitmap symbol=camera.perspective?vehicle:vehiclePlan;
+        if(carMarker&&symbol!=null&&valid){
+            // In perspective Camera.project puts the horizon .86*h/.74
+            // above the car. Its matching 480-high render has the rear
+            // axle at (40,104) on an 80x112 canvas. A flat map instead
+            // turns the orthographic view about the vehicle centre.
+            p.setShader(null);
+            p.setColor(0x98020c1d);
+            if(camera.perspective)c.drawOval(-29,-12,29,5,p);
+            else c.drawOval(-23,-38,23,39,p);
             p.setFilterBitmap(true);
-            c.drawBitmap(vehicle,null,new RectF(-w*.5f,-h*.5f,w*.5f,h*.5f),p);
+            p.setColor(Color.WHITE);
+            RectF box=camera.perspective?new RectF(-40,-104,40,8):new RectF(-24,-40,24,40);
+            c.drawBitmap(symbol,null,box,p);
             c.restore();return;
         }
-        Path arrow=new Path();arrow.moveTo(0,-30);arrow.lineTo(22,23);arrow.lineTo(0,13);arrow.lineTo(-22,23);arrow.close();
-        p.setStrokeJoin(Paint.Join.ROUND);p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(7);p.setColor(0xdf06182d);c.drawPath(arrow,p);
+        p.setColor(Color.WHITE);p.setShader(halo);c.drawCircle(0,0,51,p);p.setShader(null);
+        c.scale(.91f,.91f);
+        p.setStyle(Paint.Style.FILL_AND_STROKE);p.setStrokeJoin(Paint.Join.ROUND);
+        p.setStrokeWidth(7);p.setColor(0xff031630);
+        c.save();c.translate(0,3);c.drawPath(arrow,p);c.restore();
+        p.setStrokeWidth(5);p.setColor(Color.WHITE);p.setShader(arrowTrim);
+        c.drawPath(arrow,p);p.setShader(null);
         p.setStyle(Paint.Style.FILL);p.setColor(valid?Color.WHITE:0xff6e829b);
         if(valid)p.setShader(arrowLight);
         c.drawPath(arrow,p);
         if(valid){
-            Path face=new Path();face.moveTo(0,-30);face.lineTo(22,23);face.lineTo(0,13);face.close();
-            p.setShader(arrowShade);c.drawPath(face,p);p.setShader(null);
-            p.setColor(0x90ffffff);p.setStrokeWidth(1.2f);c.drawLine(0,-26,0,13,p);
+            p.setShader(arrowShade);c.drawPath(shade,p);p.setShader(null);
+            p.setColor(0xff55bfff);c.drawPath(bevel,p);
+            p.setColor(0xccdcffff);p.setStrokeWidth(1.2f);c.drawLine(0,-33,0,14,p);
         }
-        p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3.3f);p.setColor(0xfff7fdff);
-        c.drawPath(arrow,p);p.setStyle(Paint.Style.FILL);c.restore();
+        c.restore();
     }
     private void destination(Canvas c,Road.Point point){
         camera.project(point);

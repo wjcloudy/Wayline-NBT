@@ -640,25 +640,42 @@ public class Drive extends Service implements LocationListener {
     // Keep only a local waypoint match, never infer that a takeover picked it.
     private String sharedLeg="";
     private int sharedGeneration=-1;
+    private boolean firstProjectedRoute;
     void passiveNavigation(){
-        sharedLeg="";sharedGeneration=-1;
+        sharedLeg="";sharedGeneration=-1;firstProjectedRoute=false;
         waylineVisible();
         external=true;google=true;mapsPending=false;mute(true);
+    }
+    Point onward(){
+        return waitingAtCharger&&visits.size()>1?visits.get(1):
+               !waitingAtCharger&&nextStop()!=null?nextStop():dest;
     }
     void projectedHandoff(Point p){
         if(p==null||closed||reviewing)return;
         waylineVisible();
-        sharedLeg=p.coords();sharedGeneration=generation;
+        sharedLeg=p.coords();sharedGeneration=generation;firstProjectedRoute=false;
         google=true;external=true;mapsPending=false;mute(true);
     }
-    boolean legShared(){
-        if(!external||mapsPending||sharedLeg.isEmpty()||sharedGeneration!=generation||stale||missed>0||routing||editing)return false;
-        Point stop=waitingAtCharger&&visits.size()>1?visits.get(1):
-            !waitingAtCharger&&nextStop()!=null?nextStop():dest;
+    private boolean sameHandoff(){
+        if(!external||!google||mapsPending||sharedLeg.isEmpty()||sharedGeneration!=generation||editing||reviewing||closed)return false;
+        Point stop=onward();
         return stop!=null&&sharedLeg.equals(stop.coords());
     }
-    void handoff(){
-        sharedLeg="";sharedGeneration=-1;
+    boolean legSelected(){
+        return firstProjectedRoute&&external&&google&&!mapsPending||sameHandoff();
+    }
+    boolean legShared(){
+        return road!=null&&!stale&&missed==0&&!routing&&sameHandoff();
+    }
+    void handoff(String request){
+        firstProjectedRoute=false;
+        // Only an exact, successful handoff of the route we just planned can
+        // authorise an estimate. A link to another charger or a Maps takeover
+        // supplies no evidence of the destination being followed.
+        Point stop=onward();
+        if(!closed&&!reviewing&&!editing&&dest!=null&&stop!=null&&request!=null&&request.equals(mapsUrl())){
+            sharedLeg=stop.coords();sharedGeneration=generation;
+        }else{sharedLeg="";sharedGeneration=-1;}
         prepareMapsWindow();
         google=true;external=true;mapsPending=false;mute(true);
     }
@@ -675,7 +692,7 @@ public class Drive extends Service implements LocationListener {
     int missed;
     void mute(boolean value){
         if(reviewing)return;
-        if(!value){external=false;google=false;mapsPending=false;sharedLeg="";sharedGeneration=-1;}
+        if(!value){external=false;google=false;mapsPending=false;sharedLeg="";sharedGeneration=-1;firstProjectedRoute=false;}
         muted=value;
         if(muted && voice!=null)speech.stop();
         publish();
@@ -802,6 +819,8 @@ public class Drive extends Service implements LocationListener {
             overlay.configure(TripResume.wantsCard(options,android.provider.Settings.canDrawOverlays(this)));
             overlay.dismissed=resuming&&options.optBoolean("cardDismissed");
             overlay.mapsForeground=false;
+            firstProjectedRoute=google&&!resuming&&!reviewing&&!autoSimulation&&intent.getBooleanExtra("projected-maps",false);
+            if(firstProjectedRoute)external=true;
             muted=google || options.optBoolean("muted",false);speech.stop();
             if(resuming){
                 log.restore(tripId,TripResume.store(this).getString("history",null));
@@ -1275,8 +1294,18 @@ public class Drive extends Service implements LocationListener {
         }
     }
     void route(){
+        // Maps can choose different roads to the waypoint we sent. A GPS
+        // reroute or retry must keep that waypoint, never the old estimate.
+        // Manual edits, passive takeovers and changed stops break the link.
+        final boolean first=firstProjectedRoute&&external&&google&&!mapsPending&&
+                !editing&&!reviewing&&!closed&&dest!=null&&visits.isEmpty();
+        final boolean keep=first||sameHandoff();
         clearChoices();cancelEdit(editToken);
         int token=++generation;
+        if(first)sharedLeg=dest.coords();
+        if(!keep)sharedLeg="";
+        sharedGeneration=keep?token:-1;
+        firstProjectedRoute=false;
         trim.resetWindow();traffic=null;trafficStatus="";fetchingTraffic=false;routeFailed=false;
         suggestions=Collections.emptyList();
         speech.stop();checking=false;routing=true;searching=false;lastRequest=now();routeStatus=road==null?"Finding route…":"Rerouting…";
@@ -1862,7 +1891,8 @@ public class Drive extends Service implements LocationListener {
             String source=ble=autoSimulation?"Android Auto simulation":HeadUnitFeed.status(this);
             JSONObject out=new JSONObject().put("name",name).put("lat",dest.lat).put("lon",dest.lon)
               .put("nominal",energy.nominal).put("soh",energy.soh).put("preferredTarget",energy.preferredTarget).put("targetMph",targetMph)
-              .put("tripId",tripId).put("external",external).put("legShared",legShared()).put("hasAdapter",false).put("headUnit",!autoSimulation).put("simulation",autoSimulation).put("obdPaused",false)
+              .put("tripId",tripId).put("external",external).put("legShared",legShared()).put("legSelected",legSelected())
+              .put("hasAdapter",false).put("headUnit",!autoSimulation).put("simulation",autoSimulation).put("obdPaused",false)
               .put("batteryKnown",knownBattery).put("soc",knownBattery?(Object)energy.soc:JSONObject.NULL).put("efficiency",energy.efficiency).put("capacity",energy.capacity).put("maxChargeKw",energy.maxChargeKw).put("reserve",energy.reserve)
               .put("ble",ble).put("source",source).put("live",fresh()).put("status",status).put("valid",valid).put("positionFresh",!lost && now()-lastFix<8000)
               .put("miles",left).put("progress",progress).put("minutes",road==null?0:road.guide.eta(progress,cruise))

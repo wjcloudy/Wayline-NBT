@@ -2,6 +2,7 @@
 #include "model.hpp"
 #include "wire.hpp"
 #include "nbt/app/diag.hpp"
+#include "faults.hpp"
 #include <pthread.h>
 
 namespace wayline {
@@ -26,14 +27,19 @@ struct Sample {
     Tyre tyres[4];
     uint64_t powerAt=0,tempAt=0,levelAt=0,cellAt=0;
     bool any=false;
+    // KOMBI electric range, auxiliary load and mileage. None of these
+    // values, or the body switch states, are included in the phone feed.
+    uint64_t auxAt=0,odoAt=0,accessAt=0;
+    double aux=NAN,rangeKm=NAN,odoKm=NAN;
+    double doors[6]={NAN,NAN,NAN,NAN,NAN,NAN};
 };
 struct BusReadings {
-    enum Slot {Level,Voltage,Current,Temperature,Spread,FrontL,FrontR,RearL,RearR,Count};
+    enum Slot {Level,Voltage,Current,Temperature,Spread,FrontL,FrontR,RearL,RearR,Auxiliary,Mileage,Access,Count};
     static unsigned did(int i){
-        const unsigned codes[Count]={0xddbc,0xdd68,0xdd69,0xddc0,0xddbf,0xdc98,0xdc99,0xdc9a,0xdc9b};
+        const unsigned codes[Count]={0xddbc,0xdd68,0xdd69,0xddc0,0xddbf,0xdc98,0xdc99,0xdc9a,0xdc9b,0xd111,0xd10d,0xdcdd};
         return i>=0&&i<Count?codes[i]:0;
     }
-    static uint8_t ecu(int i){return i>=FrontL?0x29:0x07;}
+    static uint8_t ecu(int i){return i==Access?0x56:i>=Auxiliary?0x60:i>=FrontL?0x29:0x07;}
     uint64_t stamp[Count]={};
     Sample data;
     double volts=NAN;
@@ -41,7 +47,30 @@ struct BusReadings {
         if(i<0||i>=Count)return false;
         stamp[i]=0;
         if(!b || n<3 || b[0]!=0x62 || Pack::word(b+1)!=did(i))return false;
-        if(i>=FrontL){
+        if(i==Access){
+            // I01 body controller. The four side doors are followed by
+            // bonnet and tailgate in the reply. 2 is unavailable.
+            if(n!=15)return false;
+            const int offset[]={3,4,5,6,8,7};
+            bool got=false;
+            for(int j=0;j<6;j++){
+                unsigned raw=b[offset[j]];
+                data.doors[j]=raw<2?double(raw):NAN;
+                if(raw<2)got=true;
+            }
+            if(!got)return false;
+        }else if(i==Auxiliary){
+            if(n!=15)return false;
+            unsigned range=Pack::word(b+3),aux=Pack::word(b+13);
+            data.rangeKm=range<=10000?double(range)/10:NAN;
+            data.aux=aux<=3000?double(aux)/100:NAN;
+            if(!std::isfinite(data.aux)&&!std::isfinite(data.rangeKm))return false;
+        }else if(i==Mileage){
+            if(n!=11||memcmp(b+3,b+7,4))return false;
+            unsigned distance=(unsigned(Pack::word(b+3))<<16)|Pack::word(b+5);
+            if(!distance||distance>2000000)return false;
+            data.odoKm=distance;
+        }else if(i>=FrontL){
             if(!data.tyres[i-FrontL].decode(b,n,i-FrontL))return false;
         }else{
             Pack tmp;
@@ -79,14 +108,22 @@ struct BusReadings {
             s.tempAt=stamp[Temperature];s.pack.low=data.pack.low;
             s.pack.high=data.pack.high;s.pack.temp=data.pack.temp;
         }
-        for(int i=FrontL;i<Count;i++)if(fresh(i,now,90000)){
+        if(fresh(Auxiliary,now,24000)){
+            s.auxAt=stamp[Auxiliary];s.aux=data.aux;s.rangeKm=data.rangeKm;
+        }
+        if(fresh(Mileage,now,130000)){s.odoAt=stamp[Mileage];s.odoKm=data.odoKm;}
+        if(fresh(Access,now,5500)){
+            s.accessAt=stamp[Access];
+            for(int j=0;j<6;j++)s.doors[j]=data.doors[j];
+        }
+        for(int i=FrontL;i<=RearR;i++)if(fresh(i,now,90000)){
             s.tyres[i-FrontL]=data.tyres[i-FrontL];s.any=true;
         }
         s.any=s.any||s.powerAt||s.tempAt||s.levelAt||s.cellAt;
         return s;
     }
 };
-// Start only on explicit consent for the current launch. One worker, one
+// Start only with explicit consent. One worker, one
 // pending request at a time. No session changes, keepalive or discovery.
 class Monitor {
 public:
@@ -95,9 +132,22 @@ public:
     bool init(){available_=bus_.init();return available_;}
     bool available()const{return available_;}
     bool active()const{return enabled_;}
+    void foregroundRate(unsigned rate,uint64_t until,bool body=false){
+        pthread_mutex_lock(&lock_);
+        rate_=rate<=2?rate:0;
+        rateUntil_=until;bodyView_=body;
+        pthread_mutex_unlock(&lock_);
+    }
     void pause();
     bool start();
     void stop();
+    bool readFaults(unsigned ticket,int unit,uint64_t parkedUntil);
+    void stationaryUntil(uint64_t until){
+        pthread_mutex_lock(&lock_);parkedUntil_=until;pthread_mutex_unlock(&lock_);
+    }
+    FaultResult faultSnapshot(){
+        pthread_mutex_lock(&lock_);FaultResult r=lastScan_;pthread_mutex_unlock(&lock_);return r;
+    }
     Sample snapshot(uint64_t now,int* status){
         pthread_mutex_lock(&lock_);
         Sample s=enabled_?readings_.view(now):Sample();
@@ -110,9 +160,16 @@ private:
     BusReadings readings_;
     pthread_t thread_{};
     pthread_mutex_t lock_;
-    bool available_=false,running_=false,stop_=false,enabled_=false;
+    bool available_=false,running_=false,stop_=false,enabled_=false,bodyView_=false;
+    uint64_t rateUntil_=0;
+    unsigned rate_=0;
     unsigned generation_=0;
     int status_=Bus::kNoChannel;
+    FaultResult lastScan_;
+    unsigned codeTicket_=0;
+    int codeUnit_=0;
+    uint64_t parkedUntil_=0;
+    bool readOne();
     bool stopped();
     bool waitMs(int delay);
     static void* entry(void* arg){static_cast<Monitor*>(arg)->loop();return nullptr;}

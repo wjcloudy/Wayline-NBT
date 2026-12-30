@@ -62,38 +62,39 @@ void opacity(bool compact,int cols){
         for(int x=n;x<cols;x++)row[x]|=0xff000000;
     }
 }
-// A two-facet arrow drawn in screen space. Its direction is the route
-// tangent on a north-up view, and straight up when the camera follows it.
-// The marker has no heading when the fix cannot be matched to the route.
 void arrowMarker(Ink& pen,int cx,int cy,double dx,double dy,double scale){
-    const int radius=int(51*scale)+2;
-    for(int j=-radius;j<=radius;j++)for(int i=-radius;i<=radius;i++){
-        const double v=(i*dx+j*dy)/scale,u=(j*dx-i*dy)/scale;
-        auto edge=[&](double f){
-            double side=(40.-f-2.04*fabs(u))*.44;
-            return std::min(side,(f+10.+.52*fabs(u))*.88);
-        };
-        auto cover=[](double v){return unsigned(255*limit(v+.5,0.,1.));};
-        const double e=edge(v)*scale,depth=edge(v+4)*scale;
-        if(e< -6&&depth< -5)continue;
-        unsigned light=unsigned(limit(2.48*(v+30.),0.,195.));
-        unsigned blueFace=u<0?blend(0x0889ff,0x66dcff,light):blend(0x0047cc,0x149efa,light);
-        if(fabs(u)*scale<1.12)blueFace=blend(blueFace,0xb5efff,164);
-        int x=cx+i,y=cy+j;
-        pen.pixel(x,y,0x000f23,cover(depth+4)*4/5);
-        pen.pixel(x,y,0x03182c,cover(e+4.5));
-        pen.pixel(x,y,white,cover(e+2.4));
-        pen.pixel(x,y,blueFace,cover(e));
-    }
+    navart::pointer(pen,{double(cx),double(cy),dx,dy,scale,0,0,0});
 }
-// North-up cameras can face any bearing. Map screen offsets back to the
-// original portrait sprite and sample both axes at the same scale.
-void overhead(Ink& pen,int cx,int cy,double dx,double dy){
-    const int w=rearCar.w,h=rearCar.h;
-    const unsigned char* tex=data+rearCar.offset;
-    const int radius=int(.39*sqrt(w*w+h*h))+2;
+// In a perspective view the marker origin is at the rear tyre contacts.
+// The vehicle itself stays upright, including in an off-centre lane.
+void projectedCar(const RoadCar& car,int x,int y){
+    const int w=car.image.w;
+    halo(x,y-3,w*3/4,std::max(6,w/5),0x010611,222);
+    halo(x,y,w/2,std::max(3,w/12),0x00050c,205);
+    paint(car.image,x+car.x,y+car.y);
+}
+// A flat map uses an actual plan view centred on the vehicle. Only this
+// camera can rotate with a changing bearing around the screen normal.
+void overhead(Ink& pen,const Sprite& plan,int cx,int cy,double dx,double dy){
+    const int w=plan.w,h=plan.h;
+    const unsigned char* tex=data+plan.offset;
+    const double scale=.86;
+    const int radius=int(scale*.5*sqrt(w*w+h*h))+5;
+    // A narrow luminous contour follows the projected silhouette. The
+    // outline rotates with the plan view, including at fractional bearings.
+    halo(cx,cy,radius+9,radius+9,0x137fff,99);
+    auto alpha=[&](int x,int y)->unsigned{
+        return unsigned(x)<unsigned(w)&&unsigned(y)<unsigned(h)?tex[4*(y*w+x)+3]:0;
+    };
     for(int j=-radius;j<=radius;j++)for(int i=-radius;i<=radius;i++){
-        double a=(w-1)*.5+(j*dx-i*dy)/.78,b=(h-1)*.5-(i*dx+j*dy)/.78;
+        double a=(w-1)*.5+(j*dx-i*dy)/scale,b=(h-1)*.5-(i*dx+j*dy)/scale;
+        int u=int(floor(a+.5)),v=int(floor(b+.5));
+        if(alpha(u,v)>245)continue;
+        unsigned edge=std::max(std::max(alpha(u-2,v),alpha(u+2,v)),std::max(alpha(u,v-2),alpha(u,v+2)));
+        if(edge)pen.pixel(cx+i,cy+j,0x94e9ff,edge);
+    }
+    for(int j=-radius;j<=radius;j++)for(int i=-radius;i<=radius;i++){
+        double a=(w-1)*.5+(j*dx-i*dy)/scale,b=(h-1)*.5-(i*dx+j*dy)/scale;
         if(a<0||b<0||a>=w-1||b>=h-1)continue;
         int x=int(a),y=int(b);
         const unsigned char* p=tex+4*(y*w+x);
@@ -151,21 +152,23 @@ struct View {
             if(done)break;
         }
     }
-    void car(Geo here,const Route* r,double distance,bool matched,bool arrow){
+    void car(Geo here,const Route* r,double distance,bool matched,bool arrow,bool sport){
         int cx=int(lround(u(here))),cy=int(lround(v(here)));
         if(plane.active){
             // The contact patch is the current matched position.
-            halo(cx,cy,82,22,0x010611,244);
-            halo(cx,cy,61,15,blue,115);
-            if(arrow)arrowMarker(pen,cx,cy-8,0,-1,1.03);
-            else paint(rearCar,cx-rearCar.w/2,cy-rearCar.h+5);
+            if(arrow){
+                halo(cx,cy+4,65,17,0x010611,220);
+                halo(cx,cy,49,14,0x248cff,98);
+                const double center=cy-15.;
+                navart::pointer(pen,{double(cx),center,0,-1,1.05,Chase::mid(),center-Chase::horizon(),0});
+            }else projectedCar(roadCars[sport][0],cx,cy);
             return;
         }
         if(r&&matched&&distance+8<r->length){
             Geo next=r->point(distance+30);
             double angle=atan2(v(next)-v(here),u(next)-u(here));
             if(arrow)arrowMarker(pen,cx,cy,cos(angle),sin(angle),.72);
-            else overhead(pen,cx,cy,cos(angle),sin(angle));
+            else overhead(pen,roadCars[sport][1].image,cx,cy,cos(angle),sin(angle));
             return;
         }
         pen.disc(cx,cy,32,0x32a9ff,80);pen.disc(cx,cy,25,0x062743);
@@ -173,7 +176,7 @@ struct View {
         pen.disc(cx,cy,7,white);
     }
 };
-void labels(const atlas::Backdrop& frame,int ox,int oy,bool guidance,bool compact){
+void labels(const atlas::Backdrop& frame,int ox,int oy,bool guidance,bool compact,bool preview){
     struct Box {int x,y,w;const char* label;};
     Box placed[26];
     unsigned count=0;
@@ -191,7 +194,7 @@ void labels(const atlas::Backdrop& frame,int ox,int oy,bool guidance,bool compac
             cx=int(pt.x);cy=int(pt.y);
             if(cy<218||(!town&&cy<254)||(abs(cx-414)<w/2+70&&cy>333&&cy<460))continue;
         }
-        if(cx-w/2<15||cx+w/2>(compact?750:791)||cy<115||cy>476)continue;
+        if(cx-w/2<15||cx+w/2>(compact?750:791)||cy<115||cy>471)continue;
         // Reserve the route stroke, vehicle, pins and the guidance panel.
         // A label may move a little vertically. Omit it if nowhere is clear.
         int origin=cy;
@@ -200,7 +203,9 @@ void labels(const atlas::Backdrop& frame,int ox,int oy,bool guidance,bool compac
             if(!town&&abs(move)>30)break;
             cy=origin+move;
             if(plane.active&&(cy<216||(abs(cx-414)<w/2+73&&cy>323&&cy<467)))continue;
-            if(cy<115||cy>476||(guidance&&cy<256&&cx-w/2<545))continue;
+            // Keep the zoom-limit notice, source line, pin title and pin free.
+            if(cy<121||cy>465||(guidance&&cy<266&&cx-w/2<551)||
+               (cy>445&&cx-w/2<425)||(preview&&(cy<202||(abs(cx-415)<w/2+33&&abs(cy-302)<44))))continue;
             bool ok=true;
             for(unsigned j=0;j<count&&ok;j++){
                 const Box& k=placed[j];
@@ -236,7 +241,7 @@ Camera camera(const State& t,Geo here,bool valid){
     if(!valid)return Camera(Geo::degrees(-3.04,55.45),3250.);
     const double scales[]={1.50,3.,6.,15.,50.};
     const double follow[]={.9,1.8,3.25,7.,15.};
-    return Camera(here,t.chase&&t.page==Journey?follow[t.zoom]:scales[t.zoom]);
+    return Camera(here,t.chase&&t.page==Journey&&t.book.ready(t.now)?follow[t.zoom]:scales[t.zoom]);
 }
 void waitingMap(State& t){
     bool invalid=false;
@@ -274,7 +279,7 @@ void draw(State& t){
     Camera desired=camera(t,here,valid);
     if(preview){
         const double scales[]={1.5,3.,6.,15.,50.};
-        desired=Camera(t.remote.hits.items[t.remote.row].p,scales[t.zoom]);
+        desired=Camera(t.remote.hits.items[t.remote.row].p,scales[t.pinZoom]);
         valid=false;
     }
     plane=Chase();
@@ -342,8 +347,8 @@ void draw(State& t){
     }
     if(plane.active)for(int j=-52;j<74;j++)wash(0,149+j,880,1,0x143556,
         unsigned(244*ease(1.-fabs(j)/(j<0?52.:74.))));
-    if(valid)map.car(here,route,book.progress,matched,t.arrow);
-    if(roads)labels(*frame,ox,oy,guide,t.compact());
+    if(valid)map.car(here,route,book.progress,matched,t.arrow,t.prefs.sport);
+    if(roads)labels(*frame,ox,oy,guide,t.compact(),preview);
     if(preview){
         marker(415,302,21,0x008ef8);screen.disc(415,302,5,white);
         glass(83,103,651,66);
@@ -364,21 +369,35 @@ void draw(State& t){
         for(int i=0;i<140;i++)screen.pixel(edge-140+i,y,c,ramp[i]);
     }
     text(26,519,0,white,"~ OpenStreetMap contributors");
-    if(!roads)text(295,519,12,amber,!frame?"Loading view":"Road map unavailable");
-    else if(frame->bad)text(295,519,12,amber,"Partial coverage");
+    const char* issue=!roads?(!frame?"Loading map":"Map unavailable"):frame->bad?"Partial coverage":nullptr;
+    if(guide||preview||t.mapZoomable()){
+        const int level=preview?t.pinZoom:t.zoom;
+        cue(288,518,Control::Turn,"Zoom");
+        for(int k=0;k<5;k++){
+            const bool selected=k==4-level;
+            int x=402+17*k,h=6+k*3;
+            if(selected)halo(x,516-h/2,18,20,0x228dff,145);
+            screen.stroke(x,516,x,516-h,selected?4:2.5,selected?blue:dim);
+        }
+        if(t.zoomNotice>t.now){
+            const char* label=level==0?"Closest":level==4?"Widest":nullptr;
+            if(label)text(281,481,12,blue,"%s",label);
+        }
+        if(issue)text(26,486,1,amber,"%s",issue);
+        else if(guide&&(book.feedProblem||book.problem))text(26,486,1,amber,"Using cached route");
+        else if(guide&&!t.demo&&book.phone)text(26,486,12,dim,"Phone position");
+        if(guide){
+            cue(547,518,Control::Press,"View");
+            centre(696,518,3,plane.active?white:dim,"3D");
+            centre(768,518,3,plane.active?dim:white,"2D");
+            activeLine(plane.active?671:743,529,50);
+            return;
+        }
+    }else if(issue)text(295,519,12,amber,"%s",issue);
     else if(offer)text(295,519,12,blue,"Route preview");
-    else if(preview)text(295,519,12,blue,"Turn to zoom");
-    else if(!valid)text(295,519,12,dim,"Preview   /   No position");
+    else if(!valid)text(295,519,12,dim,"No position");
     else if(t.demo)text(295,519,12,blue,"Route replay");
-    else if(t.phoneBattery()&&matched)text(295,519,12,blue,"Charge   /   %s",t.batterySource());
-    else if(matched&&t.cdsOnly()&&t.verifiedCDS)text(295,519,12,blue,book.phone?"Phone GPS   /   BMW CDS":"Vehicle GPS   /   BMW CDS");
     else text(295,519,12,blue,matched&&book.phone?"Phone position":"Vehicle GPS");
-    if(guide){
-        glass(602,482,195,48,12);
-        text(622,514,3,blue,plane.active?"3D":"2D");
-        text(675,513,1,white,plane.active?"Press for 2D":"Press for 3D");
-        return;
-    }
     // Two discrete units, no stretch when zooming or resizing the viewport.
     const double yards[]={50,100,200,440,880,1760,3520,8800,17600,44000,88000,176000,352000};
     double s=yards[0];for(double v:yards)if(v*.9144/desired.metres<118)s=v;

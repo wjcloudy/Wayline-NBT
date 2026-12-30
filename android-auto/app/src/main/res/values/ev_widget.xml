@@ -1,0 +1,54 @@
+<resources>
+    <!-- Flexible rows allow AA and phone hosts to choose their own tile size. -->
+    <style name="EvRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">0dp</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:gravity">center_vertical</item>
+    </style>
+    <style name="EvMetric">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:orientation">vertical</item>
+    </style>
+    <style name="EvLabel">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">0dp</item>
+        <item name="android:layout_weight">4</item>
+        <item name="android:textColor">#B3CCE3</item>
+        <item name="android:fontFamily">@font/lato_regular</item>
+        <item name="android:gravity">start|center_vertical</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:textSize">17sp</item>
+        <item name="android:autoSizeTextType">uniform</item>
+        <item name="android:autoSizeMinTextSize">9sp</item>
+        <item name="android:autoSizeMaxTextSize">17sp</item>
+        <item name="android:autoSizeStepGranularity">1sp</item>
+    </style>
+    <style name="EvTop" parent="EvLabel">
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_weight">1</item>
+    </style>
+    <style name="EvNumber" parent="EvLabel">
+        <item name="android:layout_weight">6</item>
+        <item name="android:textColor">#F2F9FF</item>
+        <item name="android:textSize">33sp</item>
+        <item name="android:autoSizeMaxTextSize">33sp</item>
+        <item name="android:fontFamily">@font/lato_semibold</item>
+        <item name="android:letterSpacing">-0.018</item>
+    </style>
+    <style name="EvDetail" parent="EvNumber">
+        <item name="android:textSize">26sp</item>
+        <item name="android:autoSizeMaxTextSize">26sp</item>
+    </style>
+    <style name="EvDivider">
+        <item name="android:layout_width">1dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_marginVertical">5dp</item>
+        <item name="android:background">#2B93C3EB</item>
+    </style>
+</resources>

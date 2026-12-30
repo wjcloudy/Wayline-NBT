@@ -1,7 +1,6 @@
 // The BMW widget flag is not available to the module. Reflow only when
 // Manager grants a narrow surface or the user explicitly reserves the right.
 // Map, illustrations and typography always use the same scale on both axes.
-constexpr int CW=960;
 bool compactSurface(int w,int h){return w>0&&h>0&&100LL*w<225LL*h;}
 void reducePanel(int origin,int first,int extent){
     // Uniform 3/4 with area sampling. Source and destination are top-down,
@@ -28,23 +27,19 @@ void compact(const State& t){
     for(int y=423;y<H;y++)rect(0,y,CW,1,blend(0x0b233e,0x04101e,unsigned(255*ease((y-423.)/112.))));
     rect(0,423,CW,1,0x2a4d71);
     rect(CW,0,W-CW,H,0x000000);
-    text(102,49,5,white,"Wayline");
-    if(t.sharing()&&t.shareMinutes()<=10)text(225,48,12,amber,"LINK %u min",t.shareMinutes());
-    else text(225,48,12,blue,t.demo?"DEMO":t.fromPhone()?"PHONE OBD":t.sharing()?"SHARING":"READ ONLY");
-    icon(symbols[t.page],378,20);
-    text(425,49,5,white,"%s",titles[t.page]);
-    activeTab(371,216);
-    if(t.demo&&t.active().paused)text(-794,48,2,dim,"Paused");
-    else value(-793,48,2,dim,t.air(),1,"\177C");
-    rect(820,28,1,23,0x475b70);clockText(919,49,3,t.clock());
+    header(t);
     const Pack& p=t.sample.pack;
+    if(t.entryPaused()){
+        text(32,470,3,white,"Your search is paused");
+        text(32,509,1,blue,"BACK cancels entry. Tilt right for all pages.");return;
+    }
     if(t.page==Places&&t.remote.mode==Controls::Keyboard){
-        text(31,469,3,white,"Turn to choose   /   Press to add   /   Back to destinations");
-        text(31,510,2,blue,"Tilt left to delete   /   Tilt right for matches");return;
+        text(31,469,3,white,"Turn to choose   /   Press to add   /   BACK to %s",t.choosingPin?"chargers":"destinations");
+        text(31,510,2,blue,t.remote.postal?(t.remote.suggestions.count?"Tilt right to choose a match.":"Keep typing. Spaces are automatic."):"Tilt up for numbers. Tilt down for a space.");return;
     }
     if(t.page==Options){
-        text(32,470,3,white,t.guideMenu()?"Press for the next page. Back to return.":t.editing?"Turn to adjust. Press to save.":"Turn to browse. Press to select.");
-        text(32,509,1,dim,!t.demo&&t.menu==ShareEV?(t.sharing()?"Sharing with all paired phones":"All paired phones   /   2 hours"):t.narrow?"Compact viewport":"Right third reserved");
+        text(32,470,3,white,t.parkedSetting()&&!t.parkedEntry()?"Park to change this setting.":t.guideMenu()?"Press for the next page. Back to return.":t.editing?"Turn to adjust. Press to save.":"Turn to browse. Press to select.");
+        text(32,509,1,dim,!t.demo&&t.menu==ShareEV?(t.sharing()?"Sharing with all paired phones":"All paired phones   /   2 hours"):t.editing?"Tilt left to cancel.":"Tilt up or down for groups. BACK returns.");
         text(-915,497,2,blue,"%d / %d",t.menu+1,t.rows());return;
     }
     rect(319,449,1,61,0x223a55);rect(631,449,1,61,0x223a55);
@@ -52,6 +47,27 @@ void compact(const State& t){
         footerItem(0,Bolt,"Pack power",p.kw(),1," kW");
         footerItem(1,Cell,"Pack voltage",p.volts,1," V");
         footerItem(2,Graph,"Cell delta",p.delta(),0," mV");
+    }else if(t.page==Drive&&!t.tripView){
+        Moving m=t.tripTotals();
+        if(t.charging()){
+            footerItem(0,Bolt,"Pack voltage",p.volts,1," V");
+            footerItem(1,Plug,"Pack current",p.amps,1," A");
+            footerItem(2,Cell,"Added",t.demo?(p.soc-t.startSoc())*.01*t.capacity():t.sessions.kwh,2," kWh");
+        }else{
+            footerItem(0,RouteIcon,"Trip distance",m.hours?m.miles:NAN,1," mi");
+            footerItem(1,Bolt,"Used",m.hours?m.used:NAN,2," kWh");
+            footerItem(2,Cell,"Net energy",m.hours?m.used-m.recovered:NAN,2," kWh");
+        }
+    }else if(t.page==Efficiency){
+        const auto& b=t.climate.bins[t.graphTemp()][t.graphSpeed()];
+        footerItem(0,RouteIcon,"Sampled",b.miles,1," mi");
+        footerItem(1,Graph,"Net efficiency",b.efficiency(),2," mi/kWh");
+        footerItem(2,Thermo,"Cell average",p.temp,1,"\177C");
+    }else if(t.page==Cabin){
+        const double in=t.demo&&t.scenario!=Dropped?21.:t.car.value(Car::Cabin,t.now);
+        footerItem(0,Cell,"Cell average",p.temp,1,"\177C");
+        footerItem(1,Thermo,"Inside vs outside",in-t.air(),1,"\177C");
+        footerItem(2,Bolt,"Pack power",p.kw(),1," kW");
     }else if(t.page==Charge){
         footerItem(0,Bolt,"Pack voltage",p.volts,1," V");
         footerItem(1,Cell,"Pack current",p.amps,1," A");
@@ -66,13 +82,13 @@ void compact(const State& t){
         if(t.page==Overview)footerItem(2,Graph,"Efficiency",e.valid?e.energy.efficiency:NAN,2," mi/kWh");
         else footerItem(2,Clock,"Duration",e.valid?ceil(e.minutes):NAN,0," min");
     }else{
-        double miles=t.demo?(t.scenario==Dropped?NAN:t.prediction().energy.range()):t.car.value(Car::Range,t.now)/1.609344;
+        double miles=t.demo?(t.scenario==Dropped?NAN:t.prediction().energy.range()):t.electricRange();
         footerItem(0,RouteIcon,"Range",miles,0," mi");
         if(t.page==Battery){
             footerItem(1,Thermo,"Cabin",t.demo?(t.scenario==Dropped?NAN:21.):t.car.value(Car::Cabin,t.now),1,"\177C");
             footerItem(2,Flag,"Reserve",t.reserve,0,"%");
         }else{
-            footerItem(1,Cell,"Battery",t.carLevel(),1,"%");
+            footerItem(1,Cell,t.shownSource(),t.shownLevel(),1,"%");
             footerItem(2,Thermo,"Cell average",p.temp,1,"\177C");
         }
     }

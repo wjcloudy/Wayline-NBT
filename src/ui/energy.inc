@@ -8,7 +8,8 @@ struct Trace {
         count=t.demo?(std::isfinite(t.sample.pack.soc)?181:0):dc?log.trace.count:log.recent.count;
         if(!charge){
             end=t.demo?t.active().seconds:s.now/1000.;
-            elapsed=120;begin=end-elapsed;step=30;
+            elapsed=motion.span.value(t.now);if(elapsed<1)elapsed=s.secondsShown();
+            begin=end-elapsed;step=elapsed/4.;
         }else{
             begin=t.demo||!count?0:log.trace[0].time/1000.;
             elapsed=t.demo?t.active().seconds:count?log.lastPositive/1000.-begin:0;
@@ -21,13 +22,25 @@ struct Trace {
     void at(int i,double& time,double& kw,double& temp)const{
         if(t.demo){
             const Trip& trip=t.active();
-            time=(charge?0:std::max(0.,begin))+(charge?elapsed:std::min(120.,end))*i/(count-1);
+            time=(charge?0:std::max(0.,begin))+(charge?elapsed:std::min(elapsed,end))*i/(count-1);
             kw=time>=trip.duration()&&charge?trip.power(trip.duration()-.001):trip.power(time);
             temp=(trip.scenario==Winter?-2.4:18.7)+time*(trip.scenario==Charging?.0045:.0012);
         }else{
             const ReadingPoint& v=charge?t.sessions.trace[i]:t.sessions.recent[i];
             time=v.time/1000.;kw=v.kw;temp=v.deg;
         }
+    }
+    // Ease the newest stroke in time and power together, tracing the
+    // actual segment. No extrapolation past the latest reading.
+    void plotted(int i,double& stamp,double& kw,double& temp)const{
+        at(i,stamp,kw,temp);
+        if(t.demo||i<1||i+1!=count||!motion.reveal.moving(t.now))return;
+        double prior,power,deg;at(i-1,prior,power,deg);
+        if(stamp<=prior||stamp-prior>=(charge?11.:6.))return;
+        const double u=motion.reveal.value(t.now);
+        stamp=prior+u*(stamp-prior);
+        kw=power+u*(kw-power);
+        if(std::isfinite(deg)&&std::isfinite(temp))temp=deg+u*(temp-deg);
     }
 };
 void powerPlot(const State& t,bool dc){
@@ -37,6 +50,7 @@ void powerPlot(const State& t,bool dc){
     for(int i=0;i<trace.count;i++){
         double ts,kw,deg;trace.at(i,ts,kw,deg);
         if(ts<trace.begin)continue;
+        if(!dc)kw=-kw;
         peak=std::max(peak,kw);trough=std::min(trough,kw);
         if(std::isfinite(deg)){low=std::min(low,deg);high=std::max(high,deg);}
     }
@@ -44,12 +58,21 @@ void powerPlot(const State& t,bool dc){
     else{peak=std::max(peak,-trough);peak=ceil(peak/20)*20;trough=-peak;}
     low=floor(low/10)*10;high=low+ceil((high-low)/20)*20;
     text(55,135,7,white,dc?"Charge curve":"Battery power");
+    if(dc){
+        if(t.demo&&t.separate())text(57,164,12,blue,"Separate charge replay");
+        else if(t.hasSession())text(57,164,12,dim,"Latest observed session");
+    }else{
+        cue(56,164,Control::Turn,"History");
+        text(194,164,1,blue,"%d s",t.secondsShown());
+        cue(331,164,Control::Press,"Charging");
+        cue(602,164,Control::Right,"3D pack");
+    }
     screen.stroke(435,125,464,125,4,blue);
-    text(475,133,1,dim,"Power  kW");
+    text(475,133,1,dim,dc?"Input  kW":"Out  kW");
     screen.stroke(603,125,632,125,3,amber);
     text(644,133,1,dim,"Cells  \177C");
     auto y=[&](double v){return base-int(lround((v-trough)/(peak-trough)*(base-top)));};
-    auto x=[&](double time){return left+int(lround((time-trace.begin)/(trace.end-trace.begin)*(right-left)));};
+    auto x=[&](double time){return left+(time-trace.begin)/(trace.end-trace.begin)*(right-left);};
     int ticks=dc?5:4;
     for(int i=0;i<=ticks;i++){
         int row=base-(base-top)*i/ticks;
@@ -62,43 +85,55 @@ void powerPlot(const State& t,bool dc){
     for(int j=0;j<=6;j++){
         double delta=j*trace.step;
         if(trace.begin+delta>trace.end+.01)break;
-        int px=x(trace.begin+delta);
+        int px=int(lround(x(trace.begin+delta)));
         char stamp[24];
         if(dc)snprintf(stamp,sizeof stamp,trace.step>=3600?"%.0f h":"%.0f min",delta/(trace.step>=3600?3600:60));
-        else if(!j)snprintf(stamp,sizeof stamp,"-2 min");
         else if(j==4)snprintf(stamp,sizeof stamp,"Now");
-        else snprintf(stamp,sizeof stamp,"-%.0f s",120-delta);
+        else snprintf(stamp,sizeof stamp,fmod(trace.elapsed-delta,1.)?"-%.1f s":"-%.0f s",trace.elapsed-delta);
         for(int yy=top;yy<base;yy+=6)rect(px,yy,1,3,0x223e58);
         centre(px,409,12,dim,stamp);
     }
     for(int layer=0;layer<2;layer++){
-        int px=0;double py=0,at=0;
+        double px=0,py=0,at=0;
         for(int i=0;i<trace.count;i++){
-            double time,kw,deg;trace.at(i,time,kw,deg);
-            if(time<trace.begin||time>trace.end+.001)continue;
+            double time,kw,deg;trace.plotted(i,time,kw,deg);
+            if(time>trace.end+.001)break;
+            if(!dc)kw=-kw;
             if(!std::isfinite(layer?deg:kw)){px=0;continue;}
-            int u=x(time);
+            double u=x(time);
             double v=base-(base-top)*(layer?(deg-low)/(high-low):(kw-trough)/(peak-trough));
-            if(px&&(t.demo||time-at<(dc?11:6))){
+            if(px&&u>=left&&u>px&&time>at&&(t.demo||time-at<(dc?11:6))){
+                if(px<left){py+=(v-py)*(left-px)/(u-px);px=left;}
                 if(!layer){
-                    for(int col=px;col<u;col++){
+                    const int zero=y(0);
+                    for(int col=int(ceil(px));col<u;col++){
                         int row=int(lround(py+(v-py)*(col-px)/(u-px)));
-                        int zero=y(0);
+                        unsigned c=dc||row<=zero?0x1d9fff:0x26d9aa;
                         for(int j=std::min(row,zero);j<std::max(row,zero);j++)
-                            screen.pixel(col,j,0x1d9fff,unsigned(131*ease(abs(j-zero)/double(std::max(1,abs(row-zero))))));
+                            screen.pixel(col,j,c,unsigned(118*ease(abs(j-zero)/double(std::max(1,abs(row-zero))))));
                     }
-                    screen.stroke(px,py,u,v,9,0x058aff,57);
-                }
-                screen.stroke(px,py,u,v,layer?2.8:3.6,layer?amber:blue);
+                    auto segment=[&](double ax,double ay,double bx,double by){
+                        unsigned c=dc||ay+by<=zero*2?blue:mint;
+                        screen.stroke(ax,ay,bx,by,10,c,37);
+                        screen.stroke(ax,ay,bx,by,3.5,c);
+                    };
+                    if(!dc&&(py-zero)*(v-zero)<0){
+                        double mid=px+(u-px)*(zero-py)/(v-py);
+                        segment(px,py,mid,zero);segment(mid,zero,u,v);
+                    }else segment(px,py,u,v);
+                }else screen.stroke(px,py,u,v,2.8,amber);
             }
             px=u;py=v;at=time;
         }
-        if(px&&layer)screen.disc(px,py,5,amber);
-        if(px&&!layer){halo(px,int(lround(py)),23,23,blue,78);point(px,int(lround(py)));}
+        if(px>=left&&(t.demo||dc||trace.end-at<6)){
+            const unsigned tint=layer?amber:dc||py<=y(0)?blue:mint;
+            halo(int(lround(px)),int(lround(py)),19,19,tint,129);
+            screen.disc(px,py,5,tint);screen.disc(px,py,2.6,white);
+        }
     }
     if(!trace.count){
         glass(192,240,459,79);
-        centre(421,290,3,white,t.demo?"Battery signal lost":!t.enabled()?"Diagnostics are off":
+        centre(421,290,3,white,t.demo?"Battery signal lost":!t.enabled()?"Car readings off":
                !dc?"Waiting for pack power":!std::isfinite(t.kph())?"Waiting for vehicle speed":
                t.kph()>0?"No stationary charge":"Waiting for sustained charging");
     }
@@ -122,42 +157,90 @@ void battery(const State& t){
     cellStrip(t);
     double kw=p.kw();
     title(Cell,!std::isfinite(kw)?"Battery":fabs(kw)<.05?"Idle":kw<0?"Discharging":t.charging()?"Charging":"Power in");
-    metric(kw,"kW",1,std::abs(kw)>=100?9:10);
+    metric(fabs(kw),"kW",1,std::abs(kw)>=100?9:10,kw>.05?mint:white);
     rule(308);
-    stat(351,"State of charge",p.soc,1,"%",blue);
+    stat(351,t.shownSource(),t.shownLevel(),1,"%",t.unverified()?amber:blue);
     stat(401,"Pack voltage",p.volts,1," V");
     stat(451,"Pack current",p.amps,1," A");
+    double period=t.sessions.period(t.now);
+    if(!t.demo&&std::isfinite(kw)&&std::isfinite(period))
+        text(-1337,181,12,blue,"Reading interval   %.2f s",period);
+    else text(-1336,181,12,dim,"Output above zero   /   Input below");
     if(std::isfinite(p.maxMv)){
         text(910,502,2,dim,"Cell range");text(-1335,502,3,white,"%.3f - %.3f V",p.minMv*.001,p.maxMv*.001);
     }else hint(t);
 }
+// Keep observed session energy distinct from a present pack measurement.
+// Peak and temperature change are from actual plotted samples. Missing time
+// is not filled in when a link disappears halfway through a charge.
+void summary(const State& t,double amount){
+    Trace trace(t,true);
+    double peak=NAN,first=NAN,last=NAN;
+    for(int k=0;k<trace.count;k++){
+        double ts,kw,c;trace.at(k,ts,kw,c);
+        if(std::isfinite(kw)&&(!std::isfinite(peak)||kw>peak))peak=kw;
+        if(std::isfinite(c)){
+            if(!std::isfinite(first))first=c;
+            last=c;
+        }
+    }
+    rect(57,440,733,1,0x2c455f);
+    text(58,471,1,dim,"Peak input");
+    value(57,511,6,blue,peak,1," kW");
+    text(294,471,1,dim,"First cell avg.");
+    value(294,511,6,white,first,1,"\177C");
+    text(566,471,1,dim,"Last cell avg.");
+    value(566,511,6,white,last,1,"\177C");
+    title(Plug,t.charging()?"This session":"Last session");
+    metric(amount,"kWh",1,9,mint);
+    rule(308);
+    const int seconds=int(std::max(0.,trace.elapsed));
+    text(910,352,2,dim,"Observed span");
+    text(-1335,352,3,white,"%d:%02d:%02d",seconds/3600,seconds/60%60,seconds%60);
+    if(t.prefs.tariff){
+        text(910,406,2,dim,"Pack cost est.");
+        text(-1335,406,3,blue,"GBP %.2f",amount*t.prefs.tariff*.01);
+    }else stat(406,"Cell change",last-first,1,"\177C");
+    text(910,459,1,dim,"Latest session   /   Pack energy only");
+    cue(910,511,Control::Press,"Return to charging",2);
+}
 void charging(const State& t){
     const Pack& p=t.sample.pack;
     const Sessions& session=t.sessions;
-    powerPlot(t,true);cellStrip(t);
-    bool running=t.charging();
-    int target=t.demo?80:t.targetPct;
-    bool reached=p.soc>=target;
-    bool trace=t.demo?std::isfinite(p.soc):session.trace.count>0;
-    double cap=t.book.active()?t.book.active()->capacity:t.capacity();
-    double amount=t.demo?(p.soc-t.active().startSoc())*.01*cap:session.kwh;
+    powerPlot(t,true);
+    const bool running=t.charging();
+    const int target=t.demo?80:t.targetPct;
+    const bool reached=p.soc>=target;
+    const bool trace=t.hasSession();
+    const double cap=t.demo?t.capacity():t.book.active()?t.book.active()->capacity:t.capacity();
+    const double amount=t.demo?(p.soc-t.active().startSoc())*.01*cap:session.kwh;
+    if(t.chargeSummary&&trace){summary(t,amount);return;}
+    cellStrip(t);
     double minutes=running?chargeMinutes(p.soc,target,cap,p.kw()):NAN;
     title(Plug,running?"Charging":trace?"Last session":"Charge monitor");
-    metric(running?p.kw():trace?amount:NAN,running||!trace?"kW":"kWh",1,10);
-    rule(310);
-    stat(354,"State of charge",p.soc,1,"%",blue);
+    if(running)metric(p.kw(),"kW",1,10);
+    else if(trace)metric(amount,"kWh",1,9);
+    else metric(t.shownLevel(),"%",1,10,t.unverified()?amber:white);
+    rule(307);
+    if(trace)stat(350,t.shownSource(),t.shownLevel(),1,"%",t.unverified()?amber:blue);
+    else if(t.unverified())statusLine(350,"BMW reading*","Unverified",amber);
+    else statusLine(350,"Charge data",t.demo?"Demo":t.diagText(),t.enabled()?blue:dim);
     char goal[48];snprintf(goal,sizeof goal,"Est. to %d%%",target);
-    if(reached)statusLine(406,goal,"Reached",mint);
-    else stat(406,goal,ceil(minutes),0," min");
-    stat(457,"Energy added",trace?amount:NAN,1," kWh");
-    if(trace){
+    if(!running)stat(403,"Charge target",target,0,"%");
+    else if(reached)statusLine(403,goal,"Reached",mint);
+    else stat(403,goal,ceil(minutes),0," min");
+    if(running)stat(456,"Added",amount,2," kWh",mint);
+    else if(trace){
         int mins=t.demo?int(t.active().seconds/60):
             int((session.lastPositive-session.trace[0].time)/60000);
-        text(910,505,1,dim,"Observed   %d:%02d",mins/60,mins%60);
-        if(std::isfinite(minutes)&&t.clock()>=0)
-            text(-1335,505,1,blue,"Est. %02d:%02d",(t.clock()+int(ceil(minutes)))/60%24,
-                 (t.clock()+int(ceil(minutes)))%60);
-    }else hint(t);
+        text(910,456,2,dim,"Observed span");
+        text(-1336,456,3,white,"%d h  %02d min",mins/60,mins%60);
+    }else text(910,456,1,dim,"No session recorded yet");
+    cue(910,511,Control::Press,trace?"Summary":t.enabled()?"Target":"Set up");
+    if(running&&std::isfinite(minutes)&&t.clock()>=0&&!reached)
+        text(-1335,511,1,blue,"Est. %02d:%02d",(t.clock()+int(ceil(minutes)))/60%24,
+             (t.clock()+int(ceil(minutes)))%60);
+    else cue(1193,511,Control::Right,"Battery");
 }
 // Same distance scale as the handset and projection. Hue expresses data
 // coverage, independent of the height (the actual efficiency reading).
@@ -169,57 +252,7 @@ unsigned trainedColour(double miles){
     double x=sqrt(std::min(200.,miles));
     return blend(colours[i],colours[i+1],int(255*(x-stops[i])/(stops[i+1]-stops[i])));
 }
-void efficiency(const State& t){
-    const int temp=Climate::temp(t.air());
-    int selected=t.band;
-    const Climate& c=t.climate;
-    const char* const labels[]={"< 0","0-4","5-9","10-14","15-19","20-24","25-29","30+"};
-    text(55,137,6,white,"Outside temperature");
-    text(-786,137,3,blue,"%s",bands[selected]);
-    double maximum=5;
-    for(auto& b:c.bins){
-        if(b[selected].efficiency()>maximum)maximum=ceil(b[selected].efficiency());
-    }
-    const int base=391;
-    for(int i=0;i<=4;i++)rect(57,base-i*47,738,1,0x203b55);
-    for(int i=0;i<Climate::Temps;i++){
-        double v=c.bins[i][selected].efficiency();
-        int x=102+92*i;
-        unsigned colour=trainedColour(c.bins[i][selected].miles);
-        if(std::isfinite(v)){
-            int y=base-int(v/maximum*190);
-            for(int j=y;j<base;j++)
-                screen.span(x-26,x+26,j,blend(0x0b417c,colour,202-138*(j-y)/(base-y)));
-            rect(x-26,y,52,3,colour);
-            char label[24];snprintf(label,sizeof label,"%.2f",v);
-            centre(x,y-14,3,white,label);
-        }else centre(x,368,3,dim,"--");
-        centre(x,426,1,i==temp?white:i==Climate::Reference?mint:dim,labels[i]);
-        if(i==temp)rect(x-27,438,54,2,blue);
-    }
-    text(56,491,2,dim,"mi/kWh   /   \177C");
-    text(249,490,1,dim,"0 mi");
-    for(int i=0;i<120;i++)rect(308+i,478,1,10,trainedColour(200.*i/119));
-    text(437,490,1,dim,"200 mi");
-    text(-786,490,1,dim,"Press to compare speeds");
-    double ratio=c.ratio(temp,selected);
-    bool valid=std::isfinite(ratio);
-    title(Graph,"Temperature effect");
-    if(valid){
-        int x=text(905,260,9,ratio<.99?amber:white,"%.0f",(ratio-1)*100);
-        text(x+14,258,8,dim,"%%");
-        text(910,306,2,dim,"Compared with 15 - 19\177C");
-    }else{
-        text(910,233,7,white,"Learning");
-        text(910,286,2,dim,temp<0?"Waiting for outside temperature":"20 mi in both bands needed");
-    }
-    rule(331);
-    stat(378,"Outside",t.air(),1,"\177C",blue);
-    stat(428,"This band",temp<0?NAN:c.bins[temp][selected].miles,1," mi");
-    stat(478,"15 - 19\177C",c.bins[Climate::Reference][selected].miles,1," mi");
-    if(!t.demo&&(t.saveFailed||!t.enabled()))text(910,516,12,amber,
-        t.saveFailed?"Unable to save profile":"Learning paused. Check diagnostics.");
-}
+#include "efficiency.inc"
 void plan(const State& t,const Estimate& e){
     const Route* route=t.book.active();
     fit(56,139,6,white,550,t.demo?"London to Oxford":route?route->name:"Energy plan");
@@ -228,7 +261,7 @@ void plan(const State& t,const Estimate& e){
         glass(58,195,714,213);
         text(88,270,7,white,!e.valid?"Waiting for route position":"Waiting for battery data");
         text(88,326,2,dim,!route?"Send a journey from Wayline Auto.":!e.valid?
-             "An on-route GPS fix is required.":t.unverified()?"Check Settings   /   BMW CDS level.":"Wait for the car or Android battery reading.");
+             "An on-route GPS fix is required.":t.unverified()?"Check Settings   /   BMW battery %%.":"Wait for the car or Android battery reading.");
         text(88,369,2,dim,"Reserve    %d%%",t.reserve);
         title(Flag,"Reserve margin");metric(NAN,"mi");
         stat(366,"State of charge",t.routeLevel(),1,"%");

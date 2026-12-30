@@ -3,8 +3,8 @@
     <string name="overlay_live">● live</string>
     <string name="overlay_live_description">Live battery reading</string>
     <string name="nbt_transfer">Automatic trip transfer</string>
-    <string name="widget_title">WAYLINE   /   i3</string>
     <string name="widget_idle">— %</string>
     <string name="widget_wait">Waiting for iDrive</string>
-    <string name="widget_description">BMW battery and predicted arrival from the last Wayline update</string>
+    <string name="widget_chart">Battery power history</string>
+    <string name="widget_description">BMW battery, range and estimated charge on arrival</string>
 </resources>

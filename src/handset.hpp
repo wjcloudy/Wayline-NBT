@@ -83,9 +83,9 @@ struct Controls {
     enum Mode {Home,Keyboard,Results,Saved,Preview,Offer};
     enum Item {Postcode,Address,FromBMW,Recent,Nearby};
     char query[49]={};
-    int cursor=0,home=0,row=0,key=1;
+    int cursor=0,home=0,row=0;
     int lastAlpha=0,lastDigit=0;
-    bool focused=false,postal=true,digits=false,local=false;
+    bool postal=true,digits=false,local=false;
     Status status=Idle;
     Mode mode=Home,resume=Home;
     uint64_t checkAt=0,expires=0,dropHits=0;
@@ -159,7 +159,12 @@ struct Controls {
         // Format a complete postcode or the unambiguous start of an inward
         // code. The stored query is a space-free key regardless of grouping.
         size_t n=strlen(query);
-        if(postal&&n>=5&&query[n-1]>='A'&&query[n-2]>='A'&&query[n-3]<='9')
+        // If the postcode index knows every valid next character and
+        // all are letters, the last digit starts the inward code.
+        const uint64_t letters=(uint64_t(1)<<26)-1;
+        if(postal&&n>=3&&query[n-1]<='9'&&suggestions.next&&!(suggestions.next&~letters))
+            snprintf(out,cap,"%.*s %s",int(n-1),query,query+n-1);
+        else if(postal&&n>=5&&query[n-1]>='A'&&query[n-2]>='A'&&query[n-3]<='9')
             displayCode(out,cap,query);
         else if(postal&&n>=4&&query[n-1]>='A'&&query[n-2]<='9'&&query[n-3]<='9')
             snprintf(out,cap,"%.*s %s",int(n-2),query,query+n-2);

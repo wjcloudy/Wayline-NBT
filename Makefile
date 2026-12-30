@@ -6,15 +6,25 @@ APP := build/wayline
 all: $(APP)
 $(CORE):
 	$(MAKE) -s -C $(SDK) $@
-build/atlas.h build/resources/wayline.bin build/icon.png build/m40.wlmap &: tools/assets.py tools/glass.py assets/example.js assets/base.png assets/road.png assets/i3-side.png assets/symbols.png assets/i3-front.png assets/i3-top.png assets/i3-nav.png
+MARKERS := assets/i3-markers.zip assets/i3s-markers.zip
+build/atlas.h build/resources/wayline.bin build/icon.png build/m40.wlmap &: tools/assets.py tools/glass.py assets/example.js assets/base.png assets/road.png assets/i3-side.png assets/symbols.png assets/i3-front.png assets/i3-top.png $(MARKERS)
 	mkdir -p build/resources
 	python3 tools/assets.py
-$(APP): build/m40.wlmap src/*.cpp src/*.hpp src/ui/*.inc build/atlas.h build/resources/wayline.bin build/icon.png $(CORE)
+STUDIO := build/resources/i3.wl3 build/resources/i3s.wl3 build/resources/cabin.wl3 build/resources/cabins.wl3 build/resources/i3-NOTICE.txt
+$(STUDIO): build/resources/%: assets/%
+	mkdir -p build/resources
+	cp $< $@
+$(APP): build/m40.wlmap src/*.cpp src/*.hpp src/ui/*.inc build/atlas.h build/resources/wayline.bin build/icon.png $(CORE) | $(STUDIO)
 	$(CXX) $(CXXFLAGS) src/*.cpp $(SDK)/ui/frame.cpp $(SDK)/ui/gl_presenter.cpp $(CORE) -lX11 -lEGL -lGLESv2 -lm -ldl -lpthread -o $@
+build/playback: tests/playback.cpp $(APP) | $(STUDIO)
+	$(CXX) $(CXXFLAGS) $< $(filter-out src/main.cpp,$(wildcard src/*.cpp)) $(SDK)/ui/frame.cpp $(SDK)/ui/gl_presenter.cpp $(CORE) -lX11 -lEGL -lGLESv2 -lm -ldl -lpthread -o $@
 run: $(APP)
 	./$(APP)
 HOST_PY := LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1440x600x24" python3 -u
-HOST_TESTS := $(addprefix build/,$(addsuffix -test,model telemetry chase maps postcodes))
+HOST_TESTS := $(addprefix build/,$(addsuffix -test,model telemetry chase maps postcodes i3))
+build/i3-test: tests/i3.cpp src/i3.cpp src/*.hpp | $(STUDIO)
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) $< src/i3.cpp -o $@
 build/%-test: tests/%.cpp src/*.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
@@ -31,8 +41,12 @@ test-core: $(HOST_TESTS) build/state-test
 	./build/chase-test
 	./build/maps-test assets/replay
 	./build/postcodes-test
+	./build/i3-test
 test-ui: $(APP)
 	$(HOST_PY) tests/window.py
+	$(HOST_PY) tests/lane_views.py
+	$(HOST_PY) tests/studio.py
+	$(HOST_PY) tests/cockpit.py
 	$(HOST_PY) tests/service.py
 test: test-core test-ui
 
@@ -56,10 +70,8 @@ test-worker:
 	python3 tests/worker.py "$(JAVA)" "$(UK_ZIP)"
 
 MGR := $(abspath deps/manager)
-VER := 0.5.3
-SEQ := 12
-CORE_SEQ := 11
-CORE_PACKAGE := release/wayline-$(VER)-core.nbt
+VER := 0.5.5
+SEQ := 16
 PACKAGE := release/wayline-$(VER).nbt
 NBT_MOD_ROOT := $(SDK)
 NBT_MOD_BUILD := $(SDK)/build
@@ -79,18 +91,13 @@ build/evo/%.o: src/%.cpp src/*.hpp src/ui/*.inc build/atlas.h | arm-sdk
 build/evo/%.o: $(SDK)/ui/%.cpp | arm-sdk
 	mkdir -p build/evo
 	$(NBT_MOD_CXX) $(NBT_MOD_CXXFLAGS) $(CXXFLAGS) -c $< -o $@
-module: $(ARMOBJ)
+module: $(ARMOBJ) | $(STUDIO)
 	$(call nbt_module_link,build/wayline.so,$(ARMOBJ),LicenseRef-Wayline AND MPL-2.0)
-define sign_app
-	@set -eu; tmp=$$(mktemp -d build/signed.XXXXXX); \
-	python3 $(MGR)/tools/package.py @release/$(1).args --key "$(KEY)" --assets build/resources --output "$$tmp/wayline.nbt" --version $(2) --sequence $(3) build/wayline.so; \
-	$(MGR)/build/nbt-verify "$$tmp/wayline.nbt" release/wayline-public.pem wayline nbt_6.5_armv7 >/dev/null; \
-	mv "$$tmp/wayline.nbt" "$(4)"; rmdir "$$tmp"
-endef
 package: module
-	$(call sign_app,core,$(VER)-core,$(CORE_SEQ),$(CORE_PACKAGE))
-	$(call sign_app,package,$(VER),$(SEQ),$(PACKAGE))
+	@set -eu; tmp=$$(mktemp -d build/signed.XXXXXX); \
+	python3 $(MGR)/tools/package.py @release/package.args --key "$(KEY)" --assets build/resources --output "$$tmp/wayline.nbt" --version $(VER) --sequence $(SEQ) build/wayline.so; \
+	$(MGR)/build/nbt-verify "$$tmp/wayline.nbt" release/wayline-public.pem wayline nbt_6.5_armv7 >/dev/null; \
+	mv "$$tmp/wayline.nbt" "$(PACKAGE)"; rmdir "$$tmp"
 	$(MAKE) verify
 verify:
-	$(MGR)/build/nbt-verify $(CORE_PACKAGE) release/wayline-public.pem wayline nbt_6.5_armv7
 	$(MGR)/build/nbt-verify $(PACKAGE) release/wayline-public.pem wayline nbt_6.5_armv7

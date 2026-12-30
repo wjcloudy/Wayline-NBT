@@ -1,0 +1,17 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/energy_stats" style="@style/EvRow" android:layout_weight="16"
+    android:background="@drawable/widget_glass" android:paddingHorizontal="5dp" android:paddingVertical="2dp">
+    <LinearLayout style="@style/EvMetric" android:layout_marginEnd="3dp">
+        <TextView android:id="@+id/left_label" style="@style/EvLabel" android:gravity="center_horizontal|bottom"/>
+        <TextView android:id="@+id/left_value" style="@style/EvDetail" android:gravity="center_horizontal|top"/>
+    </LinearLayout>
+    <ImageView style="@style/EvDivider" android:importantForAccessibility="no" android:contentDescription="@null"/>
+    <LinearLayout style="@style/EvMetric" android:layout_marginHorizontal="3dp">
+        <TextView android:id="@+id/centre_label" style="@style/EvLabel" android:gravity="center_horizontal|bottom"/>
+        <TextView android:id="@+id/energy_sub" style="@style/EvDetail" android:gravity="center_horizontal|top"/>
+    </LinearLayout>
+    <ImageView style="@style/EvDivider" android:importantForAccessibility="no" android:contentDescription="@null"/>
+    <LinearLayout style="@style/EvMetric" android:layout_marginStart="3dp">
+        <TextView android:id="@+id/right_label" style="@style/EvLabel" android:gravity="center_horizontal|bottom"/>
+        <TextView android:id="@+id/right_value" style="@style/EvDetail" android:gravity="center_horizontal|top"/>
+    </LinearLayout>
+</LinearLayout>

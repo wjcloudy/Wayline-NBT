@@ -1,6 +1,12 @@
-# i3 illustrations
+# BMW i3 artwork
 
-The native renderer uses these transparent 3D illustrations generated with the built-in imagegen tool. The sprite build scales them uniformly to fit. All four views share the dark blue finish. The 0.4.0 side profile supplied the proportions for the new illustration.
+Vehicle and the rotary inspector share a Blender camera and two model files, `i3.wl3` and `i3s.wl3`. The initial view is 54 degrees from the side. Each model has 120 exterior views and 120 chassis views. The controller advances 18 degrees per detent, with intermediate three-degree frames for animation. Wayline draws wheel glows, battery power flow and contact shadows using positions projected by the same camera.
+
+The owner supplied the underlying mesh. The studio pipeline retains the roof, doors and glass, replaces the earlier bumper and lighting with facelift assemblies, and builds the wheel faces and tyre details in 3D. The i3 has black window trim and a right-hand-drive interior. The i3s adds the sport arches, wider stance and split spokes. See `i3-NOTICE.txt` for attribution and the source kit's `tools/studio/README.md` for rebuild instructions.
+
+## Illustration references and fallback views
+
+The following prompts describe the original transparent illustrations. Vehicle can use the front and side images as fixed views if the model file is unavailable. The overhead tyre illustration is independent of the [navigation cameras](NavigationMarker.md). The native map and lane panel use the rendered i3 and i3s views in `assets/i3-markers.zip` and `assets/i3s-markers.zip`. The blue pointer and lane arrows are drawn in code.
 
 ## assets/i3-front.png
 

@@ -8,11 +8,11 @@ mkdir -p "$dest"/{assets,tools,tests}
 cp -u Makefile "$dest/"
 cp -r src "$dest/"
 cp -r assets/replay "$dest/assets/"
-cp -u assets/{base.png,example.js,road.png,i3-side.png,i3-front.png,i3-nav.png,i3-top.png,symbols.png} "$dest/assets/"
+cp -u assets/{base.png,example.js,road.png,i3-side.png,i3-front.png,i3-top.png,symbols.png,i3-markers.zip,i3s-markers.zip,i3.wl3,i3s.wl3,i3-NOTICE.txt} "$dest/assets/"
 cp -u tools/{assets.py,glass.py} "$dest/tools/"
 cp tests/window.py "$dest/tests/"
 cd "$dest"
 make -s SDK="$root/deps/sdk" all
-grep 'Sprite rearCar=' build/atlas.h
+grep 'RoadCar roadCars' build/atlas.h
 export LIBGL_ALWAYS_SOFTWARE=1
 xvfb-run -a -s '-screen 0 1440x600x24' python3 -u tests/window.py

@@ -5,7 +5,92 @@
 #include <cstdio>
 using namespace wayline;
 
+static void peakTests(){
+    PeakHistory h;
+    h.step(1000,-85,60,1000);h.step(2000,31,70,2000);
+    h.step(2000,-120,72,2050); // same sample cannot raise the opposite peak
+    h.step(5000,-42,58,5050);
+    h.step(8000,18,20,8000);
+    auto a=h.read(10999);
+    assert(a.power.held(10999)==85&&a.regen.held(10999)==31);
+    assert(std::isnan(a.power.held(11000))&&h.read(11000).power.kw==42);
+    assert(h.read(11999).regen.kw==31&&h.read(12000).regen.kw==18);
+    h.step(12500,48,0,12500); // stationary charging can't count as recovery
+    h.step(12500,48,32,12505);assert(h.read(12505).regen.kw==18);
+    h.step(13000,-72,NAN,13000);h.step(13000,-72,36,13000);
+    assert(!h.read(13000).power.at&&!h.read(13000).regen.at);
+    h.step(14500,-72,87,14500);assert(h.read(14500).power.kw==72);
+    assert(!h.read(20500).power.at); // 6 seconds without a sample
+    h.step(21400,21,40,21400);
+    assert(h.read(21400).regen.kw==21&&!h.read(21400).power.at);
+    h.step(24000,40,35,23000);assert(!h.read(24000).regen.at);
+    puts("PASS independent 10 s draw and regen peaks, duplicate samples, stationary charge and lost speed");
+}
+static void thermalTests(){
+    Climate h;
+    for(int i=0;i<=3600;i++)h.step(1000+i*1000,96.56064,-15,17,21,.6);
+    for(int i=0;i<=3600;i++)h.step(5000000+i*1000,96.56064,-24,1,1,1.5);
+    assert(h.cellWeight(1,2,0)==0);
+    for(int i=0;i<=1100;i++)h.step(10000000+i*1000,96.56064,-15,1,20,1.25);
+    assert(h.cellWeight(1,2,0)==0);
+    for(int i=1101;i<=3600;i++)h.step(10000000+i*1000,96.56064,-15,1,20,1.25);
+    const auto& cold=h.paired[1][2][0];
+    assert(fabs(cold.net.kwh-24)<.00001&&fabs(cold.meanAux()-1.5)<.00001);
+    assert(fabs(h.bins[1][2].kwh-39)<.00001); // never add the auxiliary reading again
+    assert(fabs(h.cellWeight(1,2,0)-.6)<.00001);
+    const double outside=h.adjust(4,1,2);
+    assert(fabs(h.adjust(4,1,2,1)-(.4*outside+.6*.65*4))<.0001);
+    assert(h.adjust(4,1,2,20)>outside&&h.adjust(4,1,2,39)==outside);
+    assert(h.adjust(4,1,0,20)==4&&h.cellWeight(1,2,-1)==0);
+    double miles=h.total();
+    h.step(14000000,96.56064,-55,1,1,0);
+    h.step(14001000,96.56064,18,NAN,1,0);
+    h.step(14002000,0,40,1,1,0);
+    assert(h.total()==miles);
+    const char* dir="build/test-files-profile";
+    Climate restored;
+    assert(h.save(dir)&&restored.load(dir));
+    assert(restored.paired[1][2][0].net.kwh==cold.net.kwh);
+    uint8_t old[12+sizeof h.bins]={};memcpy(old,"WLCLIM01",8);
+    memcpy(old+12,h.bins,sizeof h.bins);
+    uint32_t check=crc(old+12,sizeof h.bins);memcpy(old+8,&check,4);
+    assert(storeFile(dir,"climate.bin",old,sizeof old)&&restored.load(dir));
+    assert(restored.total()==miles&&restored.paired[1][2][0].net.miles==0);
+    assert(restored.adjust(4,1,2,1)==outside);
+    old[18]^=1;assert(storeFile(dir,"climate.bin",old,sizeof old)&&!restored.load(dir));
+    assert(restored.total()==miles);
+    puts("PASS air/cell matched comparisons, confidence, auxiliary energy, old profiles and corruption");
+}
+static void bodyTests(){
+    using B=BusReadings;
+    B bus;
+    const uint8_t entry[]={0x62,0xdc,0xdd,1,0,2,0,0,1,0,0,0,0,0,0};
+    assert(bus.accept(B::Access,entry,sizeof entry,500));
+    Sample active=bus.view(5999);
+    assert(active.doors[0]==1&&active.doors[1]==0&&std::isnan(active.doors[2]));
+    assert(active.doors[DriveInputs::Boot]==1&&active.doors[DriveInputs::Bonnet]==0);
+    assert(!bus.view(6000).accessAt&&!bus.accept(B::Access,entry,sizeof entry-1,6000));
+    uint8_t aux[]={0x62,0xd1,0x11,6,24,0,0,0,0,0,0,0,0,0,96};
+    assert(bus.accept(B::Auxiliary,aux,sizeof aux,500));
+    assert(bus.view(501).rangeKm==156&&bus.view(501).aux==.96);
+    assert(!bus.view(24500).auxAt);
+    aux[3]=aux[4]=aux[13]=aux[14]=255;
+    assert(!bus.accept(B::Auxiliary,aux,sizeof aux,700));
+    uint8_t odo[]={0x62,0xd1,0x0d,0,0,200,0,0,0,200,0};
+    assert(bus.accept(B::Mileage,odo,sizeof odo,500));
+    assert(bus.view(501).odoKm==51200&&!bus.view(130500).odoAt);
+    odo[10]++;assert(!bus.accept(B::Mileage,odo,sizeof odo,520)&&!bus.view(525).odoAt);
+    double out[2]={};
+    const char* keys[]={"\"position\"","\"ecoPosition\""};
+    auto parse=[&](const char* s){return DriveInputs::object(s,"\"acceleratorPedal\"",keys,2,out);};
+    assert(parse(R"({"acceleratorPedal":{"ecoPosition":12,"position":68}})")&&out[0]==68&&out[1]==12);
+    assert(!parse(R"({"acceleratorPedal":{"position":12,"position":68}})"));
+    assert(!parse(R"({"acceleratorPedal":{"ecoPosition":12,"position":73.7}})"));
+    assert(!parse(R"({"acceleratorPedal":{"ecoPosition":0,"position":23}}x)"));
+    puts("PASS body door states, independent timeouts, duplicate odometer, auxiliary load and pedal fields");
+}
 int main(int argc,char** argv){
+    peakTests();thermalTests();bodyTests();
     {
         Car car;Sample sample;
         car.fields[Car::Reported].receive("{\"SOCBatteryHybrid\":44.2}","sensors.SOCBatteryHybrid",0,100,1,7000);

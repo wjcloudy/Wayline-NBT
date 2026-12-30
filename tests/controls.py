@@ -164,12 +164,13 @@ def run(service):
             time.sleep(1.18)
             candidate=shot('route-preview')
             assert candidate.crop((100,113,760,472)).tobytes()!=before.crop((100,113,760,472)).tobytes()
-            assert candidate.getpixel((390,67))==BLUE
+            assert candidate.getpixel((516,67))==BLUE
             enter()
             report('driving.speedActual',0,5)
             time.sleep(.8)
             accepted=shot('route-accepted')
-            assert accepted.getpixel((864,67))==BLUE
+            assert accepted.getpixel((516,67))==BLUE
+            assert candidate.crop((102,6,256,39)).tobytes()!=accepted.crop((102,6,256,39)).tobytes()
             assert not list(root.glob('route?.wlr'))
             btn(128);btn(32)
             fresh()
@@ -181,7 +182,7 @@ def run(service):
             tell(mode=0);time.sleep(1)
             enter(-1);time.sleep(.45)
             assert 'Wayline link' not in page.read_text()
-            btn(2)
+            btn(2);btn(2)
             assert viewer.wait(4)==0
             print('PASS', 'service' if service else 'foreground', 'dial only, GB prefix match, corrections, map pin, address search, BMW pin, motion guard, wrong ID discarded, explicit route acceptance, three media keys, revoked link and MENU')
         finally:

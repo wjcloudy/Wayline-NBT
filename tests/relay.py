@@ -66,13 +66,14 @@ def run(service):
         try:
             time.sleep(1.6)
             turn()
-            turn(4)
+            turn(-7)  # Vehicle -> Charging, via the directory
+            turn(button=1)
             missing = values()
             delivery()
             time.sleep(.9)
             assert values() == missing, "phone transfer received before local permission"
             turn(button=8)
-            turn(-2)
+            turn(12)  # Phone battery, starting from Car readings
             turn(button=1)
             time.sleep(.91)
             shot("relay")
@@ -92,14 +93,14 @@ def run(service):
                 time.sleep(.86)
                 assert values() != missing, "no recovery after signal loss"
             turn(button=8)
-            turn(-2)
+            turn(10)  # With monitoring active Charging focuses Charge target
             turn(button=1)
             time.sleep(.9)
             turn(button=4)
             delivery()
             time.sleep(.9)
             assert values() == missing, "opt-out did not clear the display"
-            turn(button=2)
+            turn(button=2);turn(button=2)
             assert viewer.wait(5) == 0
             print("PASS Android meter, local permission, charging, expiry and revocation",
                   "with service" if service else "without service")

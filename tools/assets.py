@@ -3,6 +3,7 @@ from PIL import Image, ImageDraw
 import math, json
 import numpy as np
 from pathlib import Path
+from zipfile import ZipFile
 import glass
 
 _, points = Path('assets/example.js').read_text().strip().rstrip(';').split(',sample=')
@@ -48,7 +49,36 @@ with open('build/atlas.h','w') as h, open('build/resources/wayline.bin','wb') as
     illustration('sideCar','side',(718,306))
     illustration('frontCar','front',(694,330))
     illustration('topCar','top',(231,373))
-    illustration('rearCar','nav',(74,82))
+    # The origin is the ground contact below the rear axle in perspective
+    # and the centre of the car on a flat map. The same scale applies to
+    # both axes, including the small symbols for outer motorway lanes.
+    print('struct RoadCar { Sprite image; int x,y; };',file=h)
+    print('static const RoadCar roadCars[2][37]={',file=h)
+    for model in ('i3','i3s'):
+        with ZipFile('assets/'+model+'-markers.zip') as archive:
+            meta=json.loads(archive.read('index.json'))
+            print('{',file=h)
+            views=['chase','plan']+[f'lane-{n}-{i}' for n in range(2,9) for i in range(n)]
+            for key in views:
+                x,y,w,ht=meta[key]['box']
+                if not (0<w<=110 and 0<ht<=120 and -w<x<=0 and -ht<y<=0):
+                    raise ValueError('Bad marker anchor '+model+' '+key)
+                if key!='plan':
+                    dx,dy=meta[key]['front']
+                    vanishing=meta[key]['offset']/meta[key]['reach']
+                    if max(map(abs,meta[key]['rear']))>.01 or dy>=0 or abs(dx-dy*vanishing)>.01:
+                        raise ValueError('Misaligned marker '+model+' '+key)
+                with archive.open(key+'.png') as stream, Image.open(stream) as image:
+                    if image.mode!='RGBA' or image.size!=(4*w,4*ht):
+                        raise ValueError('Incorrect camera render '+key)
+                    bounds=image.getchannel('A').getbbox()
+                    if not bounds or min(bounds[:2])<1 or bounds[2]>=4*w or bounds[3]>=4*ht:
+                        raise ValueError('Clipped marker '+key)
+                    scaled=image.resize((w,ht),Image.Resampling.LANCZOS)
+                    print('{{%d,%d,%d},%d,%d},'%(out.tell(),w,ht,x,y),file=h)
+                    out.write(scaled.tobytes('raw','BGRA'))
+            print('},',file=h)
+    print('};',file=h)
     symbols=layer('symbols',(504,36)).getchannel('A')
     print('static const int icon_offset=%d;'%out.tell(),file=h)
     out.write(symbols.tobytes())

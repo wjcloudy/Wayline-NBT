@@ -123,6 +123,111 @@ public class DriveFeedTest {
         assertFalse(AutoStops.fits(site,lost));assertEquals(1,AutoStops.rows(lost).size());
         d.receiveHeadUnit(null);assertFalse(d.energy.known());assertEquals(0,d.lastPower);
     }
+    @Test public void onlyExplicitSharedTargetsCanEstimateAnotherNavigatorsTrip()throws Exception{
+        d.receiveHeadUnit(HuReadingTest.example(d.now()));d.publish();
+        d.handoff(d.mapsUrl());
+        assertTrue(d.external&&d.google&&d.muted&&d.legShared());
+        JSONObject same=AutoHome.live();
+        assertTrue(same.getBoolean("legShared"));
+        d.missed=1;d.publish();assertFalse(AutoHome.live().optBoolean("legShared"));
+        d.missed=0;d.generation++;d.publish();assertFalse(d.legShared());
+        d.handoff(MapsRequest.single(52.1,-1.4));assertFalse(d.legShared());
+        d.projectedHandoff(d.dest);assertTrue(d.legShared());
+        d.visits.add(d.stations.get(0));assertFalse(d.legShared());
+        d.visits.clear();d.passiveNavigation();
+        assertFalse(d.legShared());assertTrue(d.muted);
+        assertEquals("",AutoCockpit.Snapshot.sharedTrip(AutoHome.live()));
+    }
+    @Test public void projectedDestinationCanChooseMapsWithoutTakingOverItsGuidance()throws Exception{
+        host=TestCarContext.createCarContext(app);
+        AutoService.NavigationSession projection=new AutoService.NavigationSession();
+        session=new SessionController(projection,host,new Intent(Intent.ACTION_MAIN));
+        session.moveToState(Lifecycle.State.RESUMED);
+        ScreenManager stack=host.getCarService(ScreenManager.class);
+        AutoHome home=(AutoHome)stack.getTop();
+        AutoPlaces.Place p=new AutoPlaces.Place("Oxford",51.75,-1.25);
+        home.destination(p);
+        AutoHome.Confirm confirm=(AutoHome.Confirm)stack.getTop();
+        androidx.car.app.model.MessageTemplate chooser=(androidx.car.app.model.MessageTemplate)confirm.onGetTemplate();
+        assertEquals(2,chooser.getActions().size());
+        assertEquals("Google Maps",chooser.getActions().get(1).getTitle().toString());
+        assertTrue(host.getStartCarAppIntents().isEmpty());
+        confirm.maps.run();
+        assertSame(home,stack.getTop());
+        assertEquals(1,host.getStartCarAppIntents().size());
+        Intent sent=host.getStartCarAppIntents().get(0);
+        assertEquals("com.google.android.apps.maps",sent.getPackage());
+        assertEquals("geo:51.750000,-1.250000",sent.getDataString());
+        Intent trip=shadowOf(app).getNextStartedService();
+        assertNotNull(trip);assertTrue(trip.getBooleanExtra("projected-maps",false));
+        Road route=d.road;
+        d.onStartCommand(trip,0,2);
+        assertTrue(d.google&&d.external&&d.muted);
+        assertFalse(d.legShared());
+        d.here=route.line[0];d.lastFix=d.now();d.route();
+        // Supply the deterministic replay instead of consuming a network response.
+        d.road=route;d.routing=false;d.stale=false;
+        assertTrue(d.legShared());
+        d.generation++;assertFalse(d.legShared());
+        assertEquals(0,((TestNavigationManager)host.getCarService(NavigationManager.class)).getNavigationStartedCount());
+    }
+    @Test public void routeDeviationRecomputesOnlyForTheSameSharedWaypoint()throws Exception{
+        d.receiveHeadUnit(HuReadingTest.example(d.now()));
+        d.projectedHandoff(d.dest);
+        assertTrue(d.legShared());
+        d.missed=2;d.stale=true;d.publish();
+        assertFalse(AutoHome.live().optBoolean("legShared"));
+        d.route();
+        assertFalse(d.legShared());
+        // The server failed on the first attempt. A later successful retry
+        // replaces this route. No estimate survives the wait.
+        d.routing=false;d.stale=true;d.routeFailed=true;
+        d.route();assertFalse(d.legShared());
+        d.stale=false;d.routing=false;d.missed=0;d.publish();
+        assertTrue(AutoHome.live().getBoolean("legShared"));
+        assertTrue(d.external&&d.muted);
+        d.visits.add(d.stations.get(0));d.route();
+        d.routing=false;d.stale=false;
+        assertFalse(d.legShared());
+        d.visits.clear();d.route();d.routing=false;d.stale=false;
+        assertFalse(d.legShared());
+        d.projectedHandoff(d.dest);d.routeEdited();
+        assertFalse(d.legShared());assertTrue(d.mapsPending);
+        d.passiveNavigation();d.route();d.routing=false;d.stale=false;
+        assertFalse(d.legShared());
+    }
+    @Test public void projectedMenuCanResendOnlyTheVisibleStop()throws Exception{
+        host=TestCarContext.createCarContext(app);
+        AutoService.NavigationSession projection=new AutoService.NavigationSession();
+        session=new SessionController(projection,host,new Intent(Intent.ACTION_MAIN));
+        session.moveToState(Lifecycle.State.RESUMED);
+        ScreenManager stack=host.getCarService(ScreenManager.class);
+        AutoHome home=(AutoHome)stack.getTop();
+        d.passiveNavigation();d.publish();home.update(AutoHome.live(),null);
+        home.navigate();
+        androidx.car.app.model.ListTemplate menu=(androidx.car.app.model.ListTemplate)stack.getTop().onGetTemplate();
+        List<androidx.car.app.model.Item> rows=menu.getSingleList().getItems();
+        assertEquals("Where to?",((androidx.car.app.model.Row)rows.get(0)).getTitle().toString());
+        assertEquals("Send stop to Google Maps",((androidx.car.app.model.Row)rows.get(1)).getTitle().toString());
+        assertEquals("End Wayline trip",((androidx.car.app.model.Row)rows.get(3)).getTitle().toString());
+        String id=d.tripId,oldTarget=d.dest.coords();
+        int version=d.generation;
+        d.visits.add(d.stations.get(0));
+        home.resend(d,id,version,oldTarget);
+        assertTrue(host.getStartCarAppIntents().isEmpty());
+        assertSame(home,stack.getTop());
+        String next=d.onward().coords();
+        home.resend(d,id,version-1,next);
+        home.resend(d,"old",version,next);
+        assertTrue(host.getStartCarAppIntents().isEmpty());
+        home.resend(d,id,version,next);
+        assertEquals(1,host.getStartCarAppIntents().size());
+        assertEquals(String.format(Locale.US,"geo:%.6f,%.6f",d.onward().lat,d.onward().lon),
+            host.getStartCarAppIntents().get(0).getDataString());
+        assertTrue(d.legShared());
+        d.visits.clear();
+        assertFalse(AutoHome.live().getBoolean("legShared"));
+    }
     @Test public void navigationLifecycleAndHandoff()throws Exception{
         d.receiveHeadUnit(HuReadingTest.example(d.now()));d.publish();
         host=TestCarContext.createCarContext(app);

@@ -1,0 +1,21 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/ev_panel" android:orientation="vertical"
+    android:paddingHorizontal="12dp" android:paddingVertical="8dp">
+    <LinearLayout style="@style/EvRow" android:layout_weight="62" android:layout_marginBottom="3dp">
+        <ImageView android:id="@+id/energy_dial" android:contentDescription="@string/widget_wait" android:layout_width="0dp" android:layout_weight="1.17"
+            android:layout_height="match_parent" android:scaleType="fitCenter" />
+        <LinearLayout android:id="@+id/energy_readings" style="@style/EvMetric" android:orientation="vertical" android:layout_marginStart="2dp" android:layout_marginEnd="10dp" android:layout_weight="1.04">
+            <TextView android:id="@+id/power_label" style="@style/EvLabel" android:gravity="center_horizontal|bottom" android:layout_weight="4.5"/>
+            <TextView android:id="@+id/energy_power" style="@style/EvDetail" android:gravity="center_horizontal|center_vertical"/>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/energy_conditions" style="@style/EvMetric" android:orientation="vertical">
+            <TextView android:id="@+id/air_label" style="@style/EvLabel" android:gravity="center_horizontal|bottom" android:layout_weight="4.5"/>
+            <TextView android:id="@+id/energy_air" style="@style/EvDetail" android:gravity="center_horizontal|center_vertical"/>
+        </LinearLayout>
+    </LinearLayout>
+    <include layout="@layout/widget_stats" android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="38"/>
+    <TextView android:id="@+id/energy_hint" style="@style/EvLabel" android:layout_weight="15" android:gravity="center"
+        android:textColor="#A3DBFF" android:visibility="gone" />
+</LinearLayout>

@@ -210,7 +210,7 @@ public class Main extends Activity {
             startActivity(intent);
             if(navigate && Drive.active!=null){
                 launchingMaps=Drive.active;
-                launchingMaps.handoff();
+                launchingMaps.handoff(url);
             }
         }catch(RuntimeException e){
             if(navigate && Drive.active!=null)Drive.active.mute(false);

@@ -149,6 +149,13 @@ final class NbtProtocol {
         if(!value.matches("[0-9a-f]{16}[0-5][0-3]"))throw new IllegalArgumentException();
         confirm(request("/v1/companion/event",content(ascii("wayline\tdesk\t"+value+"\n")),true,200));
     }
+    void musicEvent(String id,String value)throws Exception{
+        if(id==null||!id.matches("ym[stua][0-9a-f]{8}")||value==null||
+           !value.matches("[ -~]{0,24}")||value.indexOf(',')>=0||
+           (id.charAt(2)=='s'&&!value.matches("[0-9a-f]{8}[0-4][0-9a-f]{12}")))
+            throw new IllegalArgumentException();
+        confirm(request("/v1/companion/event",content(ascii("wayline\t"+id+"\t"+value+"\n")),true,200));
+    }
     void progress(String value)throws Exception{
         if(!value.matches("[0-9a-f]{22}(?:[0-9a-f]{2})?"))throw new IllegalArgumentException();
         confirm(request("/v1/companion/event",content(ascii("wayline\tprogress\t"+value+"\n")),true,200));

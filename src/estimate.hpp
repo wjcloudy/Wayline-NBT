@@ -52,7 +52,7 @@ struct Estimate {
     // Show each planned charge explicitly. The tightest leg determines the
     // reserve margin. Never count charge at a stop the car cannot reach.
     void calculate(const RouteBook& book,uint64_t now,const Climate& climate,
-                   double outside,double kph,double soc,int reserve){
+                   double outside,double kph,double soc,int reserve,double cells=NAN){
         valid=book.ready(now);
         if(!valid)return;
         const Route& r=*book.active();
@@ -62,7 +62,7 @@ struct Estimate {
         terrain=profiled&&(f->profile&2);
         double base=r.efficiency;
         int band=Climate::band(kph/1.609344);
-        double eff=profiled?base:climate.adjust(base,outside,band);
+        double eff=profiled?base:climate.adjust(base,outside,band,cells);
         adjusted=fabs(base-eff)>.0001;
         energy={r.capacity,eff,soc,double(reserve)};
         hasPower=std::isfinite(soc);

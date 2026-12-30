@@ -18,6 +18,18 @@ final class PackPlot extends View {
         private long id=-1;
         void clear(){line.clear();id=-1;}
         int size(){return line.size();}
+        // Main-thread copy of an intersecting suffix only. Do not hand the
+        // widget host a reference to the live buffer or retain older trips.
+        Sample[] recent(long since,long until){
+            ArrayDeque<Sample> window=new ArrayDeque<>();
+            java.util.Iterator<Sample> it=line.descendingIterator();
+            while(it.hasNext()){
+                Sample sample=it.next();
+                if(sample.time<since)break;
+                if(sample.time<=until)window.addFirst(sample);
+            }
+            return window.toArray(new Sample[0]);
+        }
         void accept(HuReading h,long now){
             if(h==null||!h.power(now)||id==h.powerId)return;
             if(!line.isEmpty()&&h.powerAt<=line.getLast().time)return;

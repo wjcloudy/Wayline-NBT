@@ -21,6 +21,15 @@ class Driver:
         time.sleep(.055)
     def push(self, mask=1):
         self.turn(0,mask)
+    def choose(self, start, end):
+        """Tilt left for the directory, jump columns, then turn and open."""
+        self.push(1024)
+        cols=(end//4-start//4)%4
+        if cols==3:self.push(1024)
+        else:
+            for _ in range(cols):self.push(2048)
+        if end%4!=start%4:self.turn(end%4-start%4)
+        self.push()
     def key(self,k):
         sp.check_call(["xdotool","key",k])
         time.sleep(.08)
@@ -31,8 +40,8 @@ class Driver:
         if name:image.save(PREVIEWS/(name+".png"))
         assert image.getcolors(250) is None
         if page is not None:
-            tab=0 if self.w==960 else (2 if page==12 else page%3)
-            x=390+237*tab
+            tab=(0,2,2,3,3,3,0,2,3,2,0,4,5,5,5,1)[page]
+            x=(196+79*tab if self.w==960 else 254+131*tab)
             assert image.getpixel((x,67))==BLUE,(name,page,image.getpixel((x,67)))
         return image
     def report(self,directory,name,value,seq=1):
@@ -64,7 +73,10 @@ def run(folder,*flags,demo=True,check=False,cpu=False,files=None):
             time.sleep(.45)
         yield drive
         if check:proc.terminate()
-        else:drive.push(2)
+        elif proc.poll() is None:
+            drive.push(2)
+            try:proc.wait(.25)  # A second MENU exits from the directory.
+            except sp.TimeoutExpired:drive.push(2)
         assert proc.wait(6)==0
     finally:
         if proc.poll() is None:proc.kill();proc.wait()
@@ -121,21 +133,26 @@ def test(folder):
         d.push(8);d.push();d.turn(1);d.push();d.push(4)
         d.key("r");d.key("space")
         d.shot("journey",2,.85)
-        d.turn(-1);d.shot("overview",1,.83)
-        d.turn(-1)
+        d.turn(1);d.shot("journey-zoom",2,.58);d.turn(-1)
+        d.choose(4,5);d.shot("overview",1,.83)
+        d.choose(5,0)
         d.shot("vehicle",0)
-        d.push(256);d.shot("side",0)
+        d.push(256);d.shot("side",0,.71)
         d.push();d.shot("tyres",6)
         d.push(512);d.shot("tyres-psi",6)
-        d.turn(1);d.shot("chargers",7)
+        d.choose(1,7);d.shot("chargers",7)
         d.push(512);d.shot("nearby",7)
-        d.turn(1);d.shot("efficiency",8)
-        d.turn(2);d.shot("cabin",10)
-        d.push();d.shot("trip",10)
-        d.key("l");d.turn(1)
+        d.choose(7,11);d.shot("efficiency",8)
+        d.choose(11,2);d.shot("cabin",10)
+        d.push();d.shot("cabin-access",10,.65)
+        d.push(4);d.push(2048);d.shot("drive",15,.78)
+        d.push(2048);d.shot("drive-energy",15,.76)
+        d.push();d.shot("trip",15)
+        d.push(4);d.shot(page=15,delay=.68)
+        d.key("l");d.choose(4,8)
         d.shot("battery",3)
-        d.turn(1);d.key("space");d.shot("charging",4)
-        d.turn(1);d.key("r");d.key("space");d.shot("plan",5)
+        d.turn(1);d.push();d.key("space");d.shot("charging",4)
+        d.turn(1);d.push();d.key("r");d.key("space");d.shot("plan",5)
         d.push(8);d.shot("options",12)
         d.push(4);d.key("Tab");d.shot("winter",5)
         d.key("Tab");d.key("Tab");d.push(128);d.shot("offline",2)
@@ -147,8 +164,8 @@ def test(folder):
     with run(folder,"--lane","--compact") as d:
         small=d.shot("compact-lanes",2,.72)
         seamless(small)
-        d.push(4);d.push(256);d.shot("compact-side",0)
-        d.turn(4);d.shot("compact-charging",4)
+        d.choose(4,0);d.push(256);d.shot("compact-side",0,.71)
+        d.choose(0,9);d.shot("compact-charging",4)
         d.push(64);d.push();d.turn(-12);d.push();d.turn(9);d.push()
         d.shot("compact-dial",9)
     with run(folder,"--lane","--compact",cpu=True) as d:
@@ -158,12 +175,19 @@ def test(folder):
         compact=d.shot("compact-lanes-i3",2,.68)
         small.save(PREVIEWS/"compact-arrow.png")
         assert compact.crop((249,278,368,410)).tobytes()!=small.crop((249,278,368,410)).tobytes()
+        d.push()
+        plan=d.shot("compact-north-up-i3",2,.75)
+        assert plan.crop((55,160,565,360)).tobytes()!=compact.crop((55,160,565,360)).tobytes()
+        assert plan.crop((635,141,939,355)).tobytes()==compact.crop((635,141,939,355)).tobytes()
+        d.push()
+        compare(compact,d.shot(delay=.75),(0,75,612,423))
         d.push(8);d.push();d.turn(1);d.push();d.push(4)
     with run(folder,"--lane") as d:
         again=d.shot(delay=.7)
         compare(arrow,again,(365,350,469,470))
         print("PASS arrow, car, lane graphic, map preview, cancel, compact, saved desktop preference")
-    with run(folder,demo=False,files=folder) as d:
+    # The prior profile still needs a check that its unverified SOC is inert.
+    with run(folder,"--legacy-cds",demo=False,files=folder) as d:
         missing=d.shot("waiting",0)
         for name,value in [("driving.displayRangeElectricVehicle",163),("sensors.temperatureExterior",7.5),
                 ("sensors.SOCBatteryHybrid",74.2),("sensors.temperatureInterior",21.0),("driving.odometer",48019)]:
@@ -180,7 +204,7 @@ def test(folder):
         d.push(8);d.shot("settings",12)
         d.report(folder,"sensors.SOCBatteryHybrid",74.2,3)
         d.report(folder,"driving.speedActual",0)
-        d.turn(-4)
+        d.turn(10)
         before=d.shot(page=12,delay=.85)
         d.push();confirm=d.shot("verify-cds",12)
         # Confirming a battery source must not arm Clear learning above it.
@@ -191,7 +215,7 @@ def test(folder):
         d.push()
         assert not (folder/"settings.bin").read_bytes()[7]&16
         print("PASS dial confirmation and revocation for BMW CDS")
-        d.turn(4);d.turn(-1);d.shot("guide",12)
+        d.turn(9);d.shot("guide",12)
         d.push();d.push();d.shot("guide-dial",12)
         d.push();d.push();d.shot("credits",12)
         d.turn(1);d.turn(7);d.push();d.turn(-1);d.shot("map-marker",12)

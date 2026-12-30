@@ -11,7 +11,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Foreground place lookup and optional media keys on this paired car Wi-Fi
  * for a single session. Pausing the setup activity withdraws place access.
- * An existing Drive session can retain only media control until it ends. */
+ * An existing Drive session can retain button control. The separately
+ * consented YouTube Music link is never authority to search or start routes. */
 final class NbtControls {
     private static final Handler main=new Handler(Looper.getMainLooper());
     private static volatile WeakReference<NbtScreen> current=new WeakReference<>(null);
@@ -39,8 +40,9 @@ final class NbtControls {
         message="Connecting to Wayline on iDrive…";poll(page);
     }
     private static long utc(){return System.currentTimeMillis()/1000;}
-    private static boolean permitted(int rev,Context app){
-        return generation==rev&&enabled()&&NbtLink.paired(app)&&(screen()!=null||Drive.active!=null);
+    private static boolean permitted(int rev,Context app,NbtMusic music){
+        return generation==rev&&music==NbtMusic.session()&&NbtLink.paired(app)&&
+            ((enabled()&&(screen()!=null||Drive.active!=null))||(music!=null&&music.permitted()));
     }
     private static boolean media(Context app,char action){
         AudioManager a=(AudioManager)app.getSystemService(Context.AUDIO_SERVICE);
@@ -69,21 +71,24 @@ final class NbtControls {
     // another Android service. Route and map transfers take priority.
     static void poll(Context context){
         long tick=SystemClock.elapsedRealtime();
-        if(!enabled()||tick<next||NbtLink.busy()||!checking.compareAndSet(false,true))return;
+        NbtMusic music=NbtMusic.session();
+        if((!enabled()&&music==null)||tick<next||NbtLink.busy()||!checking.compareAndSet(false,true))return;
         next=tick+1150;
         Context app=context.getApplicationContext();
         int rev=generation;
-        NbtScreen owner=screen();
+        NbtScreen owner=enabled()?screen():null;
         NbtLink.worker.execute(()->{
             try{
-                if(!permitted(rev,app))return;
+                if(!permitted(rev,app,music))return;
                 NbtProtocol client=NbtLink.connect(app);
                 String response=client.page();
-                if(!permitted(rev,app))return;
+                if(!permitted(rev,app,music))return;
                 if(!response.startsWith("COMPANION\tready\n")){
-                    message="Open Wayline on iDrive and grant Companion access.";return;
+                    message="Open Wayline on iDrive and grant Companion access.";
+                    if(music!=null)music.problem(message);
+                    return;
                 }
-                NbtRequest request=NbtRequest.read(response,utc(),start);
+                NbtRequest request=NbtRequest.read(response,utc(),music==null?start:Math.max(start,music.since));
                 int result=0,id=0;
                 boolean review=false;
                 if(request!=null&&handled.add(request.id)){
@@ -95,43 +100,51 @@ final class NbtControls {
                             else{
                                 message="Calculating the requested route…";
                                 Road road=Network.route(request.endpoint(0),request.endpoint(1));
-                                if(!permitted(rev,app)||!canPreview()||owner!=screen())return;
+                                if(!permitted(rev,app,music)||!canPreview()||owner!=screen())return;
                                 org.json.JSONObject profile=AutoProfile.saved(app);
                         byte[] preview=request.preview(road,utc(),AutoProfile.vehicle(profile),
                             Speeds.mph(profile.optInt("targetMph",70))*Guide.KM);
-                                if(!permitted(rev,app)||!canPreview()||owner!=screen())return;
+                                if(!permitted(rev,app,music)||!canPreview()||owner!=screen())return;
                                 client.put("preview.wlr",preview);
                                 result=1;
                             }
                         }else if(request.kind=='G'||request.kind=='F'){
-                            if(owner==null||screen()!=owner)result=5;
+                            if(!enabled()||owner==null||screen()!=owner)result=5;
                             else if(request.kind=='F'){
                                 List<NbtRequest.Place> hits=find(app,request.value);
-                                if(!permitted(rev,app)||owner!=screen()||utc()-request.at>18)return;
+                                if(!enabled()||!permitted(rev,app,music)||owner!=screen()||utc()-request.at>18)return;
                                 client.put("places.wlp",request.results(hits,utc()));
                                 result=hits.isEmpty()?2:1;
                             }else{
                                 review=true;result=4;
                             }
-                        }else if(permitted(rev,app))result=media(app,request.kind)?1:3;
+                        }else if(permitted(rev,app,music)){
+                            boolean sent=music==null?media(app,request.kind):music.command(request.kind);
+                            result=sent?1:3;
+                        }
                     }catch(Exception unsupported){result=3;}
                 }
-                if(!permitted(rev,app))return;
+                if(!permitted(rev,app,music))return;
                 if(id!=0||tick>=beat){
-                    client.controlEvent(NbtRequest.event(utc(),id,result,screen()==null?1:canPreview()?3:2));
+                    client.controlEvent(NbtRequest.event(utc(),id,result,!enabled()||screen()==null?1:canPreview()?3:2));
                     beat=tick+4200;
                 }
+                if(music!=null&&permitted(rev,app,music))music.publish(client);
                 message=result==3?"This action is unavailable. Check permissions and connection.":
                     canPreview()?"Dial previews on. Confirm the route on iDrive.":"Connected for this session. Confirm new trips on this phone.";
                 if(review)main.post(()->{
-                    if(owner==screen()&&owner!=null&&permitted(rev,app)&&!owner.isFinishing()&&utc()-request.at<=18){
+                    if(enabled()&&owner==screen()&&owner!=null&&permitted(rev,app,music)&&!owner.isFinishing()&&utc()-request.at<=18){
                         stop();
                         owner.startActivity(new Intent(owner,Main.class).setAction(Intent.ACTION_SEND)
                             .setType("text/plain").putExtra(Intent.EXTRA_TEXT,request.value));
                     }
                 });
             }catch(Exception ex){
-                if(permitted(rev,app)){message=NbtLink.explain(ex);next=SystemClock.elapsedRealtime()+4500;}
+                if(permitted(rev,app,music)){
+                    message=NbtLink.explain(ex);
+                    if(music!=null)music.problem(message);
+                    next=SystemClock.elapsedRealtime()+4500;
+                }
             }finally{checking.set(false);}
         });
     }

@@ -1,4 +1,5 @@
 #include "state.hpp"
+#include "motion.hpp"
 #include "chase.hpp"
 #include "atlas.h"
 #include <cstdarg>
@@ -16,18 +17,30 @@ namespace view {
 // Single native translation unit shares the read-only glyph and sprite atlas.
 // The vector map is painted on a separate worker, with its own back buffer.
 #include "ui/base.inc"
+#include "ui/inspect.inc"
 #include "ui/car.inc"
 #include "ui/energy.inc"
+#include "ui/nav_art.inc"
 #include "ui/map.inc"
 #include "ui/guidance.inc"
 #include "ui/settings.inc"
 #include "ui/compact.inc"
 #include "ui/phone.inc"
+#include "ui/drive.inc"
+#include "ui/music.inc"
+#include "ui/faults.inc"
+#include "ui/directory.inc"
+#include "ui/controls.inc"
+#include "ui/transition.inc"
 
 void draw(State& t){
+    focusFinish=t.prefs.focus;markerFinish=t.prefs.markers;
     road::background=nullptr;
     sprite(chrome);
-    switch(t.page){
+    if(t.controlsVisible){controlsPage(t);return;}
+    if(t.directory){directoryPage(t);return;}
+    if(t.carView.open)inspection(t);
+    else switch(t.page){
         case Vehicle:vehiclePage(t);break;
         case Tyres:tyres(t);break;
         case Battery:battery(t);break;
@@ -39,11 +52,23 @@ void draw(State& t){
         case Options:settings(t);break;
         case Places:places(t);break;
         case Cabin:cabin(t);break;
+        case Drive:drive(t);break;
         case Media:music(t);break;
+        case Link:linkPage(t);break;
+        case Faults:faultPage(t);break;
     }
     if(t.compact())compact(t);else header(t);
 }
 void input(State& t,int k){
+    t.cancelReturn();
+    if(k=='h'){t.toggleControls();return;}
+    if(t.controlsVisible&&k!=kHostKeyEscape){
+        if(k==kHostKeyLeft||k==kHostKeyRight)t.controlFocus=0;
+        else if(k=='a'||k=='d')t.controlFocus=k=='a'?2:3;
+        else if(k==kHostKeyUp||k==kHostKeyDown)t.controlFocus=k==kHostKeyUp?4:5;
+        else t.toggleControls();
+        return;
+    }
     switch(k){
     case kHostKeyEscape:t.quit=true;break;
     case kHostKeyBackspace:t.back();break;
@@ -52,9 +77,10 @@ void input(State& t,int k){
     case kHostKeyUp:case kHostKeyDown:
         t.tilt(k==kHostKeyUp?-1:1);
         break;
-    case 'o':t.options();break;
+    case 'u':t.menuButton();break;
+    case 'o':t.optionAction();break;
     case 'p':t.go(Places);break;
-    case 'm':t.go(Media);break;
+    case 'm':t.mediaShortcut();break;
     case 'j':t.go(Journey);break;
     case 'a':t.horizontal(-1);break;
     case 'd':t.horizontal(1);break;
@@ -72,16 +98,40 @@ void input(State& t,int k){
 }
 void controller(void* ctx,const nbt_controller_wire_state& state,const nbt::controller::Event& ev){
     State& t=*static_cast<State*>(ctx);
-    t.dial(ev.rotation);
     const uint32_t keys=ev.pressed;
+    if(keys||ev.rotation)t.cancelReturn();
+    // Short OPTION acts on release. After a long press the release is
+    // consumed. A compound gesture cannot save or change a setting.
+    if(ev.released&NBT_CONTROLLER_OPTION)t.optionUp(monotonic_ms());
+    if(keys&NBT_CONTROLLER_OPTION){
+        if(t.controlsVisible)t.toggleControls();
+        else t.optionDown(monotonic_ms());
+        return;
+    }
+    if(t.controlsVisible){
+        if(keys&(NBT_CONTROLLER_PUSH|NBT_CONTROLLER_BACK)){t.toggleControls();return;}
+        if(keys&NBT_CONTROLLER_TILT_LEFT)t.controlFocus=2;
+        else if(keys&NBT_CONTROLLER_TILT_RIGHT)t.controlFocus=3;
+        else if(keys&NBT_CONTROLLER_TILT_UP)t.controlFocus=4;
+        else if(keys&NBT_CONTROLLER_TILT_DOWN)t.controlFocus=5;
+        else if(ev.rotation)t.controlFocus=0;
+        if(!(keys&(NBT_CONTROLLER_MENU|NBT_CONTROLLER_NAV|NBT_CONTROLLER_MAP|
+                   NBT_CONTROLLER_MEDIA|NBT_CONTROLLER_COM)))return;
+        t.toggleControls();
+    }
+    if(t.heldOption){
+        if(!keys&&!ev.rotation)return;
+        t.heldOption=0;
+    }
+    if(!keys)t.dial(ev.rotation);
     // A diagonal is a single gesture. Never delete a letter or submit when
     // both axes are asserted together. Favourites stay with BMW.
-    if(keys&NBT_CONTROLLER_MENU)t.quit=true;
+    if(keys&NBT_CONTROLLER_MENU)t.menuButton();
     else if(keys&NBT_CONTROLLER_BACK)t.back();
-    else if(keys&NBT_CONTROLLER_OPTION)t.options();
     else if(keys&NBT_CONTROLLER_NAV)t.go(Places);
     else if(keys&NBT_CONTROLLER_MAP)t.go(Journey);
-    else if(keys&NBT_CONTROLLER_MEDIA)t.go(Media);
+    else if(keys&NBT_CONTROLLER_MEDIA)t.mediaShortcut();
+    else if(keys&NBT_CONTROLLER_COM)t.go(Link);
     else if(keys&NBT_CONTROLLER_PUSH)t.press();
     else if((state.keys&(NBT_CONTROLLER_TILT_UP|NBT_CONTROLLER_TILT_DOWN))&&
             (state.keys&(NBT_CONTROLLER_TILT_LEFT|NBT_CONTROLLER_TILT_RIGHT)))return;
@@ -102,6 +152,7 @@ int main(int argc,char** argv){
     if(!dir)dir="build/resources";
     if(readFile(dir,"wayline.bin",data,sizeof data)!=sizeof data)return 1;
     prepareChrome();
+    trip.car.inputs.enabled=true;
     const char* files=life.files_dir();
     bool simulated=false;
 #ifndef WAYLINE_HEADUNIT
@@ -116,6 +167,13 @@ int main(int argc,char** argv){
     bool lane=false;
     for(int i=1;i<argc;i++){
         if(!strcmp(argv[i],"--compact"))cfg.host_width=CW;
+        if(!strncmp(argv[i],"--finish=",9)&&strlen(argv[i])==11&&
+           argv[i][9]>='0'&&argv[i][9]<='3'&&argv[i][10]>='0'&&argv[i][10]<='3'){
+            trip.prefs.focus=argv[i][9]-'0';
+            trip.prefs.markers=argv[i][10]-'0';
+        }
+        // Desktop-only regression fixture for data saved before 0.5.5.
+        if(!strcmp(argv[i],"--legacy-cds"))trip.car.inputs.enabled=false;
         if(!strcmp(argv[i],"--replay"))simulated=true;
         if(!strcmp(argv[i],"--lane"))lane=simulated=true;
     }
@@ -138,6 +196,7 @@ int main(int argc,char** argv){
     if(!life.send_ready())return 1;
     if(!life.is_check_mode()){
         trip.start(files,life.data_dir(),simulated,life.has_cap("service"));
+        trip.radio.attach(!trip.demo&&life.has_cap("most"));
 #ifndef WAYLINE_HEADUNIT
         if(lane)input(trip,'l');
 #endif
@@ -177,9 +236,17 @@ int main(int argc,char** argv){
                     }
                 }
                 trip.tick(now);
+                if(trip.wantStudio())bodyModel.open(dir,trip.prefs.sport,trip.page==Cabin&&!trip.carView.open);
+                else bodyModel.release();
                 access.release();
+                if(motion.begin(trip))transition.capture(trip.compact());
                 draw(trip);
-                refresh=now+(trip.demo||trip.page==Options?100:160);
+                transition.layer(trip.compact());
+                bool flow=!trip.directory&&trip.carView.open&&trip.carView.view==vehicle3d::Inspector::Pack&&
+                    std::isfinite(trip.sample.pack.kw())&&fabs(trip.sample.pack.kw())>=.15;
+                const bool graph=!trip.directory&&!trip.carView.open&&
+                    (trip.page==Battery||(trip.page==Drive&&!trip.tripView));
+                refresh=now+(motion.animating()?16:graph?33:flow?50:trip.demo||trip.page==Options||trip.page==Cabin?100:160);
                 if(video.cpu_only()){
                     if(!video.present_pixels(pixels,frame.width,H,W*4)){rc=1;break;}
                 }else{
@@ -190,16 +257,20 @@ int main(int argc,char** argv){
                         if(road::ground.draw(road::plane,*road::background,width,height,trip.compact(),projected))
                             road::opacity(trip.compact(),projected);
                         else{
-                            road::accelerated=false;road::ground.stop();draw(trip);
+                            road::accelerated=false;road::ground.stop();transition.fallback();draw(trip);
                         }
                     }
                     gpu.upload(frame);gpu.draw(width,height,road::background!=nullptr);video.swap();
                 }
             }
         }
-        poll(nullptr,0,35);
+        // No sleeps inside a transition. Input always wins over the next
+        // frame and a slow renderer skips ahead using elapsed wall time.
+        uint64_t done=monotonic_ms();
+        poll(nullptr,0,life.is_check_mode()?35:done<refresh?int(std::min<uint64_t>(18,refresh-done)):0);
     }
     trip.shutdown();
+    bodyModel.release();
     road::ground.stop();gpu.shutdown();video.shutdown();life.close_fds();
     return rc;
 }

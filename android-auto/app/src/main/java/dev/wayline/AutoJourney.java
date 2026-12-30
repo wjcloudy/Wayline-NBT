@@ -176,7 +176,10 @@ final class AutoJourney extends Screen {
         rows.add(new Entry("Distance to reserve",r.miles(r.safe())+"  ·  "+fmt(r.reserve,"Keep %.0f%%")+"  ·  "+fmt(r.capacity*r.reserve/100,"%.1f kWh"),null));
         JSONObject next=AutoStops.next(s);
         String where=next!=null&&powered(s)?shortSite(next):AutoEnergy.destination(s);
-        rows.add(s.optBoolean("vehicleOnly")?new Entry("Battery",pct,null):new Entry("On this route",where,null));
+        if(s.optBoolean("external")||s.optBoolean("maps")){
+            String estimate=AutoCockpit.Snapshot.sharedTrip(s);
+            rows.add(new Entry("Wayline trip",estimate.isEmpty()?AutoCockpit.Snapshot.routeStatus(s):estimate,null));
+        }else rows.add(s.optBoolean("vehicleOnly")?new Entry("Battery",pct,null):new Entry("On this route",where,null));
     }
     static boolean suggested(JSONObject s,JSONObject site){
         if(!powered(s)||site==null||site.optBoolean("atStart")||site.optBoolean("full")||
@@ -267,7 +270,7 @@ final class AutoJourney extends Screen {
         rows.add(new Entry(R.drawable.aa_map,"Map view",AutoMap.viewName(map.cameraMode()),()->{
             map.cycleCamera();home.toast(AutoMap.viewName(map.cameraMode()));getScreenManager().popToRoot();
         }));
-        rows.add(new Entry(R.drawable.aa_marker,"Map marker",map.carMarker()?"Blue i3  ·  High angle":"Direction arrow",()->{
+        rows.add(new Entry(R.drawable.aa_marker,"Map marker",map.carMarker()?"Blue i3  ·  Matches map view":"Direction arrow",()->{
             map.toggleMarker();home.toast(map.carMarker()?"Blue i3 selected":"Arrow selected");getScreenManager().popToRoot();
         }));
         Drive d=Drive.active;

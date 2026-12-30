@@ -1,4 +1,4 @@
-"""Two real SDK host processes and a read-only simulated Manager/DSC/SME."""
+"""Run the real service and display against a simulated read-only i3."""
 import os, shlex, sys, subprocess as sp, tempfile, socket, threading, time, struct, zlib
 from pathlib import Path
 from PIL import ImageGrab
@@ -16,9 +16,16 @@ with tempfile.TemporaryDirectory() as d:
     store.mkdir()
     events=root/'events'
     packets=[]
+    scans=[]
+    power_times=[]
+    outside=8
     problems=[]
     charging=False
     moving=True
+    brake=False
+    open_doors=False
+    freeze_speed=False
+    drive_current=None
     stop=threading.Event()
     bus,child=socket.socketpair(socket.AF_UNIX,socket.SOCK_DGRAM)
     page=(root/'page').open('w+b')
@@ -37,7 +44,10 @@ with tempfile.TemporaryDirectory() as d:
             NBT_COMPANION_EVENTS=str(events)),pass_fds=(10,11))
     def response(did):
         q={0xddbc:struct.pack('>HHH',673,965,80),0xdd68:struct.pack('>H',36924),
-           0xdd69:struct.pack('>i',11125 if charging else -4095),
+           0xdd69:struct.pack('>i',11125 if charging else drive_current if drive_current is not None else -4095),
+           0xd10d:struct.pack('>II',48123,48123),
+           0xd111:struct.pack('>6H',1560,2170,0,65535,16700,96),
+           0xdcdd:bytes([int(open_doors),0,0,0,0,int(open_doors),2,1,0,0,0,0]),
            0xddc0:struct.pack('>hhh',1925,2115,2020),0xddbf:struct.pack('>HH',3836,3851)}
         if did in q:return q[did]
         wheel=did-0xdc98
@@ -50,20 +60,31 @@ with tempfile.TemporaryDirectory() as d:
                 try:q=bus.recv(4096)
                 except socket.timeout:continue
                 op,ecu,seq,timeout=struct.unpack_from('<BBHH',q)
+                if q[6:]==bytes.fromhex('19 02 0d'):
+                    assert op==1 and timeout==1800 and not moving and enabled()
+                    scans.append(ecu)
+                    result={0x07:'59 02 ff e0 ab 01 08 e0 ab 02 05',0x15:'7f 19 31'}.get(ecu,'59 02 ff')
+                    bus.send(struct.pack('<BBHBB',0x81,ecu,seq,0,1)+bytes.fromhex(result))
+                    continue
                 assert op==1 and timeout==800 and len(q)==9 and q[6]==0x22
                 did=int.from_bytes(q[7:9],'big')
-                assert ecu==(0x29 if did<0xdd00 else 0x07)
+                assert ecu==(0x56 if did==0xdcdd else 0x60 if did in (0xd10d,0xd111) else 0x29 if did<0xdd00 else 0x07)
                 answer=response(did)
                 packets.append(did)
+                if did==0xdd69:power_times.append(time.monotonic())
                 bus.send(struct.pack('<BBHBB',0x81,ecu,seq,0,1)+b'\x62'+q[7:]+answer)
         except BaseException as e:problems.append(e)
     def report(live=True):
         seq=0
         while not stop.is_set():
             seq+=1
-            for name,value in [('sensors.temperatureExterior',8),('driving.speedActual',88 if moving else 0),
+            for name,value in [('sensors.temperatureExterior',outside),('driving.speedActual',88 if moving else 0),
                                ('driving.displayRangeElectricVehicle',156),('sensors.temperatureInterior',20),
-                               ('driving.odometer',48123)]:
+                               ('driving.acceleratorPedal','{"position":%d,"ecoPosition":0}'%(23 if moving and not brake else 0)),
+                               ('driving.brakeContact',int(brake)),
+                               ('climate.seatHeatDriver',2),
+                               ('climate.driverSettings','{"desiredTemperature":21.5,"program":0,"automaticBlower":1}')]:
+                if freeze_speed and name=='driving.speedActual':continue
                 tmp=root/'scratch'
                 tmp.write_text('%d {"%s":%s}\n'%(seq,name.split('.')[1],value))
                 tmp.replace(root/('nbt-bridge1-cds-'+name))
@@ -88,7 +109,7 @@ with tempfile.TemporaryDirectory() as d:
         raw=(root/'page').read_bytes()
         return raw[raw.rfind(b'title\tWayline'):].decode('ascii','replace') if raw else ''
     def share_menu():
-        for _ in range(3):key('Up')
+        for _ in range(9):key('Left')
         time.sleep(.25)
     def enabled():return struct.unpack_from('<I',snapshot(),44)[0]
     def capture(name):
@@ -118,31 +139,143 @@ with tempfile.TemporaryDirectory() as d:
         assert 'Wayline EV1' not in latest() and not enabled() and not packets
         moving=False
         time.sleep(1.1)
-        for _ in range(3):key('Down')
+        for _ in range(9):key('Right')
         key('Return')
         wait_for(enabled)
         moving=True
-        wait_for(lambda:len(set(packets))==9)
+        wait_for(lambda:len(set(packets))>=11)
         wait_for(lambda:packets.count(0xdd69)>=2)
         time.sleep(1)
         capture('monitor')
         key('o')
         time.sleep(.3)
         capture('vehicle-bridge')
+        wait_for(lambda:0xdcdd in packets)
+        # Enter the read-only fault reader while moving. No scan may be sent.
+        for k in ('a','Left','Left','Return','Return'):key(k)
+        capture('diag-moving')
+        assert not scans
+        for k in ('a','Right','Right','Return'):key(k)
+        # A listener receives time-limited YouTube Music metadata on the
+        # existing Companion channel without granting car-data sharing.
+        key('m')
+        stamp=int(time.time())
+        log=events.read_text()
+        for j,(name,value) in enumerate([('desk','%08x0000000001'%stamp),
+                 ('yms2a509b88','%08x200001b0000d6'%stamp),
+                 ('ymt2a509b88','The road to the coast'),
+                 ('yma2a509b88','Wayline test player')],2):
+            log+='%d\t%s\t%s\n'%(j,name,value)
+        events.write_text(log)
+        wait_for(lambda:b'Wayline test player' in snapshot())
+        capture('music-bridge')
+        assert b'The road to the coast' in snapshot() and 'Wayline EV1' not in latest()
+        events.write_text(log+'6\tyms2a509b88\t%08x0000000000000\n'%int(time.time()))
+        wait_for(lambda:b'Wayline test player' not in snapshot())
+        print('PASS music metadata and release on stop, no EV export')
+        for k in ('a','d','Up','Return'):key(k) # Music 13 -> Vehicle 0
+        time.sleep(.3)
+        if not arm:
+            # Enter Battery from Vehicle. Time genuinely distinct current
+            # replies, independent of the 20 fps drawing target.
+            for k in ('a','d','d','Return'):key(k)
+            def measure(mode,count):
+                initial=len(power_times)
+                wait_for(lambda:len(power_times)>=initial+count+1,18)
+                samples=power_times[-(count+1):]
+                span=(samples[-1]-samples[0])/count
+                print('Power cadence %s: %.3f s / %.2f Hz, simulated ECU, %d pairs'%
+                      (mode,span,1/span,count))
+                return span
+            normal=measure('Normal',3)
+            assert 1.8<=normal<3.2
+            for index,name in enumerate(['Faster','Live']):
+                # From Battery, OPTION starts at Diagnostics. Wrap five rows
+                # to Power graph, edit, save, and return to Battery.
+                for k in ('o','Left','Left','Left','Left','Left','Return','Right','Return','o'):key(k)
+                time.sleep(.9)
+                cadence=measure(name,6)
+                assert (.9<=cadence<1.55 if not index else .45<=cadence<.94),cadence
+                capture('power-'+name.lower())
+            key('d');time.sleep(.7)
+            capture('power-pack')
+            key('BackSpace')
+            for k in ('a','d','d','Return'):key(k)
+            time.sleep(1.3)
+            assert measure('Vehicle',2)>=1.8
+            print('PASS foreground rate, actual cadence and automatic quiet return')
+            for k in ('a','Right','Right','Right','Return'):key(k) # Vehicle -> Drive
+            for raw in (-19800,-9800,-5330):
+                drive_current=raw
+                before=len(power_times)
+                wait_for(lambda:len(power_times)>before)
+            capture('driving-bridge')
+            brake=True
+            drive_current=8100
+            time.sleep(1.6)
+            brakeFrame=capture('braking-bridge')
+            assert brakeFrame.getpixel((385,67))==(105,214,255)
+            # Deliberately leave the screen using the new bottom row.
+            for k in ('u','Down'):key(k)
+            capture('minimise-bridge')
+            key('Return')
+            assert app.wait(4)==0
+            wait_for(lambda:not (store/'readings.wlb').exists())
+            assert (store/'resume.wlb').exists() and server.poll() is None
+            app=viewer()
+            resumed=capture('resumed-drive')
+            assert resumed.getpixel((385,67))==(105,214,255)
+            assert enabled() and not (store/'resume.wlb').exists()
+            print('PASS Minimise returned to the active Drive page on the same service')
+            drive_current=-4095
+            brake=False
+            moving=False
+            open_doors=True
+            before=packets.count(0xdcdd)
+            for k in ('a','Up','Return'):key(k) # Drive -> Cabin
+            wait_for(lambda:packets.count(0xdcdd)>before)
+            time.sleep(.6)
+            capture('cabin-bridge')
+            key('Return');key('Up')
+            time.sleep(.5)
+            capture('doors-bridge')
+            key('BackSpace')
+            for k in ('a','Up','Up','Return'):key(k)
+            time.sleep(.4)
+            open_doors=False
+            moving=True
         key('Return')
         capture('wheels-bridge')
         close(app)
         before=len(packets)
-        time.sleep(6)
+        # Only the unseen service ever gets this combination. A global
+        # distance counter alone cannot prove the background learnt it.
+        outside=22
+        time.sleep(10)
         assert server.poll() is None and len(packets)>before+3
         assert not (store/'readings.wlb').exists()
         print('PASS background reads while the display process is absent, no snapshot churn')
         moving=False
+        outside=8
         charging=True
         time.sleep(15)
         app=viewer()
         assert enabled()
         wait_for(lambda:(store/'session.wlb').exists())
+        for k in ('a','Left','Left','Return','Return'):key(k)
+        wait_for(lambda:len(scans)>=1)
+        key('BackSpace')
+        time.sleep(1.25)
+        assert scans==[0x07],scans
+        key('Return')
+        wait_for(lambda:len(scans)==10,30)
+        assert scans[1:]==[7,20,21,26,18,41,48,64,120],scans
+        time.sleep(.75)
+        capture('diag-read')
+        for k in ('Right','Return','Right'):key(k)
+        capture('diag-codes')
+        for k in ('BackSpace','a','Right','Right','Return'):key(k)
+        print('PASS stationary DTC scan, prescribed units, interrupted scan stops and no writes')
         key('o')
         share_menu()
         capture('send-data')
@@ -167,9 +300,10 @@ with tempfile.TemporaryDirectory() as d:
         assert 'Wayline TY1' not in latest() and 'Wayline LS1' not in latest() and enabled()
         key('o')
         assert (store/'session.wlb').stat().st_size>32
-        for _ in range(4):key('Right')
+        for k in ('a','d','d','Down','Return'):key(k)  # All pages > Energy > Charging
         charge=capture('session-bridge')
         key('o')
+        key('Left');key('Left')  # Charging opens on Target, two detents to Diagnostics
         time.sleep(.4)
         key('Return')
         wait_for(lambda:not enabled())
@@ -177,6 +311,12 @@ with tempfile.TemporaryDirectory() as d:
         blob=(store/'climate.bin').read_bytes()
         miles=sum(struct.unpack_from('<d',blob,12+i*16)[0] for i in range(32))
         assert miles>.085, miles
+        assert blob[:8]==b'WLCLIM02' and zlib.crc32(blob[12:])==int.from_bytes(blob[8:12],'little')
+        hidden,net=struct.unpack_from('<dd',blob,12+(5*4+2)*16)
+        assert hidden>.025 and net>0,(hidden,net)
+        paired=struct.unpack_from('<dddd',blob,12+32*16+((5*4+2)*5+2)*32)
+        assert abs(paired[0]-hidden)<.0001 and paired[2]>0 and abs(paired[3]/paired[2]-.96)<.0001,paired
+        print("PASS %.3f mi / %.4f kWh learned at 20-24 C, 50-64 mph only while the window was closed"%(hidden,net))
         n=len(packets)
         time.sleep(2.3)
         assert len(packets)==n
@@ -193,10 +333,66 @@ with tempfile.TemporaryDirectory() as d:
         app=viewer()
         time.sleep(1)
         assert not enabled() and len(packets)==n and "Wayline EV1" not in latest()
+        print("PASS default restart needs consent. Only explicit i3 reads and manual fault scans accepted")
+        # Auto learning is a separate opt-in on the head unit. The first
+        # press is a review. Restart with no viewer and an old speed file.
+        def auto_row():
+            for k in ('o','Down','Down','Down'):key(k)
+            time.sleep(.35)
+        auto_row()
+        key('Return');capture('auto-review')
+        assert not enabled() and not (store/'learn-local.wlb').exists()
+        key('BackSpace');key('Return')
+        time.sleep(.3)
+        assert not enabled()
+        key('Return')
+        wait_for(enabled)
+        capture('auto-on')
+        assert (store/'learn-local.wlb').exists()
         close(app)
+        server.terminate()
+        assert server.wait(4)==0
+        freeze_speed=True
+        n=len(packets)
+        server=start_server()
+        time.sleep(2.9)
+        assert server.poll() is None and len(packets)==n,(server.poll(),packets[n:])
+        moving=True
+        charging=False
+        freeze_speed=False
+        time.sleep(2.7)
+        assert len(packets)==n
+        moving=False
+        wait_for(lambda:len(packets)>n)
+        time.sleep(3)
+        assert 0xdcdd not in packets[n:] and 'Wayline EV1' not in latest()
+        assert not (store/'readings.wlb').exists()
+        print("PASS background boot, fresh standstill required, no display, doors or phone sharing")
+        if not arm:
+            freeze_speed=True
+            time.sleep(22)
+            n=len(packets)
+            time.sleep(3)
+            assert len(packets)==n
+            freeze_speed=False
+            wait_for(lambda:len(packets)>n)
+            print("PASS automatic monitoring pauses after losing the BMW speed feed")
+        app=viewer()
+        wait_for(enabled)
+        auto_row()
+        key('Return')
+        wait_for(lambda:not enabled())
+        close(app)
+        server.terminate()
+        assert server.wait(4)==0
+        n=len(packets)
+        server=start_server()
+        time.sleep(3)
+        assert len(packets)==n and 'Wayline EV1' not in latest()
         assert not problems,problems
+        assert set(packets)=={0xd111,0xd10d,0xdcdd,0xddbc,0xdd68,0xdd69,0xddc0,0xddbf,0xdc98,0xdc99,0xdc9a,0xdc9b}
         if arm:print("PASS ARM service and x86 desktop viewer")
-        print("PASS service restart needs consent, only 9 allowed read identifiers, no commands")
+        print("PASS consent revoked across restart, 12 read-only identifiers, no writes")
     finally:
         stop.set()
         for p in (app,server):

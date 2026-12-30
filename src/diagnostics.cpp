@@ -20,6 +20,7 @@ void Monitor::pause(){
     // lets the worker sleep, preserving the SDK's monotonically increasing IDs.
     pthread_mutex_lock(&lock_);
     enabled_=false;++generation_;readings_=BusReadings();
+    codeTicket_=0;parkedUntil_=rateUntil_=0;rate_=0;lastScan_=FaultResult();
     pthread_mutex_unlock(&lock_);
 }
 void Monitor::stop(){
@@ -39,9 +40,44 @@ bool Monitor::waitMs(int delay){
     }
     return !stopped();
 }
+bool Monitor::readFaults(unsigned ticket,int unit,uint64_t until){
+    if(!ticket||unit<0||unit>=unitCount||until<=monotonic_ms())return false;
+    pthread_mutex_lock(&lock_);
+    bool ok=running_&&enabled_&&!stop_&&!codeTicket_;
+    if(ok){codeTicket_=ticket;codeUnit_=unit;parkedUntil_=until;}
+    pthread_mutex_unlock(&lock_);
+    return ok;
+}
+bool Monitor::readOne(){
+    pthread_mutex_lock(&lock_);
+    if(!enabled_||stop_||!codeTicket_){pthread_mutex_unlock(&lock_);return false;}
+    unsigned ticket=codeTicket_,generation=generation_;
+    int unit=codeUnit_;
+    bool parked=monotonic_ms()<parkedUntil_;
+    pthread_mutex_unlock(&lock_);
+    FaultResult output;
+    if(parked){
+        // UDS ReadDTCInformation, by status mask. One explicit request per
+        // unit. No clearing, programming, session changes or vehicle writes.
+        const uint8_t query[]={0x19,0x02,0x0d};
+        uint8_t bytes[4090];size_t length=0;
+        auto rc=bus_.request(units[unit].address,query,sizeof query,bytes,sizeof bytes,&length,1800);
+        if(rc==Bus::kOk&&!output.decode(bytes,length)){
+            output=FaultResult();rc=Bus::kMalformed;
+        }
+        output.status=uint8_t(rc);output.via=uint8_t(bus_.last_via());
+    }else output.status=Bus::kNotParked;
+    output.ticket=ticket;output.unit=uint8_t(unit);output.at=monotonic_ms();
+    pthread_mutex_lock(&lock_);
+    if(generation==generation_&&ticket==codeTicket_){
+        codeTicket_=0;lastScan_=output;
+    }
+    pthread_mutex_unlock(&lock_);
+    return true;
+}
 void Monitor::loop(){
     using R=BusReadings;
-    const int interval[R::Count]={3500,1800,1800,10000,7500,30000,30000,30000,30000};
+    const int interval[R::Count]={3500,1800,1800,10000,7500,30000,30000,30000,30000,10000,60000,2300};
     uint64_t due[R::Count]={};
     int failures=0;
     unsigned generation=0;
@@ -49,22 +85,29 @@ void Monitor::loop(){
         pthread_mutex_lock(&lock_);
         bool enabled=enabled_;
         unsigned next=generation_;
+        const bool view=monotonic_ms()<rateUntil_;
+        unsigned rate=view?rate_:0;
+        const bool body=view&&bodyView_;
         pthread_mutex_unlock(&lock_);
         if(!enabled){waitMs(100);continue;}
+        // The same worker serialises manual reads with paired telemetry.
+        // Only check between complete readings, never between volts/amps.
+        if(readOne()){if(!waitMs(180))return;continue;}
         if(next!=generation){
             generation=next;failures=0;memset(due,0,sizeof due);
         }
         uint64_t now=monotonic_ms();
         int i=-1;
         for(int k=0;k<R::Count;++k){
-            if(k==R::Current || due[k]>now)continue;
+            if(k==R::Current||due[k]>now||(k==R::Access&&!body))continue;
             if(i<0||due[k]<due[i])i=k;
         }
-        if(i<0){waitMs(100);continue;}
+        if(i<0){waitMs(rate?25:100);continue;}
         // Voltage and current are one sample. No unrelated requests in between.
         for(int j=i;j<=i+(i==R::Voltage?1:0);++j){
             pthread_mutex_lock(&lock_);
-            bool send=enabled_&&!stop_&&generation==generation_;
+            bool send=enabled_&&!stop_&&generation==generation_&&
+                      (j!=R::Access||(bodyView_&&monotonic_ms()<rateUntil_));
             pthread_mutex_unlock(&lock_);
             if(!send)break;
             unsigned did=R::did(j);
@@ -83,7 +126,11 @@ void Monitor::loop(){
             else if(rc==Bus::kOk)failures=0;
             if(offline||failures>=3)readings_=BusReadings();
             pthread_mutex_unlock(&lock_);
-            due[i]=now+(ok?interval[i]:60000);
+            // A single pair stays serial. Leave the existing 80 ms gap
+            // between requests and the 220 ms quiet period after each pair.
+            // Never accelerate tyre or cell diagnostics, timeouts or retries.
+            int delay=i==R::Voltage&&rate?(rate==1?875:410):interval[i];
+            due[i]=now+(ok?delay:60000);
             if(rc==Bus::kNoChannel)return;
             if(!ok){
                 // Unsupported identifiers and unavailable gateways get a quiet

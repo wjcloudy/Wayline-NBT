@@ -45,4 +45,4 @@ for version in v0.57.4 v0.43.0; do
     make -s -j4 -C "$mgr" NBT_SDK_DIR="$sdk" "$mgr/build/nbt-verify"
     bash tests/manager.sh "$mgr" release
 done
-echo 'Verified both editions against both Manager tags'
+echo 'Checked the single Wayline build against both Manager tags'

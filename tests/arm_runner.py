@@ -88,7 +88,7 @@ with tempfile.TemporaryDirectory(dir=pack.parent) as d:
             time.sleep(1.2)
             enter();time.sleep(1.1)
             content=(folder/'page').read_text()
-            btn(2)
+            btn(2);btn(2)
             assert proc.wait(7)==0
             saved=(data/'settings.bin').read_bytes()
             assert len(saved)==12 and saved[:4]==b'WLS1' and saved[5]==1 and not saved[7]&8

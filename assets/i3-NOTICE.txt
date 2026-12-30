@@ -1,0 +1,21 @@
+BMW i3 studio models and rendered views
+
+The starting geometry and its textures came from the owner's bmw-i3.zip.
+The archive has no credit file. The matching model listing by title,
+triangle count and publication timestamp is credited here.
+
+"Bmw I3" by MattDoesBlender
+https://sketchfab.com/3d-models/bmw-i3-1f1cddd0c46e4ea4a54e703c8a9f2e6b
+Listed under Creative Commons Attribution
+https://creativecommons.org/licenses/by/4.0/
+
+Wayline changes include the facelift front shell and intake, curved lamp and
+surround meshes with materials from the Wayline illustration, right hand drive
+cabin, blue paint, black sills, rear glass and light guides, blank black
+plates, wheel and tyre assemblies, sport option and camera rig.
+The battery and drivetrain are separately modelled illustrations. The diagrams
+do not identify individual cell or module readings.
+
+These are unofficial visualisations for a private car project. Verify the
+source archive, applicable licence and rights to textures and badges before
+redistributing the model or its renders. No BMW affiliation or endorsement.

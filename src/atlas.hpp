@@ -126,6 +126,7 @@ struct Place {
 struct Nearby {
     double dist;
     Place place;
+    unsigned pins;
 };
 class Chargers {
     Place* sites_=nullptr;
@@ -176,13 +177,32 @@ public:
             const Place& s=sites_[i];
             if(ccsOnly&&!(s.flags&1))continue;
             double dx=(s.p.lon-p.lon)*scale,dy=s.p.lat-p.lat,dsq=(dx*dx+dy*dy)*.111195*.111195;
-            if(n==size&&dsq>list[n-1].dist*list[n-1].dist)continue;
+            if(n==size&&dsq>(list[n-1].dist+38)*(list[n-1].dist+38))continue;
+            // An operator may list individual pedestals within one forecourt.
+            // Group close, otherwise identical pins, keeping a real, nearest
+            // coordinate. Never combine different plug, rating or access data.
             double d=sqrt(dsq);
+            unsigned pins=1;
+            for(int j=0;j<n;++j){
+                const auto& a=list[j].place;
+                if(fabs(list[j].dist-d)>38||s.kw!=a.kw||a.flags!=s.flags||
+                   strcmp(a.name,s.name)||s.p.metres(a.p)>38)continue;
+                if(d>=list[j].dist){
+                    ++list[j].pins;
+                    pins=0;
+                }else{
+                    pins=list[j].pins+1;
+                    for(int k=j;k<n-1;k++)list[k]=list[k+1];
+                    --n;
+                }
+                break;
+            }
+            if(!pins)continue;
             int pos=0;while(pos<n&&list[pos].dist<=d)pos++;
             if(pos>=size)continue;
             if(n<size)++n;
             for(int k=n-1;k>pos;--k)list[k]=list[k-1];
-            list[pos]={d,s};
+            list[pos]={d,s,pins};
         }
         return n;
     }

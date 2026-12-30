@@ -32,7 +32,9 @@ def write_trip(folder,age):
 
 def exercise(folder,age):
     write_trip(folder,age)
-    with run(folder,demo=False,files=folder) as dial:
+    # Older WLS1 routes can carry the optional CDS battery confirmation.
+    # The production service + actual SME source is tested in service.py.
+    with run(folder,"--legacy-cds",demo=False,files=folder) as dial:
         def car(seq):
             dial.report(folder,"driving.speedActual",0,seq)
             dial.report(folder,"navigation.GPSPosition",'{"latitude":51.509122,"longitude":-0.261426}',seq)
@@ -49,7 +51,7 @@ def exercise(folder,age):
             assert (folder/"settings.bin").read_bytes()[7]&16
             second=dial.shot("via-charge",2,.92)
             assert first.crop((910,330,1320,390)).tobytes()!=second.crop((910,330,1320,390)).tobytes()
-        dial.turn(3)
+        dial.choose(4,10)
         return dial.shot("saved-plan" if age else "charge-plan",5,.65)
 
 

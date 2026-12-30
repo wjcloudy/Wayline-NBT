@@ -10,6 +10,7 @@ import androidx.car.app.model.*;
 import androidx.car.app.navigation.*;
 import androidx.car.app.navigation.model.*;
 import androidx.car.app.testing.*;
+import androidx.car.app.testing.navigation.TestNavigationManager;
 import androidx.lifecycle.Lifecycle;
 import org.json.*;
 import org.junit.*;
@@ -32,6 +33,34 @@ public class CarSessionTest {
         Drive.active=null;Drive.snapshot="";
     }
     @After public void clear(){Drive.active=null;Drive.snapshot="";}
+    @Test public void carLauncherResolvesExactlyOneProjectedNavigationApp()throws Exception{
+        PackageManager pm=app.getPackageManager();
+        Intent request=new Intent("androidx.car.app.CarAppService")
+                .addCategory("androidx.car.app.category.NAVIGATION").setPackage(app.getPackageName());
+        List<ResolveInfo> handlers=pm.queryIntentServices(request,PackageManager.GET_META_DATA);
+        assertEquals(1,handlers.size());
+        ServiceInfo link=handlers.get(0).serviceInfo;
+        assertTrue(link.exported);
+        assertEquals(AutoService.class.getName(),link.name);
+        assertEquals("Wayline Auto",link.loadLabel(pm).toString());
+        assertNotNull(link.loadIcon(pm));
+        ApplicationInfo info=pm.getApplicationInfo(app.getPackageName(),PackageManager.GET_META_DATA);
+        int desc=info.metaData.getInt("com.google.android.gms.car.application");
+        assertEquals(R.xml.automotive_app_desc,desc);
+        boolean template=false;
+        try(android.content.res.XmlResourceParser xml=app.getResources().getXml(desc)){
+            while(xml.next()!=org.xmlpull.v1.XmlPullParser.END_DOCUMENT)
+                if(xml.getEventType()==org.xmlpull.v1.XmlPullParser.START_TAG&&"uses".equals(xml.getName()))
+                    template|="template".equals(xml.getAttributeValue(null,"name"));
+        }
+        assertTrue(template);
+        assertNotNull(pm.getLaunchIntentForPackage(app.getPackageName()));
+        assertFalse(HeadUnitFeed.enabled(app));
+        AutoHome first=new AutoHome(host,null);
+        Row live=(Row)((ListTemplate)first.onGetTemplate()).getSingleList().getItems().get(0);
+        assertEquals("Live i3",live.getTitle().toString());assertNotNull(live.getOnClickDelegate());
+        assertEquals(Action.BACK,((PaneTemplate)new AutoCockpit(first).onGetTemplate()).getHeaderAction());
+    }
     @Test public void productionHostValidationIsPresent(){
         String[] hosts=app.getResources().getStringArray(R.array.wayline_auto_hosts);
         assertEquals(3,hosts.length);
@@ -55,6 +84,24 @@ public class CarSessionTest {
             .put("drivingSide","left").put("road","A40").put("metres",586).put("roundExit",2).put("minutes",25)
             .put("arrival",34.4).put("soc",67.3).put("live",true).put("batteryKnown",true).put("miles",14)
             .put("valid",true).put("positionFresh",true).put("speedFresh",true).put("gpsAccuracy",5).put("reserve",12).put("tripId","test").put("routeVersion",5);
+    }
+    @Test public void sharedStopUsesTheNextChargerAndRejectsAmbiguousOrOldTrips()throws Exception{
+        JSONObject s=road().put("external",true).put("legShared",true);
+        assertTrue(AutoCockpit.Snapshot.sharedTrip(s).contains("Oxford"));
+        for(String key:new String[]{"valid","positionFresh","live","batteryKnown","legShared","external"}){
+            s.put(key,false);assertEquals(key,"",AutoCockpit.Snapshot.sharedTrip(s));s.put(key,true);
+        }
+        for(String key:new String[]{"review","editing","mapsPending","simulation"}){
+            s.put(key,true);assertEquals(key,"",AutoCockpit.Snapshot.sharedTrip(s));s.put(key,false);
+        }
+        JSONObject stop=new JSONObject().put("name","Oxford Services").put("distance",7.2).put("arrival",18.9);
+        JSONObject plan=new JSONObject().put("possible",true).put("active",true).put("finalPct",29)
+                .put("rows",new JSONArray().put(stop));
+        s.put("plan",plan);
+        String leg=AutoCockpit.Snapshot.sharedTrip(s);
+        assertTrue(leg,leg.contains("Oxford Services")&&leg.contains("18%")&&!leg.contains("29%"));
+        plan.put("active",false);assertEquals("",AutoCockpit.Snapshot.sharedTrip(s));
+        plan.put("active",true);stop.put("arrival",-3);assertEquals("",AutoCockpit.Snapshot.sharedTrip(s));
     }
     @Test public void delayedHeadUnitPowerMustFallWithinTheStationaryWindow(){
         ChargeDetection detector=new ChargeDetection();
@@ -150,6 +197,74 @@ public class CarSessionTest {
         trip.put("positionFresh",false);g=new AutoGuidance(trip,null);
         assertFalse(g.usable);assertTrue(g.info.isLoading());assertTrue(g.trip.isLoading());
     }
+    @Test public void liveI3KeepsFocusWhileDrivingAndWhenAnotherNavigatorTakesOver()throws Exception{
+        SystemClock.sleep(90000);
+        NbtLink.prefs(app).edit().putString("bssid","02:01:02:03:04:05").apply();
+        HeadUnitFeed.configure(app,true,false);
+        AutoService.NavigationSession session=new AutoService.NavigationSession();
+        SessionController control=new SessionController(session,host,new Intent(Intent.ACTION_MAIN));
+        control.moveToState(Lifecycle.State.RESUMED);
+        try{
+            int token=HeadUnitFeed.generation();
+            ScreenManager stack=host.getCarService(ScreenManager.class);
+            AutoHome home=(AutoHome)stack.getTop();
+            JSONObject shared=road().put("external",true).put("speed",65).put("speedFresh",true);
+            home.update(shared,null);
+            PaneTemplate opened=(PaneTemplate)home.onGetTemplate();
+            assertEquals("Live i3",opened.getTitle().toString());
+            assertNull(opened.getHeaderAction());
+            assertEquals("Navigate",opened.getActionStrip().getActions().get(0).getTitle().toString());
+            assertNotNull(opened.getActionStrip().getActions().get(0).getOnClickDelegate());
+            home.navigate();
+            ListTemplate navigation=(ListTemplate)stack.getTop().onGetTemplate();
+            assertEquals("Navigate",navigation.getTitle().toString());
+            assertEquals(Action.BACK,navigation.getHeaderAction());
+            stack.pop();assertSame(home,stack.getTop());
+            session.onStopNavigation();
+            List<String> stable=Arrays.asList("Battery and range","Energy","Trip and conditions");
+            for(int i=0;i<25;i++){
+                SystemClock.sleep(2000);
+                long stamp=1798477750L+i;
+                String page=HuReadingTest.page().replace("1798477750 ",stamp+" ").replace(" S 673 "," S "+(673-i)+" ");
+                if(i%2==0)page=page.replace(" 1113 "," -410 ");
+                HuReading h=HuReading.parse(page,stamp,SystemClock.elapsedRealtime());
+                assertNotNull(h);
+                HeadUnitFeed.complete(token,h,null);
+                home.update(shared,null);
+                PaneTemplate screen=(PaneTemplate)home.onGetTemplate();
+                assertEquals("Live i3",screen.getTitle().toString());
+                Pane pane=screen.getPane();
+                assertEquals(stable.size(),pane.getRows().size());
+                assertEquals(2,pane.getActions().size());
+                assertNotNull(pane.getImage());
+                for(int j=0;j<stable.size();j++)assertEquals(stable.get(j),pane.getRows().get(j).getTitle().toString());
+                assertTrue(pane.getRows().get(0).getTexts().get(0).toString().contains(HuReading.fmt(h.soc,"%.1f%%")));
+                String power=pane.getRows().get(1).getTexts().get(0).toString();
+                assertTrue(power,power.contains(i%2==0?"15.1 kW out":"41.1 kW in"));
+                assertFalse(power.contains("charging"));
+                assertNull(Drive.active);
+                assertSame(home,stack.getTop());
+                assertEquals(1,stack.getStackSize());
+                if(i==11)control.moveToState(Lifecycle.State.CREATED);
+                if(i==12)control.moveToState(Lifecycle.State.RESUMED);
+                assertEquals(token,HeadUnitFeed.generation());
+            }
+            SystemClock.sleep(HuReading.LINK_MS);
+            Pane gone=((PaneTemplate)home.onGetTemplate()).getPane();
+            for(int i=0;i<stable.size();i++){
+                Row r=gone.getRows().get(i);
+                assertEquals(stable.get(i),r.getTitle().toString());
+                assertFalse(r.getTexts().toString().contains("kW"));
+                assertFalse(r.getTexts().toString().contains(" mi"));
+                assertFalse(r.getTexts().toString().contains("°C"));
+                assertFalse(r.getTexts().toString().contains("%"));
+            }
+            assertSame(home,stack.getTop());
+            assertEquals(0,((TestNavigationManager)host.getCarService(NavigationManager.class)).getNavigationStartedCount());
+        }finally{control.moveToState(Lifecycle.State.DESTROYED);}
+        assertNull(HeadUnitFeed.current());
+    }
+
     @Test public void projectedSessionAloneKeepsTheFeedWithoutAHandsetScreenOrRoute(){
         // Inject at the Companion delivery boundary with the looper paused. No network calls.
         SystemClock.sleep(30000);
@@ -170,7 +285,8 @@ public class CarSessionTest {
             AutoHome home=(AutoHome)host.getCarService(ScreenManager.class).getTop();
             ListTemplate projected=(ListTemplate)new AutoHome.Options(home).onGetTemplate();
             Row battery=(Row)projected.getSingleList().getItems().get(0);
-            assertTrue(battery.getTitle().toString().contains("67.3%"));
+            assertEquals("BMW i3  ·  Battery",battery.getTitle().toString());
+            assertTrue(battery.getTexts().get(0).toString().contains("67.3%"));
             assertTrue(battery.getTexts().get(0).toString().contains("8.0 °C"));
             // Another valid page can arrive after leaving the handset view.
             String later=HuReadingTest.page().replace(" S 673 "," S 674 ").replace("1798477750 ","1798477751 ");

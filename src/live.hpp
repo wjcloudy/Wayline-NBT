@@ -86,7 +86,63 @@ struct Fix {
     }
     bool valid(uint64_t now)const{return at&&now>=at&&now-at<8000&&std::isfinite(lon)&&std::isfinite(lat);}
 };
+// Optional additional read-only CDS fields. Keep these out of all safety
+// interlocks, range prediction, phone export, the power history and logs.
+struct DriveInputs {
+    enum Door {Driver,Passenger,DriverRear,PassengerRear,Boot,Bonnet,DoorCount};
+    bool enabled=false;
+    double pedal=NAN,brake=NAN,doors[DoorCount]={NAN,NAN,NAN,NAN,NAN,NAN};
+    uint64_t polled=0;
+    // NBT sends small flat JSON records. Accept arbitrary key order but
+    // never salvage part of a malformed, repeated or unexpected object.
+    static bool object(const char* p,const char* name,const char* const keys[],
+                       int n,double* out){
+        if(!p||n<1||n>4||!Fix::token(p,"{")||!Fix::token(p,name)||
+           !Fix::token(p,":")||!Fix::token(p,"{"))return false;
+        unsigned seen=0;
+        for(int i=0;i<n;i++){
+            int j=0;
+            while(j<n&&!Fix::token(p,keys[j]))++j;
+            if(j==n||(seen&(1u<<j))||!Fix::token(p,":")||!Fix::number(p,out[j],65535)||
+                    out[j]<0||floor(out[j])!=out[j])return false;
+            seen|=1u<<j;
+            if(i+1<n&&!Fix::token(p,","))return false;
+        }
+        return Fix::token(p,"}")&&Fix::token(p,"}")&&!*Reading::trim(p);
+    }
+    template<class Source> void read(Source& src,uint64_t now){
+        if(!enabled)return;
+        char b[232]={};
+        uint64_t sequence=0;
+        static const char* const pedalKeys[]={"\"position\"","\"ecoPosition\""};
+        double a[4]={};
+        pedal=brake=NAN;
+        if(src.read("driving.acceleratorPedal",b,sizeof b,&sequence)&&
+           object(b,"\"acceleratorPedal\"",pedalKeys,2,a)&&a[0]<=100)pedal=a[0];
+        if(src.read("driving.brakeContact",b,sizeof b,&sequence)){
+            double v=Reading::parse(b,"brakeContact",0,100);
+            if(std::isfinite(v)&&floor(v)==v)brake=v;
+        }
+        // Door and bonnet readings arrive via a separate, foreground-only
+        // body-module read, leaving room for the BMW navigation destination.
+        polled=now;
+    }
+    bool fresh(uint64_t now)const{return enabled&&polled&&now>=polled&&now-polled<1300;}
+    int openCount()const{
+        int n=0;for(double d:doors)n+=d==1.;return n;
+    }
+    int knownCount()const{
+        int n=0;for(double d:doors)n+=std::isfinite(d);return n;
+    }
+    const char* summary()const{
+        if(openCount()>1)return "Multiple open";
+        const char* name[]={"Driver open","Passenger open","Rear driver open","Rear pass. open","Boot open","Bonnet open"};
+        for(int i=0;i<DoorCount;i++)if(doors[i]==1)return name[i];
+        return knownCount()==DoorCount?"All closed":knownCount()?"Partial data":"No reading";
+    }
+};
 struct Car {
+    DriveInputs inputs;
     enum Field {Range,Reported,Outside,Cabin,Odometer,Speed,HeatDriver,SetDriver,FieldCount};
     Reading fields[FieldCount];
     Fix gps,destination;
@@ -144,6 +200,7 @@ struct Car {
         uint64_t previous=fields[Speed].seq;
         if(!std::isfinite(speed(now))||!polled||now-polled>=1800)stationaryFix=0;
         for(int i=0;i<FieldCount;++i){
+            if(inputs.enabled&&(i==Reported||i==Odometer))continue;
             if(minimal&&i!=Speed&&i!=Outside&&!(exportEv&&(i==Reported||i==Range)))continue;
             char buf[208]={};uint64_t seq=0;
             bool ok=src.read(names[i],buf,sizeof buf,&seq);
@@ -155,7 +212,7 @@ struct Car {
                 }
             }else{
                 fields[i].receive(ok?buf:nullptr,names[i],lo[i],hi[i],seq,now);
-                if(i>=HeatDriver&&fields[i].value!=floor(fields[i].value))fields[i].value=NAN;
+                if(i==HeatDriver&&fields[i].value!=floor(fields[i].value))fields[i].value=NAN;
             }
         }
         if(polled&&previous!=fields[Speed].seq&&std::isfinite(speed(now)))heartbeat=now;

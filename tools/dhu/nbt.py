@@ -61,7 +61,10 @@ def response(did):
             0xdd68: struct.pack(">H", 36924),
             0xdd69: struct.pack(">i", current if charging else (-4095 if speed else -146)),
             0xddc0: struct.pack(">hhh", 1925, 2115, 2020),
-            0xddbf: struct.pack(">HH", 3836, 3851)}
+            0xddbf: struct.pack(">HH", 3836, 3851),
+            0xd10d: struct.pack(">II", 48123, 48123),
+            0xd111: struct.pack(">6H", 1560, 2170, 0, 65535, 16700, 96),
+            0xdcdd: bytes(12)}
     if did in data:
         return data[did]
     wheel = did-0xdc98
@@ -79,7 +82,7 @@ def vehicle(bus):
             continue
         op, ecu, seq, timeout = struct.unpack_from("<BBHH", q)
         did = int.from_bytes(q[7:9], "big")
-        if op != 1 or len(q) != 9 or q[6] != 0x22 or ecu != (0x29 if did < 0xdd00 else 0x07):
+        if op != 1 or len(q) != 9 or q[6] != 0x22 or ecu != (0x56 if did == 0xdcdd else 0x60 if did in (0xd10d, 0xd111) else 0x29 if did < 0xdd00 else 0x07):
             raise ValueError("Unexpected request in local test bus")
         requested.add(did)
         bus.send(struct.pack("<BBHBB", 0x81, ecu, seq, 0, 1)+b"\x62"+q[7:]+response(did))
@@ -154,7 +157,7 @@ def run(root):
         # Only the synthetic, parked SDK screen receives these keys.
         key("o")
         key("Return")
-        wait_until(lambda: len(requested) == 9)
+        wait_until(lambda: len(requested) >= 11)
         for _ in range(3):
             key("Up")
         key("Return")
