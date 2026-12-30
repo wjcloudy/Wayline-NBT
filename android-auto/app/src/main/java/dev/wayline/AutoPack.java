@@ -26,7 +26,10 @@ final class AutoPack {
         List<File> staging=new ArrayList<>(),old=new ArrayList<>();
         SharedPreferences.Editor edit=prefs(c).edit();
         long needed=16*1024*1024;
-        for(NbtPack.Part p:pack.files)needed+=p.size;
+        for(NbtPack.Part p:pack.files){
+            if("uk.wlg".equals(p.name))throw new IOException("iDrive routing only");
+            needed+=p.size;
+        }
         // Require current free space. Never ask Android to evict other applications' caches.
         if(new android.os.StatFs(root.getAbsolutePath()).getAvailableBytes()<needed)throw new IOException("No space for map");
         boolean committed=false;

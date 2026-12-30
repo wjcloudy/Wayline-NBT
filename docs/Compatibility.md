@@ -1,8 +1,8 @@
 # NBT EVO compatibility and vehicle data
 
-For **Wayline 0.5.6** use a Manager that grants bridge **1.26**. Package sequence 17 is a single update with the same Wayline identity. The [0.57.4 verifier](https://github.com/NBTFoundry/manager/releases/tag/v0.57.4) accepted the signed app and capability requests locally. Manager [0.43.0](https://github.com/NBTFoundry/manager/releases/tag/v0.43.0) only provides bridge 1.23 and correctly refused this build. Prior Core and Full choices belong to [0.5.3](https://github.com/wjcloudy/Wayline-NBT/tree/v0.5.3). The map release, NBTevo_P software line and model year do not by themselves establish compatibility.
+For **Wayline 0.5.7** use a Manager that grants bridge **1.26**. Package sequence 18 is a single update with the same Wayline identity. The [0.57.4 verifier](https://github.com/NBTFoundry/manager/releases/tag/v0.57.4) accepted the signed app and capability requests locally. Manager [0.43.0](https://github.com/NBTFoundry/manager/releases/tag/v0.43.0) only provides bridge 1.23 and correctly refused this build. Prior Core and Full choices belong to [0.5.3](https://github.com/wjcloudy/Wayline-NBT/tree/v0.5.3). The map release, NBTevo_P software line and model year do not by themselves establish compatibility.
 
-Open [Drive.md](Drive.md) for the current installation and defaults. Show, controller and runner are mandatory. The signed manifest requests optional status, files, car-data, diag, companion, service, number-keys and receive-only MOST. Missing access limits the affected features. The app asks for no diagnostic writes, ECU control or fault clearing.
+Open [Drive.md](Drive.md) for the current installation and defaults. Show, controller and runner are mandatory. The signed manifest requests optional status, files, car-data, diag, companion, service, number-keys, live-settings and receive-only MOST. Missing access limits the affected features. The app asks for no diagnostic writes, ECU control or fault clearing.
 
 ## What the car may supply
 
@@ -12,14 +12,14 @@ The [Manager signal catalogue](https://github.com/NBTFoundry/manager/blob/main/d
 | --- | --- |
 | driving.displayRangeElectricVehicle | BMW's available range, kept separate from route and reserve estimates |
 | sensors.temperatureExterior and sensors.temperatureInterior | Outside conditions, efficiency model and Cabin |
-| driving.speedActual | Fresh stop at startup, session detection, observed speed bands, parked entry checks |
+| driving.speedActual | Fresh heartbeat for startup and recovery, session detection, observed speed bands, parked entry checks |
 | navigation.GPSPosition and navigation.finalDestination | Vehicle location and destination if supplied by BMW. This is independent of Google Maps on the phone |
 | climate.driverSettings and climate.seatHeatDriver | Climate target and driver seat heating in the cabin view |
 | driving.acceleratorPedal and driving.brakeContact | Drive inputs and brake indication when fresh |
 
 ### Direct readings
 
-With Manager grants, local monitoring starts at the first fresh stationary heartbeat unless switched off. The old generic hybrid percentage and odometer subscriptions are absent from this signed profile. Direct readings take precedence over earlier imported values. The door query requires a relevant screen. Manual diagnostic scans require a separate parked action.
+With Manager grants, local monitoring starts at the first fresh speed heartbeat unless switched off. The old generic hybrid percentage and odometer subscriptions are absent from this signed profile. Direct readings take precedence over earlier imported values. The door query requires a relevant screen. Manual diagnostic scans require a separate parked action.
 
 | ECU | Identifier | Native use |
 | --- | --- | --- |
@@ -37,13 +37,15 @@ The charger trace starts after at least three valid positive samples covering te
 
 ### Background operation and temperature learning
 
-The [service bridge](https://github.com/NBTFoundry/manager/blob/main/docs/service-bridge.md) can give one Wayline service the data connections while its screen is closed. The service continues the charge history, observed trip and temperature bins while the head unit is awake, monitoring is enabled and readings keep arriving. Opening a different BMW view can leave it running. A Manager stop, restart, update or vehicle sleep can end it. The app issues no keep-awake request. Without a service grant the foreground process owns the readings and they stop on exit.
+The [service bridge](https://github.com/NBTFoundry/manager/blob/main/docs/service-bridge.md) can give one Wayline service the data connections while its screen is closed. The service continues the charge history, observed trip and temperature bins while the head unit is awake, background readings and monitoring are enabled and readings keep arriving. Opening a different BMW view can leave it running. A Manager stop, restart, update or vehicle sleep can end it. The app issues no keep-awake request. Without a service grant the foreground process owns the readings and they stop on exit. **Start with the car** requests service startup. Background sampling never switches on Companion sharing or fault scans.
 
-The app bins matched power and speed by outside temperature and by 5–29, 30–49, 50–64 and 65–100 mph. Below five miles of data, a bin shows no efficiency. An effect estimate requires at least 20 miles in both the selected bin and the 15–19 °C reference at the same speed. The adjustment is weighted by coverage and bounded. A phone forecast already accounting for weather takes precedence. The comparison shows an association. Wind, tyres, heating, traffic and terrain can still change the result. Aggregate bins survive restarts. The recent trace and moving trip belong to the current service session.
+Training stores measured distance and net pack energy in 19 speed columns from 5 to 100 mph and 22 outside-temperature rows. Interior steps are 5 mph and 2 °C, with pooled cold and hot ends. A bin needs 5 miles for efficiency. The fine adjustment compares at least 20 miles in that bin and in the 16–17 °C row at the same speed. The older 8 × 4 observations are retained for broader estimates with a 15–19 °C reference. Historical data cannot reconstruct the fine chart. Cell temperature is a condition, not an independent second penalty. Phone forecasts that include weather take precedence. Actual heating, wind, traffic and terrain vary. Only aggregates survive a service restart.
 
 ### Map, display and driver controls
 
 The perspective camera follows the route on a projected ground plane. OpenGL ES 2 projects the ground texture when available. CPU workers prepare the road tiles and the interface. A software perspective path covers unsupported shader paths. This is an angled road map without building geometry. The lane panel uses route-provided indications near a junction. It cannot see which lane the car actually occupies. Road markings and signs take precedence.
+
+**BMW position is independent of turn instructions.** The [Manager data catalogue](https://github.com/NBTFoundry/manager/blob/main/docs/car-data-properties.tsv) includes navigation position and a final destination, plus a guidance status and information to the destination. Its guidance-info name alone does not establish a usable manoeuvre schema for this firmware. This app reads the two former inputs only. It derives prompts from phone route data or the optional [UK routing graph](Maps.md). A BMW destination can differ from the exact entrance. There is no OEM next-turn feed, lane detection or automatic transfer of Google Maps directions in this build.
 
 The app adapts when its render surface becomes narrow. The [documented host interface](https://github.com/NBTFoundry/manager/blob/main/docs/head-unit-interfaces.md) does not give this module a dependable global iDrive split-screen state. **Left 2/3** leaves the right side blank on a full surface. Coexistence with an actual BMW widget needs verification. The controller path follows the [i3 manual](https://firstev.de/wp-content/uploads/2024/10/i3-2021-betriebsanleitung.pdf#page=42) and [Manager controller API](https://github.com/NBTFoundry/manager/blob/main/docs/app-bridge.md#4-controller-input). The touch surface on some knobs is separate from rotation, tilt and press. Handwriting and steering-wheel voice input have not been implemented.
 

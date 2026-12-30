@@ -1,6 +1,6 @@
 # Wayline cockpit for the BMW i3
 
-For the current packages and actual startup behaviour use [Drive.md](Drive.md). NBT 0.5.6 automatically reads locally after a fresh stationary heartbeat with Manager access. A saved Off persists. Phone sharing and automatic startup in Manager remain separate. Android 0.81 combines the phone companion and projected app.
+For the current packages and actual startup behaviour use [Drive.md](Drive.md). NBT 0.5.7 automatically reads locally after a fresh speed heartbeat with Manager access. A saved Off persists. Phone sharing and automatic startup in Manager remain separate. Android 0.82 combines the phone companion and projected app.
 
 This is the design and engineering plan. The test report and release notes record which parts have shipped and which ones still need an in-car check.
 
@@ -33,9 +33,9 @@ Use Wayline for the everyday trip from the driver's seat. Start with the state o
 ## 2. One controller model
 
 * Turn to move the highlight. On a dial-controlled view the caption names the active function, such as zoom, rotate or adjust. No action fires from a highlight alone.
-* Tilt left for All pages. On the spelling wheel with entered text, left deletes one character. BACK dismisses text entry in one action.
-* In All pages, left and right jump groups. Up and down change row. Press opens the highlighted destination. The dot marks the page you came from. BACK cancels.
-* BACK returns one level or cancels an edit. At the root it opens All pages. MENU leaves Wayline. MAP returns to guidance. NAV opens destinations. MEDIA opens music or switches to sources. COM opens Phone link and OPTION opens settings when Foundry forwards these keys.
+* Jog up from any page to focus the top tabs. Turn and press to open. Turning past the left edge at Car opens All pages. Down returns focus unchanged. Delete text using the detent before A or 0.
+* MENU opens All pages. Turn through items, Right changes group, and Down advances towards Minimise. Press opens the highlighted item. The dot marks the page you came from.
+* Left and BACK always cancel or return a level. At the start page both show a MENU hint. MENU in All pages minimises. MAP returns to guidance. NAV opens destinations. MEDIA opens Music when enabled. COM opens Phone link, and OPTION opens contextual settings when Foundry forwards these keys.
 * Keep input responsive throughout the glide. Changing direction must retarget immediately. Use a short, continuous transition with no blank frame, bounce or automatic spinning. Stop expensive animation when it is hidden or finished.
 
 ## 3. Pages and priorities
@@ -45,11 +45,11 @@ Use Wayline for the everyday trip from the driver's seat. Start with the state o
 | Car | Vehicle and home | Tyres | Cabin | Trip data |
 | Navigation | Journey | Overview | Places | Chargers |
 | Energy | Battery | Charging | Energy plan | Efficiency |
-| More | Phone link | Music | Settings | How to use |
+| More | Phone link | Music | Settings | Diagnostics |
 
 1. **Vehicle and 3D inspection.** Preserve the illustrated front and side view and add a genuinely modelled i3. Orbit with the knob, reveal the underfloor battery and rear drive unit, then inspect each wheel with its own pressure and temperature. Use a fixed ground plane and round wheels. Pair a stable vehicle view with useful glance information or a configured startup screen. Keep the flat tyre diagram for simultaneous comparison.
 2. **Power and charging.** Make net measured pack power visible in 3D. Energy travels towards the pack for positive current and away for negative current. Mark unknown or idle states, never infer torque, individual module health, charger power at the wall or a specific auxiliary load from one number. Keep the time graph, temperature range, cell spread and energy added. Let the owner enter a tariff and see a clearly labelled estimate.
-3. **Journey.** Preserve arrow-first 3D guidance, lane recommendations and 2D overview. Provide local favourites, offline postcode search and stored routes. Show phone-dependent actions at the point of use. Check arriving charge, reserve and a return journey assumption. Keep traffic and availability time-limited. Never treat a straight line to an offline pin as a road route.
+3. **Journey.** Preserve arrow-first 3D guidance, lane recommendations and 2D overview. Provide local favourites, offline postcode search and stored routes. Show phone-dependent actions at the point of use. Check arriving charge, reserve and a return journey assumption. Keep traffic and availability time-limited. Never treat a straight line to an offline pin as a road route. The current native build offers experimental phone-first routing with a UK offline fallback. See [Maps.md](Maps.md) for limits.
 4. **Comfort and learning.** Surface outside and cabin temperatures, seat heat and the reported set point. Summarise consumption and regeneration. Keep observed efficiency grouped by speed and outside temperature, showing the sample basis. Use missing values for stale sensors. Preserve monitoring separately from visible navigation where the installed Foundry version supports it.
 5. **Audio.** Keep the two choices the owner uses, BMW radio and YouTube Music. Leave audio routing to the car, including radio presets, Bluetooth and master volume. Show active phone controls, offer optional track details with explicit permission, and distinguish a key acknowledgement from actual playback. Wayline never claims to retune BMW or read its station.
 6. **Connections and help.** The on-screen guide and the parked checklist must explain the same steps. Show which part is ready, how to start a session, and how to return to the interrupted task.

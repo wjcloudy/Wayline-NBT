@@ -18,12 +18,12 @@ int main(int argc,char** argv){
     Controls c;
     c.edit(true);
     auto add=[&](int d){c.rotate(d);c.type(db,c.alphabet()[c.cursor]);};
-    add(-12);add(10);
+    add(-13);add(10);
     assert(!strcmp(c.query,"OY")&&c.digits);
-    c.type(db,0);assert(!c.digits&&c.alphabet()[c.cursor]=='Y');
+    add(-1);assert(!c.digits&&c.alphabet()[c.cursor]=='Y');
     add(-1);assert(!strcmp(c.query,"OX")&&c.digits);
-    add(1);add(0);assert(!c.digits);
-    add(3);assert(!strcmp(c.query,"OX11A")&&c.suggestions.count==5);
+    add(2);add(0);assert(!c.digits);
+    add(4);assert(!strcmp(c.query,"OX11A")&&c.suggestions.count==5);
     assert(c.shortlist()&&!strcmp(c.hits.items[1].label,"OX1 1AB"));
     c.mode=Controls::Keyboard;add(1);
     char buf[49];

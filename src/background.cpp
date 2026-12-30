@@ -70,10 +70,11 @@ void readTrace(const char* dir,const Reply& r,Sessions& log){
     free(buffer);
 }
 bool valid(const Reply& r){
-    if(r.automatic>1||r.consentError>1||(r.phoneMode==2&&r.automatic))return false;
+    if(!r.powerHealth.valid(r.when))return false;
+    if(!r.learning.valid()||r.automatic>1||r.consentError>1||(r.phoneMode==2&&r.automatic))return false;
     if(!r.peaks.power.valid(r.when)||!r.peaks.regen.valid(r.when))return false;
     if(!r.track.valid()||!r.codes.valid()||r.codes.at>r.when)return false;
-    if((r.sharing&&(!(r.shareUntil>r.when)||r.shareUntil-r.when>7200000))||r.sharing>1||r.phoneMode>2||(r.phoneMode==2&&(r.enabled||r.sharing))||!r.moving.valid()||!r.instance||r.nTail>8||r.status>8||!std::isfinite(r.kwh)||r.kwh<0||r.kwh>5000||
+    if(r.sharing>1||r.phoneMode>2||(r.phoneMode==2&&(r.enabled||r.sharing))||!r.moving.valid()||!r.instance||r.nTail>8||r.status>8||!std::isfinite(r.kwh)||r.kwh<0||r.kwh>5000||
        r.lastPositive>r.when||r.start>r.when||r.event[24]||!pointsOK(r.tail,r.nTail,r.when))return false;
     for(const auto& row:r.climate)for(auto& b:row){
         if(!std::isfinite(b.kwh)||!std::isfinite(b.miles)||b.miles<0||b.miles>1e7||
@@ -106,7 +107,7 @@ Sample visible(const Sample& s,uint64_t now){
     return out;
 }
 }
-bool localReadDefault(const char* dir,bool& error){
+static bool preference(const char* dir,const char* permission,bool& error){
     // Only a missing record represents a new installation. An unreadable
     // or corrupt override must never be interpreted as permission to poll.
     error=false;
@@ -125,11 +126,73 @@ bool localReadDefault(const char* dir,bool& error){
     }
     return value==allowed;
 }
-bool saveLocalReads(const char* dir,bool enabled){
+static bool storePreference(const char* dir,const char* permission,bool enabled){
     const uint32_t value=enabled?allowed:0;
     uint32_t checked=0;
     // Do not unlink a failed write. A missing record means first launch.
     return write(dir,permission,value)&&read(dir,permission,checked)&&checked==value;
+}
+bool localReadDefault(const char* dir,bool& error){return preference(dir,permission,error);}
+bool saveLocalReads(const char* dir,bool enabled){return storePreference(dir,permission,enabled);}
+
+void Learning::init(const char* dir){
+    bool error=false;
+    enabled=preference(dir,"training.wlb",error);settingError=error;
+}
+void Learning::set(const char* dir,Climate& p,bool on){
+    p.resetStep();
+    settingError=!storePreference(dir,"training.wlb",on);
+    enabled=on&&!settingError;
+    checkpoint(dir,p);
+    due=0;
+}
+bool Learning::checkpoint(const char* dir,Climate& p){
+    if(!p.dirty)return true;
+    saveError=!p.save(dir);
+    if(saveError)return false;
+    count=0;++revision;
+    return true;
+}
+void Learning::record(const char* dir,Climate& p,uint64_t now,const Sample& s,uint64_t last,double kph,double air){
+    // Breaking either end of the sample pair must not earn distance on
+    // resumption, including when the power timestamp hasn't advanced yet.
+    if(!enabled||!s.powerAt||FineGrid::band(kph/1.609344)<0||FineGrid::temp(air)<0||
+       !std::isfinite(s.pack.kw())||now<s.powerAt||now-s.powerAt>=5500)p.resetStep();
+    else if(s.powerAt!=last){
+        int cell=p.step(s.powerAt,kph,s.pack.kw(),air,s.tempAt?s.pack.temp:NAN,s.auxAt?s.aux:NAN);
+        if(cell>=0){
+            unsigned i=unsigned(cell)/FineGrid::Speeds,j=unsigned(cell)%FineGrid::Speeds;
+            unsigned k=0;
+            while(k<count&&(changes[k].row!=i||changes[k].column!=j))++k;
+            if(k<MaxChanges){
+                if(k==count)++count;
+                Change& c=changes[k];
+                c.row=i;c.column=j;c.bin=p.fine.bins[i][j];
+                memcpy(c.paired,p.fine.paired[i][j],sizeof c.paired);
+            }
+        }
+    }
+    // Save the first complete moving interval immediately. Afterwards
+    // bound the write rate and retry failed storage without a tight loop.
+    if(p.dirty&&(now>=due||(count==MaxChanges&&!saveError))){
+        checkpoint(dir,p);due=now+60000;
+    }
+}
+bool Learning::valid()const{
+    if(enabled>1||settingError>1||saveError>1||count>MaxChanges)return false;
+    for(unsigned k=0;k<count;k++){
+        const Change& c=changes[k];
+        if(c.row>=FineGrid::Temps||c.column>=FineGrid::Speeds||
+           !FineGrid::validSample(c.bin,c.paired))return false;
+    }
+    return true;
+}
+void Learning::apply(Climate& p)const{
+    for(unsigned k=0;k<count;k++){
+        const Change& c=changes[k];
+        p.fine.bins[c.row][c.column]=c.bin;
+        memcpy(p.fine.paired[c.row][c.column],c.paired,sizeof c.paired);
+    }
 }
 bool fresh(uint64_t now,uint64_t when,int64_t wall){
     return when&&now>=when&&now-when<5500&&wall>=utcNow()-6&&wall<=utcNow()+1;
@@ -144,7 +207,7 @@ void Client::init(const char* path){
 bool Client::send(Action action,const Request* msg,unsigned ticket,unsigned unit){
     uint64_t now=monotonic_ms();
     if(!attached||awaiting||(!instance&&action!=Connect))return false;
-    Command c={instance,viewer,now,uint32_t(action),++seq,utcNow(),msg?*msg:Request(),ticket,unit,rate,unsigned(body)};
+    Command c={instance,viewer,now,uint32_t(action),++seq,utcNow(),msg?*msg:Request(),ticket,unit,rate,unsigned(body),unsigned(music)};
     if(!write(dir,request,c)){fault=true;return false;}
     nextPing=now+(action==Connect?1800:(rate||body)?1500:15000);
     if(action!=Connect&&action!=Present&&action!=Disconnect)awaiting=c.sequence;
@@ -171,7 +234,7 @@ void Client::tick(uint64_t now,RouteBook& book,Sample& s,Sessions& log,Climate& 
         Reply r{};
         if(read(dir,snapshot,r)&&r.viewer==viewer&&r.when!=lastReply&&fresh(now,r.when,r.wall)&&valid(r)){
             bool newService=instance!=r.instance;
-            if(newService){log.clear();history=0;awaiting=0;}
+            if(newService){log.clear();history=0;awaiting=0;revision=0;}
             alive=true;fault=false;lastReply=r.when;instance=r.instance;
             if(r.actionSeq>=awaiting)awaiting=0;
             if(log.start!=r.start&&r.start)log.trace.clear();
@@ -185,6 +248,11 @@ void Client::tick(uint64_t now,RouteBook& book,Sample& s,Sessions& log,Climate& 
             if(r.sample.powerAt&&std::isfinite(r.sample.pack.kw()))
                 log.recent.add(r.sample.powerAt,r.sample.pack.kw(),r.sample.pack.temp);
             log.kwh=r.kwh;log.start=r.start;log.lastPositive=r.lastPositive;log.confirmed=r.confirmed;
+            if(revision!=r.learning.revision){
+                if(profile.load(dir))revision=r.learning.revision;
+                else fault=true;
+            }
+            r.learning.apply(profile);
             memcpy(profile.bins,r.climate,sizeof profile.bins);
             memcpy(profile.paired,r.paired,sizeof profile.paired);
             state=r;
@@ -207,7 +275,7 @@ int serve(Lifecycle& life){
     CarData cds;
     Car car;
     car.inputs.enabled=true;
-    Climate profile;
+    static Climate profile;
     // One diagnostic reader at a time, even across viewer changes.
     static Sessions log;
     Reply reply{};
@@ -217,27 +285,29 @@ int serve(Lifecycle& life){
     bool preferenceError=false;
     reply.automatic=reply.available&&car.connected&&localReadDefault(dir,preferenceError);
     reply.consentError=preferenceError;
-    // Wait for a new stationary heartbeat even if Manager started this
-    // service before the UI. A stale snapshot from the last trip cannot start it.
+    // A cached snapshot cannot start the monitor. A new heartbeat can
+    // arrive either before departure or after the display wakes in motion.
     uint64_t lastRoadSignal=0,retryStart=0;
-    profile.load(dir);
+    reply.learning.init(dir);
+    if(profile.load(dir))reply.learning.revision=1;
     Companion phone;
     Board board;
     BatteryRelay relay;
     if(phone.init())board.show(phone,Request());
     if(!life.send_ready())return 1;
-    uint64_t seen=0,nextPublish=0,nextCDS=0,nextSave=0;
+    uint64_t seen=0,nextPublish=0,nextCDS=0;
     uint64_t shownPower=0,shownLevel=0,shownTemp=0,shownCell=0;
     uint64_t shownAux=0,shownOdo=0,shownAccess=0;
     unsigned reading=0;
-    bool pending=false;
+    bool pending=false,music=false;
     uint64_t fastUntil=0;
     Command previous{};
+    bool collecting=true;
     while(!life.stopping()){
         uint64_t now=monotonic_ms();
         life.tick(now,nullptr,nullptr);
         Command c{};
-        if(read(dir,request,c)&&c.viewer&&c.sequence&&c.action<=LearnOnStart&&
+        if(read(dir,request,c)&&c.viewer&&c.sequence&&c.action<=PauseLearning&&
            (c.viewer!=previous.viewer||c.sequence>previous.sequence)&&fresh(now,c.when,c.wall)){
             bool connect=c.action==Connect;
             bool authorised=c.viewer==reply.viewer&&c.instance==reply.instance&&
@@ -246,6 +316,8 @@ int serve(Lifecycle& life){
                 previous=c;
                 reply.viewer=c.viewer;reply.actionSeq=c.sequence;
                 seen=now;pending=true;
+                music=c.action!=Disconnect&&c.music==1;
+                if(!music)reply.track=NowPlaying();
                 // A lost viewer reverts to the normal polling interval
                 // automatically. Higher rates can never start diagnostics.
                 unsigned requested=c.action!=Disconnect&&c.graphRate<=2?c.graphRate:0;
@@ -271,28 +343,24 @@ int serve(Lifecycle& life){
                     relay.allow(now,utcNow());nextCDS=0;
                 }else if(c.action==StopRelay&&relay.active(now)){
                     relay.stop();log.peaks.clear();
-                }else if((c.action==Enable||c.action==LearnOnStart)&&reply.available&&!relay.active(now)){
-                    // Both the original switch and the old startup action now
-                    // select the single saved preference. Never use a cached fix.
-                    bool ready=atRest()&&car.heartbeat&&now>=car.heartbeat&&now-car.heartbeat<4000;
-                    if(ready){
-                        reply.consentError=!saveLocalReads(dir,true);
-                        reply.automatic=!reply.consentError;
-                    }
-                    reply.failed=!ready||!reply.automatic||!monitor.start();
-                    if(!reply.failed)lastRoadSignal=now;
-                    retryStart=reply.failed?now+5000:0;
-                    nextCDS=0;
+                }else if((c.action==Enable||c.action==LearnOnStart)&&reply.available&&car.connected&&!relay.active(now)){
+                    // Saving the preference is independent of starting a read.
+                    // Only the fresh speed poll below may start the monitor.
+                    reply.consentError=!saveLocalReads(dir,true);
+                    reply.automatic=!reply.consentError;
+                    reply.failed=false;retryStart=0;nextCDS=0;
+                }else if(c.action==StartLearning||c.action==PauseLearning){
+                    reply.learning.set(dir,profile,c.action==StartLearning);
                 }else if(c.action==Disable){
                     reply.failed=false;reply.automatic=false;retryStart=0;
                     monitor.pause();log.pause();log.peaks.clear();reply.moving.pause();profile.resetStep();
                     reply.consentError=!saveLocalReads(dir,false);
-                    reply.profileError=!profile.save(dir);
+                    reply.learning.checkpoint(dir,profile);
                 }else if(c.action==Clear&&atRest()){
-                    profile=Climate();profile.dirty=true;
-                    reply.profileError=!profile.save(dir);
+                    profile.clear();
+                    reply.learning.checkpoint(dir,profile);
                 }else if(c.action==Handset&&c.message.ok(utcNow())&&
-                         (!strchr("FGR",c.message.type)||atRest())){
+                        (music||!strchr("BTN",c.message.type))){
                     board.show(phone,c.message);
                 }else if(c.action==ReadCodes&&c.codeTicket&&c.unitIndex<unitCount&&now>=c.when&&now-c.when<2000){
                     unsigned index=c.unitIndex;
@@ -307,6 +375,7 @@ int serve(Lifecycle& life){
                     }
                 }else if(c.action==Disconnect){
                     reading=0;
+                    reply.learning.checkpoint(dir,profile);
                     seen=0;
                     if(board.pending.id)board.show(phone,Request());
                 }
@@ -319,7 +388,7 @@ int serve(Lifecycle& life){
         if(phone.available()){
             Companion::Event event;
             for(int i=0;i<8&&phone.next(&event);i++){
-                if(seen&&reply.track.receive(event.id,event.value,musicClock)){pending=true;continue;}
+                if(seen&&music&&reply.track.receive(event.id,event.value,musicClock)){pending=true;continue;}
                 if(!strcmp(event.id,"desk")&&board.receipt.parse(event.value,utcNow())){
                     reply.receipt=board.receipt;pending=true;continue;
                 }
@@ -336,26 +405,38 @@ int serve(Lifecycle& life){
             }
         }
         board.tick(phone,utcNow());
+        const bool showing=seen&&now>=seen&&now-seen<23000;
+        const bool collect=showing||strcmp(life.settings().get("background","on"),"off")!=0;
+        // A Manager background switch limits scope. It must never override
+        // a saved local Off or start sharing when a viewer next connects.
+        if(collecting&&!collect){
+            if(monitor.active())monitor.pause();
+            if(board.share.began)board.revoke(phone);
+            if(relay.began)relay.stop();
+            log.pause();log.peaks.clear();reply.moving.pause();profile.resetStep();
+            reply.learning.checkpoint(dir,profile);
+            reading=0;lastRoadSignal=retryStart=nextCDS=0;
+            car.polled=car.heartbeat=0;
+        }
+        collecting=collect;
         if(reply.phoneMode==2&&!relay.active(now)){
             relay.stop();log.pause();log.peaks.clear();reply.moving.pause();profile.resetStep();
-            reply.profileError=!profile.save(dir);pending=true;
+            reply.learning.checkpoint(dir,profile);pending=true;
         }
         bool fromPhone=relay.active(now);
         reply.phoneMode=fromPhone?2:phone.available()?1:0;
         bool exporting=board.share.active(now);
-        if((reply.automatic||monitor.active()||fromPhone||exporting)&&car.connected&&now>=nextCDS){
-            const bool wasAtRest=car.speed(now)==0;
+        if(collect&&(reply.automatic||monitor.active()||fromPhone||exporting)&&car.connected&&now>=nextCDS){
             car.poll(cds,now,true,exporting);nextCDS=now+500;
             if(std::isfinite(car.speed(now)))lastRoadSignal=now;
-            if(reply.automatic&&now>=retryStart&&!monitor.active()&&!fromPhone&&wasAtRest&&
-               car.speed(now)==0&&car.heartbeat==now){
+            if(reply.automatic&&now>=retryStart&&!monitor.active()&&!fromPhone&&car.heartbeat==now){
                 reply.failed=!monitor.start();retryStart=reply.failed?now+5000:0;pending=true;
             }
             if(reply.automatic&&monitor.active()&&lastRoadSignal&&now-lastRoadSignal>15000){
                 // Back off if the car-data feed sleeps or disappears. The
-                // next start has the same fresh stationary handshake.
-                monitor.pause();log.pause();log.peaks.clear();reply.moving.pause();profile.resetStep();
-                reply.profileError=!profile.save(dir);pending=true;
+                // next start also needs a fresh speed update.
+                monitor.pause(now);log.pause();log.peaks.clear();reply.moving.pause();profile.resetStep();
+                reply.learning.checkpoint(dir,profile);pending=true;
             }
         }
         if(reading){
@@ -366,24 +447,19 @@ int serve(Lifecycle& life){
             }
         }
         int status=0;
-        Sample sample=fromPhone?relay.sample(now):monitor.snapshot(now,&status);
+        Sample sample=fromPhone?relay.sample(now):monitor.snapshot(now,&status,&reply.powerHealth);
         now=monotonic_ms();
-        if(fromPhone&&board.share.until)board.revoke(phone);
+        if(fromPhone&&board.share.began)board.revoke(phone);
         if(!fromPhone)board.refresh(phone,now,utcNow(),car,sample);
         if(reply.sharing!=unsigned(board.share.active(now)))pending=true;
         reply.sharing=board.share.active(now);
-        reply.shareUntil=reply.sharing?board.share.until:0;
         if(monitor.active()||fromPhone){
-            if(sample.powerAt&&sample.powerAt!=log.last)
-                profile.step(sample.powerAt,car.speed(now),sample.pack.kw(),car.outside(now),
-                             sample.tempAt?sample.pack.temp:NAN,sample.auxAt?sample.aux:NAN);
-            if(!sample.powerAt)profile.resetStep();
+            reply.learning.record(dir,profile,now,sample,log.last,car.speed(now),car.outside(now));
             reply.moving.step(sample.powerAt,car.speed(now),sample.pack.kw());
             log.step(sample,car.speed(now),now);
-            if(!nextSave)nextSave=now+180000;
-            if(now>=nextSave){reply.profileError=!profile.save(dir);nextSave=now+180000;}
+
         }
-        if(seen&&now>=seen&&now-seen<23000){
+        if(showing){
             bool changed=shownPower!=sample.powerAt||shownLevel!=sample.levelAt||
                 shownTemp!=sample.tempAt||shownCell!=sample.cellAt||
                 shownAux!=sample.auxAt||shownOdo!=sample.odoAt||shownAccess!=sample.accessAt;
@@ -410,8 +486,8 @@ int serve(Lifecycle& life){
         }
         poll(nullptr,0,now<fastUntil?85:seen?180:450);
     }
-    if(board.share.until)board.revoke(phone);
-    monitor.stop();profile.save(dir);
+    if(board.share.began)board.revoke(phone);
+    monitor.stop();reply.learning.checkpoint(dir,profile);
     clear(dir,snapshot);clear(dir,request);clear(dir,trace);
     life.close_fds();
     return 0;

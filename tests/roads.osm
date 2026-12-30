@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<osm version="0.6" generator="Wayline synthetic road tests">
+  <!-- A cross-town trip with a prohibited straight-on, a private bypass,
+       and a required turn at the north-west corner of the alternative. -->
+  <node id="1" lat="52.000" lon="-1.000"/>
+  <node id="2" lat="52.000" lon="-0.994"/>
+  <node id="3" lat="52.000" lon="-0.988"/>
+  <node id="4" lat="52.000" lon="-0.982"/>
+  <node id="5" lat="52.004" lon="-0.994"/>
+  <node id="6" lat="52.004" lon="-0.988"/>
+  <node id="7" lat="52.001" lon="-0.991"/>
+  <node id="8" lat="52.002" lon="-0.991"><tag k="barrier" v="bollard"/></node>
+  <node id="9" lat="52.009" lon="-1.000"/>
+  <node id="10" lat="52.009" lon="-0.990"/>
+  <node id="11" lat="52.012" lon="-1.000"/>
+  <node id="12" lat="52.012" lon="-0.990"/>
+  <!-- Clockwise UK roundabout. -->
+  <node id="13" lat="52.016" lon="-1.000"/>
+  <node id="14" lat="52.0197" lon="-1.000"/>
+  <node id="15" lat="52.0200" lon="-1.0005"/>
+  <node id="16" lat="52.0203" lon="-1.000"/>
+  <node id="17" lat="52.0200" lon="-0.9995"/>
+  <node id="18" lat="52.0200" lon="-1.005"/>
+  <node id="19" lat="52.0240" lon="-1.000"/>
+  <node id="20" lat="52.0200" lon="-0.995"/>
+  <!-- A shallow left exit, a straight motorway and an isolated parallel road. -->
+  <node id="21" lat="52.0300" lon="-1.000"/>
+  <node id="22" lat="52.0300" lon="-0.993"/>
+  <node id="23" lat="52.0300" lon="-0.986"/>
+  <node id="24" lat="52.0304" lon="-0.988"/>
+  <node id="25" lat="52.0330" lon="-0.984"/>
+  <node id="26" lat="52.0370" lon="-0.984"/>
+  <node id="27" lat="52.0340" lon="-0.985"/>
+  <node id="28" lat="52.0370" lon="-0.985"/>
+  <way id="101"><nd ref="1"/><nd ref="2"/><tag k="highway" v="primary"/><tag k="name" v="Start"/></way>
+  <way id="102"><nd ref="2"/><nd ref="3"/><tag k="highway" v="primary"/><tag k="name" v="Short cut"/></way>
+  <way id="103"><nd ref="3"/><nd ref="4"/><tag k="highway" v="primary"/><tag k="name" v="Finish"/></way>
+  <way id="104"><nd ref="2"/><nd ref="5"/><tag k="highway" v="secondary"/><tag k="name" v="North"/></way>
+  <way id="105"><nd ref="5"/><nd ref="6"/><tag k="highway" v="secondary"/><tag k="name" v="East"/></way>
+  <way id="106"><nd ref="6"/><nd ref="3"/><tag k="highway" v="secondary"/><tag k="name" v="South"/></way>
+  <way id="107"><nd ref="2"/><nd ref="7"/><nd ref="3"/><tag k="highway" v="trunk"/><tag k="access" v="private"/></way>
+  <way id="108"><nd ref="2"/><nd ref="8"/><nd ref="3"/><tag k="highway" v="trunk"/></way>
+  <way id="109"><nd ref="5"/><nd ref="3"/><tag k="highway" v="primary"/></way>
+  <way id="110"><nd ref="9"/><nd ref="10"/><tag k="highway" v="residential"/><tag k="oneway" v="yes"/></way>
+  <way id="111"><nd ref="11"/><nd ref="12"/><tag k="highway" v="residential"/><tag k="oneway" v="-1"/></way>
+  <way id="112"><nd ref="13"/><nd ref="14"/><tag k="highway" v="primary"/></way>
+  <way id="113"><nd ref="14"/><nd ref="15"/><nd ref="16"/><nd ref="17"/><nd ref="14"/><tag k="highway" v="primary"/><tag k="junction" v="roundabout"/></way>
+  <way id="114"><nd ref="15"/><nd ref="18"/><tag k="highway" v="secondary"/></way>
+  <way id="115"><nd ref="16"/><nd ref="19"/><tag k="highway" v="primary"/></way>
+  <way id="116"><nd ref="17"/><nd ref="20"/><tag k="highway" v="secondary"/></way>
+  <way id="117"><nd ref="21"/><nd ref="22"/><nd ref="23"/><tag k="highway" v="motorway"/><tag k="ref" v="M0"/></way>
+  <way id="118"><nd ref="22"/><nd ref="24"/><nd ref="25"/><tag k="highway" v="motorway_link"/><tag k="oneway" v="yes"/><tag k="destination:ref" v="A123"/></way>
+  <way id="119"><nd ref="25"/><nd ref="26"/><tag k="highway" v="secondary"/><tag k="ref" v="A123"/></way>
+  <way id="120"><nd ref="27"/><nd ref="28"/><tag k="highway" v="service"/></way>
+  <relation id="201"><member type="way" ref="101" role="from"/><member type="node" ref="2" role="via"/><member type="way" ref="102" role="to"/><tag k="type" v="restriction"/><tag k="restriction" v="no_straight_on"/></relation>
+  <relation id="202"><member type="way" ref="104" role="from"/><member type="node" ref="5" role="via"/><member type="way" ref="105" role="to"/><tag k="type" v="restriction"/><tag k="restriction" v="only_right_turn"/></relation>
+</osm>

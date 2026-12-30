@@ -29,6 +29,14 @@ public final class NbtMapFixture {
         return new NbtPack(()->Files.newInputStream(Paths.get(name)),quiet);
     }
     public static void main(String[] args)throws Exception{
+        byte[] graph=Files.readAllBytes(Paths.get("tests/road-fixture/uk.wlg"));
+        check(new NbtPack(()->new ByteArrayInputStream(graph),quiet).files.get(0).name.equals("uk.wlg"));
+        for(int at:new int[]{0,8,32,62,65,graph.length-1}){
+            graph[at]^=1;refused(graph);graph[at]^=1;
+        }
+        refused(Arrays.copyOf(graph,graph.length-1));refused(Arrays.copyOf(graph,graph.length+1));
+        refused(fakeZip("uk.wlg",graph));
+        System.out.println("PASS road file, damaged headers and pages, short file, extra tail and unexpected graph in ZIP");
         NbtPack zip=readPack(args[0]);
         check(zip.files.size()==3);
         for(NbtPack.Part part:zip.files){

@@ -2,6 +2,24 @@
 #include <cassert>
 using namespace wayline;
 int main(){
+    TravelCourse course;
+    Fix fix;
+    auto observe=[&](double x,double y,uint64_t now,double kph){
+        fix.lon=x;fix.lat=y;fix.at=now;
+        course.observe(fix,kph,now);
+    };
+    observe(-1.,51.,1000,0);
+    observe(-1.,51.00024,2000,0);assert(!course.known()); // stationary drift
+    observe(-1.00001,51.00025,2300,25);assert(!course.known());
+    observe(-.99972,51.00024,3300,65);assert(fabs(sin(course.radians)-1)<.001);
+    observe(-.99972,51.0001,4300,61);assert(fabs(cos(course.radians)+1)<.001);
+    observe(-.99973,50.99999,5100,42);assert(course.radians>3.14&&course.radians<3.3);
+    observe(-.99973,50.99999,5600,0);assert(course.known());
+    observe(-.8,51.,6100,64);assert(!course.known()); // jump
+    observe(-.8,51.00011,6850,60);assert(fabs(course.radians)<.001);
+    course.observe(fix,NAN,16000);assert(!course.known());
+    observe(-.8,51.00030,16100,73);assert(!course.known());
+    puts("PASS free map position, motion bearing, angle wrap, stationary jitter, gap and teleport");
     using G=Chase::Ground;
     for(int angle=0;angle<360;angle++){
         Chase c;double a=angle*.01745329251994;

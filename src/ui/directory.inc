@@ -45,7 +45,8 @@ void directoryPage(const State& t){
     const int end=small?CW:W,margin=small?16:32,space=small?8:16;
     const int step=(end-2*margin+space)/4,w=step-space;
     const int selected=t.highlighted(),current=t.destinationIndex();
-    const bool grid=!t.inShortcuts()&&!t.minimiseFocus;
+    const bool leaving=t.minimiseFocus&&!t.inShortcuts();
+    const bool grid=!t.inShortcuts()&&!leaving;
     const int top=151,rh=76;
     static const char* const descriptions[PageCount]={
         "Range, charge and odometer", "Pressure and temperature at each wheel",
@@ -70,12 +71,13 @@ void directoryPage(const State& t){
         icon(sectionIcons[c],x+11,95,active?blue:dim);
         text(x+60,122,small?3:5,active?white:dim,"%s",sections[c]);
         rect(x+12,138,w-24,1,0x294660);
-        for(int i=1;i<4;i++)rect(x+15,top+i*rh-5,w-30,1,0x152f48);
+        for(int i=1;i<4&&c*4+i<t.pageCount();i++)rect(x+15,top+i*rh-5,w-30,1,0x152f48);
     }
     if(grid)focusBand(fx,fy,w,67);
     // The small dot marks the page behind the directory.
-    for(int k=0;k<PageCount;++k){
-        const int x=margin+k/4*step,y=top+(k%4)*rh;
+    for(int pos=0;pos<t.pageCount();++pos){
+        const int k=t.toSlot(pos);
+        const int x=margin+pos/4*step,y=top+(pos%4)*rh;
         const bool on=grid&&k==selected;
         if(!small)directoryIcon(k,x+14,y+15,on?blue:k==current?mint:0x86a7c9);
         text(x+(small?16:64),y+(small?41:43),small?2:4,on?white:k==current?mint:0xd6e4f4,"%s",destinationName(k));
@@ -95,12 +97,12 @@ void directoryPage(const State& t){
     // Releasing a managed `show` surface returns to Manager. This is an
     // actual controller target, not a pretend launcher for a sibling app.
     const int exitX=end-(small?250:339),exitWidth=small?231:304;
-    if(t.minimiseFocus)focusBand(exitX,474,exitWidth,56);
+    if(leaving)focusBand(exitX,474,exitWidth,56);
     else optic::pane(exitX,474,exitWidth,56,15,0x268fdb,3,.65);
-    optic::key(exitX+16,486,small?72:81,32,t.minimiseFocus);
+    optic::key(exitX+16,486,small?72:81,32,leaving);
     centre(exitX+(small?52:56),508,12,white,"MENU");
     text(exitX+(small?100:117),511,small?2:4,white,"Minimise");
-    if(t.minimiseFocus){
+    if(leaving){
         text(margin+11,492,small?1:2,white,"NBT Manager    /    Choose Android Auto or press BACK for iDrive");
         text(margin+11,522,12,dim,"%s",t.service.alive&&t.enabled()?
              "Car readings continue in the service.":"Only the Wayline screen closes.");
@@ -111,8 +113,8 @@ void directoryPage(const State& t){
         cue(margin+145,y,Control::Press,"Open",12);
         if(t.inShortcuts())cue(margin+267,y,Control::Down,"All pages",12);
         else{
-            cue(margin+267,y,Control::Across,"Group",12);
-            if(selected%4==0||!small)cue(margin+391,y,Control::Up,selected%4==0?"Shortcuts":"Top row for shortcuts",12);
+            cue(margin+267,y,Control::Right,"Group",12);
+            cue(margin+391,y,Control::Up,"Top menu",12);
         }
         int key=exitX-(small?168:319);
         optic::key(key,484,86,36);
@@ -128,21 +130,21 @@ void linkPage(const State& t){
     directoryIcon(LinkPage,55,103,blue);
     text(111,134,6,white,"Wayline Auto");
     text(-787,132,1,blue,"Android phone");
-    const char* steps[]={"Connect to the car's Wi-Fi","Open Wayline Auto on your phone","Allow previews in Wayline Auto"};
+    const char* steps[]={"Connect to the car's Wi-Fi","Open Wayline Auto on your phone","Start iDrive navigation"};
     const char* hints[]={"Keep mobile data on for routes.","Settings  /  BMW iDrive  /  Pair with iDrive",
-                         "Leave its BMW iDrive page open. End any phone trip."};
+                         "End phone guidance first. You can lock the phone."};
     for(int i=0;i<3;i++){
         const int y=183+i*100;
-        screen.disc(80,y+14,21,mode==3?0x0b5c56:0x11427a);
+        screen.disc(80,y+14,21,mode>=3?0x0b5c56:0x11427a);
         char num[]={char('1'+i),0};centre(80,y+22,3,white,num);
         text(127,y+12,5,white,"%s",steps[i]);
         text(128,y+47,2,dim,"%s",hints[i]);
         if(i<2)rect(127,y+67,659,1,0x263e58);
     }
-    text(56,509,1,blue,"NBT Manager installs apps and maps. Wayline Auto plans routes.");
+    text(56,509,1,blue,t.localRoute()?"Offline routing ready. Use the phone for address search.":"NBT Manager installs apps and map files. Wayline Auto plans routes.");
     title(Nav,"Connection");
     statusLine(221,"Diagnostics",t.demo?"Demo":t.diagText());
-    statusLine(274,"Dial controls",mode==3?"Route previews":mode==2?"Search + music":mode==1?"Music only":"No session",ready?mint:dim);
+    statusLine(274,"Dial controls",mode>=5?"Nav + traffic":mode>=3?"Navigation":mode==2?t.musicShown()?"Search + music":"Search":mode==1&&t.musicShown()?"Music only":"No session",ready?mint:dim);
     statusLine(327,"Send car data",t.sharing()?"Sharing":"Off",t.sharing()?mint:dim);
     rule(354);
     text(910,398,1,dim,"Local readings work without a phone.");

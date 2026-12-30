@@ -284,14 +284,15 @@ void backCue(int x,int y,const char* label){
 void quickBar(const State& t,bool small){
     static const char* const labels[]={"Car","Drive","Map","Energy","Music","Setup"};
     static const int icons[]={CarIcon,Graph,Nav,Cell,Music,Sliders};
-    const int first=small?196:254,gap=small?79:131;
+    const int first=small?196:254,gap=t.musicShown()?(small?79:131):(small?98:163);
     const bool focus=t.inShortcuts();
-    const int active=State::quickIndex(t.highlighted());
+    const int active=t.quickIndex(t.highlighted());
     const int pos=first+int(lround(motion.group.value(t.now)*gap));
     if(focus)focusBand(pos-gap/2+2,9,gap-3,54);
-    for(int i=0;i<State::QuickCount;i++){
-        int cx=first+gap*i;
-        const bool on=i==active;
+    for(int slot=0;slot<t.quickCount();slot++){
+        int i=t.tabNumber(slot);
+        int cx=first+gap*slot;
+        const bool on=slot==active;
         int font=small?12:2;
         int x=cx-width(labels[i],font)/2;
         if(!small){icon(icons[i],x-21,19,on?blue:dim);x+=19;}
@@ -305,25 +306,47 @@ void header(const State& t){
     const char* page=t.directory?"All pages":t.carView.open?"3D view":
         t.page==Drive&&t.tripView?"Trip data":t.page==Charge&&t.chargeSummary?"Session":
         destinationName(t.destinationIndex());
-    const bool deleting=t.page==Places&&t.remote.mode==Controls::Keyboard&&t.remote.query[0];
-    fit(left,34,small?3:5,white,small?150:187,t.controlsVisible?"Controls":page);
+
     if(t.controlsVisible){
+        text(left,34,small?3:5,white,"Controls");
         text(left,59,12,blue,"Control guide");
-        text(small?183:273,46,small?1:3,white,small?"Try a turn or tilt":"Try a turn or a tilt");
-        cue(small?406:580,46,Control::Press,small?"Close":"Close guide",small?1:2,white);
-        if(!small)text(827,46,1,dim,"BACK returns");
-    }else if(t.directory){
-        text(left,59,12,dim,t.inShortcuts()?"Quick access":t.minimiseFocus?"Press to leave":"BACK returns");
-        quickBar(t,small);
+        cue(small?180:260,46,Control::Up,"Top menu",small?1:2);
+        cue(small?358:474,46,Control::Press,small?"Close":"Close guide",small?1:2);
+        if(!small)text(710,46,1,dim,"Try a turn or a tilt");
     }else{
-        const char* hint=deleting?"Delete":t.page==Options&&(t.editing||t.resetArmed)?"Cancel":
-             t.page==Efficiency&&t.plot!=State::Bars?"Prev chart":t.leftReturns()?"Back":"All pages";
-        if(t.rootNotice>t.now)text(left,59,12,blue,"MENU for pages");
-        else backCue(left+2,53,hint);
+        if(t.inShortcuts()){
+            // The left end of the strip is a portal into the full list.
+            const bool next=t.quick==0;
+            const unsigned color=next?blue:dim;
+            int x=left+(small?2:4);
+            if(next)halo(x+38,37,105,43,0x1476ff,84);
+            glyph(Control::Turn,x+7,37,color,false);
+            text(x+28,46,small?1:2,next?white:dim,"All pages");
+            rect(small?144:180,21,1,32,0x2f4a68);
+        }else{
+            fit(left,34,small?3:5,white,small?136:161,page);
+            const char* hint=t.page==Options&&(t.editing||t.resetArmed)?"Cancel":
+                 t.page==Efficiency&&t.plot!=State::Bars?"Bars":"Back";
+            if(t.directory)text(left,59,12,dim,t.minimiseFocus?"Press to leave":"BACK returns");
+            else if(t.rootNotice>t.now)text(left,59,12,blue,"MENU for pages");
+            else{
+                bool actions=t.choices()&&!t.choosingAction();
+                if(actions){
+                    glyph(Control::Turn,left+9,52,blue,false);
+                    text(left+25,59,12,blue,"Actions");
+                }else if(t.canStepBack())backCue(left+2,53,hint);
+                else text(left,59,12,blue,"MENU");
+                int x=left+width(actions?"Actions":hint,12)+(small?28:34)+(actions?7:0);
+                if(x+46<(small?172:192)){
+                    for(int i:{-1,1})screen.stroke(x,50,x+i*6,56,2.2,blue);
+                    text(x+10,59,12,blue,"Tabs");
+                }
+            }
+        }
         quickBar(t,small);
     }
     // Leave dedicated space for outside air and charge. Never make the
-    // sharing timer, an active demo or a phone source hide the temperature.
+    // sharing indicator, an active demo or a phone source hide the temperature.
     const int clockEdge=end-(small?85:117),airEdge=clockEdge-(small?14:22);
     rect(clockEdge,25,1,24,0x365572);
     clockText(end-(small?13:31),46,small?1:3,t.clock());
@@ -339,10 +362,41 @@ void header(const State& t){
              unverified?"%.0f%%*":"%.0f%%",level);
     }else text(-batteryEdge,46,smallFont,dim,"--%%");
     if(t.demo)text(-statusEdge,46,12,blue,small?"DEMO":t.active().paused?"DEMO   II":"DEMO");
-    else if(t.sharing())text(-statusEdge,46,12,t.shareMinutes()<=10?amber:mint,"EV %um",t.shareMinutes());
+    else if(t.sharing())text(-statusEdge,46,12,mint,"EV LINK");
     else if(t.fromPhone())text(-statusEdge,46,12,blue,small?"OBD":"Phone OBD");
     else if(t.charging())icon(Plug,statusEdge-31,18,mint);
     else if(unverified)text(-statusEdge,46,12,amber,"BMW");
+}
+// Keep the live view underneath, including the GPU road plane. The strip
+// temporarily owns the action prompts so there is only one set of controls.
+void tabPrompts(const State& t){
+    const double f=motion.topMenu.value(t.now);
+    if(f<=0.)return;
+    const bool small=t.compact();
+    const int edge=small?CW:W;
+    const int y0=H-int(lround((small?117:70)*f));
+    for(int y=75;y<y0;y++){
+        double feather=ease((y-y0+52.)/52.);
+        screen.span(0,edge,y,0x010b18,unsigned(f*(73+166*feather)));
+    }
+    for(int y=y0;y<H;y++)
+        rect(0,y,edge,1,blend(0x102c49,0x041121,unsigned(255*ease((y-y0)/60.))));
+    if(!t.inShortcuts())return;
+    rect(0,y0,edge,1,0x2a5376);
+    const int y=y0+(small?68:44);
+    char open[48]={};
+    snprintf(open,sizeof open,"Open %s",destinationName(t.highlighted()));
+    cue(small?88:348,y,Control::Turn,"Choose tab",2);
+    cue(small?323:598,y,Control::Press,open,2);
+    cue(small?613:907,y,Control::Down,"Return",2);
+    const int x=small?753:1059;
+    if(y+9<H){
+        optic::key(x,y-24,72,33);
+        centre(x+36,y,12,white,"BACK");
+    }
+    if(!small&&!t.directory&&(t.page==Journey||t.page==Overview||t.page==Chargers||
+            (t.page==Places&&t.remote.mode==Controls::Preview)))
+        text(24,y,0,dim,"~ OpenStreetMap contributors");
 }
 void point(int x,int y,unsigned c=blue){
     screen.disc(x,y,12,0x081c35);screen.disc(x,y,9,c);screen.disc(x,y,4,white);

@@ -1,6 +1,6 @@
 # Building and testing Wayline
 
-**NBT 0.5.6 · Android 0.81**. Start in the repository root. Use a Linux workspace or WSL for native code. The Java build can also run from Windows with the SDK command-line tools. No BMW firmware is needed for these tests.
+**NBT 0.5.7 · Android 0.82**. Start in the repository root. Use a Linux workspace or WSL for native code. The Java build can also run from Windows with the SDK command-line tools. No BMW firmware is needed for these tests.
 
 ## Run the desktop simulator
 
@@ -19,16 +19,19 @@ make -s -j4 test
 
 The first setup downloads the pinned [SDK](https://github.com/NBTFoundry/sdk/tree/cc79fbdf0afd2ec16b7bcc3ea38d1556feef0e24). It must be available before invoking the Makefile directly. Keep source and resources together. The graphical tests launch private X servers, emulate the controller and write test captures in `previews/`. Set `WAYLINE_PREVIEWS=build/test-previews` to keep captures outside the gallery.
 
-The following tests are optional. The first fetches recorded i3 cases from a pinned OBDb revision. The remaining map checks use the full data file and need approximately 410 MB of additional working space.
+These additional tests use the pinned OBDb i3 cases and real UK data files. For the network test install uk.wlg in build/pack next to the unpacked ZIP. Allow at least 1.4 GB for those installed files. See [the graph builder](Maps.md) to rebuild both national and synthetic roads.
 
 ```sh
 python3 tests/obdb.py
 make test-core REPLIES=build/replies.txt
 unzip Wayline-UK-20261227.zip -d build/pack
+make test-roads
 make test-pack
 ```
 
 With Node.js, Playwright and Chromium installed, run `node tests/gallery.cjs`. If needed, set `PW` to the Playwright module path and `CHROME` to a Chromium executable. This exercises local files, both marker choices, width changes and direct image links.
+
+For a silent video of the controller tour set FFMPEG to an executable supporting x11grab and run `xvfb-run -a -s "-screen 0 1440x600x24" python3 tools/cockpit_video.py`. The tour uses a simulated vehicle and the real desktop window.
 
 ## Build and verify NBT packages
 
@@ -38,7 +41,7 @@ bash tools/evo.sh
 
 This pins [Manager](https://github.com/NBTFoundry/manager/tree/107cb9595957fd72d36453b900face69227aedc1), checks out the required submodules, downloads the SDK's checksum-pinned 1.6.0 toolchain and builds the verifier and `build/wayline.so`. The [native module toolchain](https://github.com/NBTFoundry/sdk/blob/cc79fbdf0afd2ec16b7bcc3ea38d1556feef0e24/docs/native-apps.md) can build this payload without BMW firmware or a QNX installation.
 
-To verify the distributed builds, copy the original wayline-0.5.6.nbt file into `release/` alongside its public key. No private key is needed to verify them.
+To verify the distributed builds, copy the original wayline-0.5.7.nbt file into `release/` alongside its public key. No private key is needed to verify them.
 
 ```sh
 make verify
@@ -70,7 +73,7 @@ From the project root, verify the locally built live APK using the SDK's apksign
 python3 tools/package.py --parked
 ```
 
-This command uses the signed 0.5.6 file, matching build/wayline.so, build/resources, SDK notices and live Gradle APK. It checks Gradle metadata, rejects a replay APK, verifies Manager's manifest, checks SHA-256 against INSTALL.txt and results.txt, then reads back every ZIP member and link. It does not require a second test APK or an AAB. A new build signed by a different owner must use its own audited fingerprints. The optional private proof generator runs as `node tools/proofs.cjs contact` or `node tools/proofs.cjs auto` after the native captures and Android tests are available in their specified directories. Historical desktop galleries and the old replay package are separate developer resources.
+This command uses the signed 0.5.7 file, matching build/wayline.so, build/resources, SDK notices and live Gradle APK. It checks Gradle metadata, rejects a replay APK, verifies Manager's manifest, checks SHA-256 against INSTALL.txt and results.txt, then reads back every ZIP member and link. It does not require a second test APK or an AAB. A new build signed by a different owner must use its own audited fingerprints. The optional private proof generator runs as `node tools/proofs.cjs contact` or `node tools/proofs.cjs auto` after the native captures and Android tests are available in their specified directories. Historical desktop galleries and the old replay package are separate developer resources.
 
 ### Test the phone reader through Manager
 
@@ -96,7 +99,7 @@ make -s -j4 -C deps/manager "$PWD/deps/manager/build/managerd-test"
 make test-worker JAVA=java UK_ZIP="$PWD/Wayline-UK-20261227.zip"
 ```
 
-The JVM generates the route, preview, reports and places. `make test-transfer` reads the Android unit test exports for each temperature, weather expiry and a custom vehicle profile. `make test-link` checks actual dial events, the older battery relay, verified and unverified BMW readings and fresh versus expired charging stops. The 64 MiB heap check covers ZIP and raw map streaming. The worker test uses Manager's disposable **localhost** fixture, including pairing, signed uploads and byte comparisons of all seven files. No car credentials or head unit are involved. A separate Manager checkout can be selected with `WAYLINE_MANAGER`. Keep extra space available for the worker's copy.
+The JVM generates the route, preview, reports and places. `make test-transfer` reads the Android unit test exports for each temperature, weather expiry and a custom vehicle profile. `make test-link` checks actual dial events, the older battery relay, verified and unverified BMW readings and fresh versus expired charging stops. The 64 MiB heap check covers ZIP and raw map streaming. The worker test uses Manager's disposable **localhost** fixture, including pairing, signed uploads and byte comparisons of all seven files. No car credentials or head unit are involved. A separate Manager checkout can be selected with `WAYLINE_MANAGER`. Keep extra space available for the worker's copy. Service tests inject transient diagnostic faults, speed loss and fresh recovery. The accelerated persistence case checks eight hours of repeated and new observations including a simulated 32-bit rollover. The Android worker fixture accepts the separate network when present.
 
 ## Linux ARM and simulator checks
 

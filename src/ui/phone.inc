@@ -8,24 +8,34 @@ const char* replyText(Controls::Status s){
         case Controls::OpenPhone:return "Open phone settings";
         case Controls::TimedOut:return "No response";
         case Controls::NoLink:return "Phone link needed";
-        case Controls::NotParked:return "Park and wait for speed data";
+        case Controls::NeedGPS:return "Waiting for BMW GPS";
+        case Controls::OffRoute:return "Off route   /   Try again";
+        case Controls::OutsideMap:return "Outside route coverage";
+        case Controls::NeedRoutes:return "Enable iDrive navigation";
+        case Controls::NeedAccess:return "Check the entrance";
+        case Controls::NeedGraph:return "Add uk.wlg in Manager";
+        case Controls::GraphError:return "No offline route";
         default:return "";
     }
 }
 void linkStatus(const State& t,int y,bool media){
     const auto& remote=t.remote;
     unsigned mode=remote.available(t.book.utc);
-    const bool ready=mode>=2||(mode&&media);
+    const bool ready=media?remote.musicReady(t.book.utc):mode>=2;
     bool relevant=remote.status!=Controls::Idle&&
         !(ready&&(remote.status==Controls::NoLink||remote.status==Controls::OpenPhone))&&
-        !(t.parkedEntry()&&remote.status==Controls::NotParked)&&
+        !(remote.status==Controls::NeedGPS&&t.car.position(t.now).valid(t.now))&&
         (remote.status>=Controls::NoLink||!remote.sent.type||
          (media==(strchr("BTN",remote.sent.type)!=nullptr)));
-    bool routing=remote.sent.type=='R'&&remote.status==Controls::Sent;
-    const char* label=t.demo?"Desktop demo":routing?"Calculating route":relevant?replyText(remote.status):
-        ready?(mode==3?"Dial routes ready":"Phone controls ready"):mode?"Music controls only":"No phone controls";
+    bool local=!media&&t.localRoute()&&
+        (remote.home!=Controls::Address||remote.mode==Controls::Preview||remote.mode==Controls::Results);
+    const char* label=t.demo?"Desktop demo":t.localSearch()?"Calculating offline":t.routing()?"Calculating on phone":
+        relevant&&remote.status==Controls::GraphError?offline::reason(t.planner.last):
+        relevant?replyText(remote.status):local?"Offline routing ready":
+        ready?(media?"Phone controls ready":mode>=3?"Dial routes ready":"Phone controls ready"):
+            media&&(mode==4||mode==5)?"Navigation only":mode&&t.musicShown()?"Music controls only":"No phone controls";
     unsigned c=t.demo?blue:relevant&&remote.status>=Controls::Empty&&remote.status!=Controls::Review?
-        amber:ready?mint:blue;
+        amber:ready||local?mint:blue;
     screen.disc(922,y-8,6,c);fit(947,y,3,c,391,label);
 }
 void selector(const Controls& c){
@@ -58,13 +68,24 @@ void selector(const Controls& c){
         bool on=i==c.cursor;
         char letter[]={chars[i],0};
         bool possible=c.suggestions.possible(chars[i]);
-        centre(x,y+9,on?5:3,on?white:possible?0xd8edff:0x63809f,letter);
+        if(chars[i]=='\b'){
+            unsigned color=on?white:c.query[0]?blue:dim;
+            auto edge=[&](int a,int b,int u,int v){screen.stroke(x+a,y+b,x+u,y+v,2,color);};
+            edge(-13,0,-6,-8);edge(-13,0,-6,8);edge(-6,-8,11,-8);edge(-6,8,11,8);edge(11,-8,11,8);
+            edge(-2,-4,6,4);edge(-2,4,6,-4);
+        }else if(chars[i]==' '){
+            unsigned color=on?white:dim;
+            screen.stroke(x-9,y+4,x+9,y+4,2.5,color);
+            for(int dx:{-9,9})screen.stroke(x+dx,y-3,x+dx,y+5,2.5,color);
+        }else centre(x,y+9,on?5:3,on?white:possible?0xd8edff:0x63809f,letter);
     }
     centre(cx,cy-65,12,blue,c.digits?"NUMBERS":"LETTERS");
     char chosen[]={chars[c.cursor],0};
-    centre(cx,cy+19,15,white,chosen);
+    if(chosen[0]=='\b')centre(cx,cy+14,6,white,"Delete");
+    else if(chosen[0]==' ')centre(cx,cy+14,6,white,"Space");
+    else centre(cx,cy+19,15,white,chosen);
     rect(cx-41,cy+43,82,1,0x396289);
-    centre(cx,cy+77,1,dim,"Press to add");
+    centre(cx,cy+77,1,dim,chosen[0]=='\b'?(c.query[0]?"Press to delete":"Field empty"):"Press to add");
 }
 void tiltLabel(int y,int dx,int dy,const char* label,bool active=true){
     int x=473;
@@ -86,12 +107,12 @@ void enterPlace(const State& t){
     int end=text(465,224,font,white,"%s",tail);
     rect(end+5,193,2,36,blue);
     if(!typed[0])text(482,221,2,dim,c.postal?"UK postcode":"Start typing");
-    tiltLabel(297,0,-1,c.digits?"Letters":"Numbers");
-    tiltLabel(348,-1,0,"Delete",typed[0]);
-    tiltLabel(399,0,1,c.postal?"Matches":"Space",c.postal?c.suggestions.count>0:typed[0]!=0);
+    tiltLabel(297,0,-1,"Top menu");
+    tiltLabel(348,-1,0,t.choosingPin?"Back to chargers":"Back to Places");
+    tiltLabel(399,0,1,c.digits?"Letters":"Numbers");
     tiltLabel(450,1,0,c.suggestions.count?"Choose match":t.choosingPin||(c.postal&&strlen(c.query)<2)?"Find matches":t.controlsReady()?"Search on phone":"Phone setup",
         strlen(c.query)>1||(!c.postal&&!t.controlsReady()&&!t.demo));
-    text(449,505,1,blue,t.choosingPin?"BACK to chargers":c.postal?"Spacing is automatic":"BACK to destinations");
+    text(449,505,1,blue,c.digits?"Delete before 0":"Delete before A");
     title(Pin,c.postal?"Postcode matches":"Phone search");
     if(c.suggestions.count){
         text(912,197,1,mint,t.demo?"Offline sample":"Offline   /   Great Britain");
@@ -132,30 +153,28 @@ void destinationDetail(const State& t){
     title(Pin,c.local?"Postcode area":"Selected place");
     if(unsigned(c.row)>=c.hits.count)return;
     const Pick& p=c.hits.items[c.row];
-    if(!t.controlsReady()&&c.local&&!t.demo){
+    if(t.placeNeedsLink()&&c.local&&!t.demo){
         screen.disc(922,199,6,mint);text(947,207,3,mint,"Offline postcode");
     }else linkStatus(t,207,false);
     fit(910,274,5,white,422,p.label);
     text(910,319,2,dim,"%.5f, %.5f",p.p.lat/1e6,p.p.lon/1e6);
     rule(355);
-    if(c.status==Controls::Sent&&c.sent.type=='R'){
-        text(910,408,2,white,"Requesting a route preview");
+    if(t.routing()){
+        text(910,408,2,white,t.localSearch()?"Using the UK road network":"Requesting a route preview");
         text(910,451,2,blue,"BACK to cancel the preview");
-    }else if(!t.parkedEntry()){
-        text(910,408,2,white,"Park and wait for speed data");
-        text(910,451,2,blue,c.mode==Controls::Preview?"BACK to matches":"Tilt right for map");
     }else if(t.choosingPin){
         cue(910,414,Control::Press,"Find chargers here",2);
         text(910,466,1,dim,c.mode==Controls::Preview?"BACK to matches":"Tilt right to preview on map");
-    }else if(!t.controlsReady()){
-        text(910,405,2,white,"Routes need Wayline Auto");
+    }else if(t.placeNeedsLink()){
+        text(910,405,2,white,t.manager.source==State::Manager::Phone?"Routes need Wayline Auto":"Use the phone or add uk.wlg");
         text(910,448,2,blue,"Press for phone setup");
         if(c.mode==Controls::Preview&&c.local&&t.sites.count)cue(911,499,Control::Right,"Chargers near here");
         else text(910,499,1,dim,c.mode==Controls::Preview?"BACK to matches":"Tilt right to see the map");
     }else{
         if(c.mode==Controls::Preview&&c.local&&t.sites.count)cue(911,408,Control::Right,"Chargers near here");
         else text(910,408,2,white,c.mode==Controls::Preview?"BACK to matches":"Tilt right to see the map");
-        text(910,451,2,blue,t.canRequestRoute(p.p)?"Press to calculate route":"Press to review on your phone");
+        text(910,451,2,blue,t.canRequestRoute(p.p)?"Press to calculate route":
+             t.reviewOnly()?"Press to review on your phone":replyText(t.routeRequirement(p.p)));
         if(c.local)text(910,499,12,dim,"Check the exact entrance before routing.");
     }
 }
@@ -163,26 +182,16 @@ void places(State& t){
     const auto& c=t.remote;
     if(c.mode==Controls::Offer){
         road::draw(t);
-        title(RouteIcon,"Route preview");
+        title(RouteIcon,t.localOffer?"Offline preview":"Route preview");
         fit(908,211,6,white,427,t.offer.name);
         text(908,272,7,blue,"%.1f mi    /    %u min",t.offer.length*kMiles,(t.offer.seconds+59)/60);
         rule(306);
         text(909,353,2,dim,"%.2f kWh   /   %.2f mi/kWh",t.offer.capacity,t.offer.efficiency);
-        text(909,391,2,dim,"No live updates or planned stops.");
-        if(t.parkedEntry())cue(910,453,Control::Press,"Use this route",3);
-        else text(910,453,2,dim,"Park to accept a route");
+        if(t.localOffer&&t.planner.info.to>=25)
+            text(909,391,2,amber,"Road ends %.0f m from pin",t.planner.info.to);
+        else text(909,391,2,dim,t.localOffer?"Test route   /   No traffic or stops":t.remote.incidents(t.book.utc)?"Traffic checked after you start":"No live updates or planned stops.");
+        cue(910,453,Control::Press,"Use this route",3);
         text(910,506,1,dim,"BACK to cancel");
-        return;
-    }
-    if(t.entryPaused()){
-        road::draw(t);
-        title(Pin,"Destination entry");
-        text(909,236,7,white,"Entry paused");
-        text(910,295,2,dim,std::isfinite(t.kph())?"Vehicle moving":"Waiting for vehicle speed");
-        text(910,335,2,dim,"Park to resume your search.");
-        rule(373);
-        cue(910,429,Control::Left,"Cancel entry",3);
-        cue(910,491,Control::Right,"All pages",3);
         return;
     }
     if(c.mode==Controls::Keyboard){enterPlace(t);return;}
@@ -190,19 +199,20 @@ void places(State& t){
         road::draw(t);destinationDetail(t);return;
     }
     const bool results=c.mode==Controls::Results,saved=c.mode==Controls::Saved;
-    const char* homes[]={"Postcode","Place or address","BMW destination","Saved routes","Nearby chargers"};
-    const int icons[]={Pin,Pin,Nav,Clock,Plug};
+    const char* homes[]={"Postcode","Place or address","BMW destination","Saved routes","Nearby chargers","End guidance"};
+    const int icons[]={Pin,Pin,Nav,Clock,Plug,Flag};
     const char* actions[]={t.postcodes.count?"Offline + phone":"Phone","Phone",
-                          t.car.hasDestination(t.now)?"Review":"No pin","Recent","Browse"};
+                          t.car.hasDestination(t.now)?"Review":"No pin","Recent","Browse","Free drive"};
     text(55,134,6,white,results?"Search results":saved?"Saved routes":"Choose a destination");
     text(-779,133,1,blue,results?(c.local?"GB postcodes":"Android"):saved?"On this unit":"iDrive");
-    int count=results?int(c.hits.count):saved?3:5;
-    focusBand(48,154+motion.dy(63),738,58);
+    const int count=results?int(c.hits.count):saved?3:t.canEnd()?6:5;
+    const int step=count==6?54:63;
+    focusBand(48,154+motion.dy(step),738,step-5);
     for(int i=0;i<count;i++){
-        int y=154+i*63;
+        int y=154+i*step+(step-63)/2;
         bool on=i==((results||saved)?c.row:c.home);
         bool has=saved?t.book.entries[i].valid:results||i!=2||t.car.hasDestination(t.now);
-        if(!on)rect(67,y+60,695,1,0x193451);
+        if(!on)rect(67,y+(step+57)/2,695,1,0x193451);
         const char* label=results?c.hits.items[i].label:saved?(has?t.book.entries[i].name:"Empty route slot"):homes[i];
         icon(results?Pin:saved?Clock:icons[i],69,y+10,on?blue:dim);
         fit(128,y+37,3,has?white:dim,results?625:444,label);
@@ -210,14 +220,23 @@ void places(State& t){
         else if(!results)text(-764,y+37,1,on?blue:dim,"%s",actions[i]);
     }
     cue(54,510,Control::Turn,"Choose");
-    if(!t.parkedEntry()&&!results&&(saved||c.home!=Controls::Nearby))text(268,510,1,dim,"Park to select");
-    else if(results)cue(268,510,Control::Right,"Preview map");
+    if(results)cue(268,510,Control::Right,"Preview map");
     else if(saved&&!t.book.entries[c.row].valid)cue(268,510,Control::Press,"Phone setup");
     else if(c.home==Controls::FromBMW&&!saved&&!t.car.hasDestination(t.now))text(268,510,1,dim,"No BMW pin");
-    else cue(268,510,Control::Press,"Open");
+    else cue(268,510,Control::Press,c.home==Controls::End&&!saved?"End guidance":"Open");
     if(results||saved)text(548,510,1,dim,results?"BACK to edit":"BACK to Places");
-    else cue(532,510,Control::Left,"All pages");
+    else if(t.canStepBack())cue(532,510,Control::Left,"Back");
     if(results){destinationDetail(t);return;}
+    if(!saved&&c.home==Controls::End&&t.canEnd()){
+        title(Flag,"End guidance");
+        fit(910,228,5,white,422,t.book.active()->name);
+        text(910,288,2,dim,"Return to the 3D map.");
+        text(910,327,2,dim,"Your saved routes stay here.");
+        rule(367);
+        cue(910,421,Control::Press,"End on iDrive",3);
+        text(910,475,1,dim,"Phone guidance is separate.");
+        return;
+    }
     title(Pin,c.home==Controls::Postcode?"Postcode search":c.home==Controls::FromBMW?"BMW Navigation":
           c.home==Controls::Recent?"Route history":c.home==Controls::Nearby?"Charging stops":"Wayline Auto");
     linkStatus(t,206,false);
@@ -227,14 +246,16 @@ void places(State& t){
         else text(910,320,2,dim,"Install gb.wlx for offline matches.");
         rule(365);
         text(910,417,2,white,t.postcodes.count?"Preview offline with the dial.":"Search in Wayline Auto.");
-        text(910,457,2,dim,"Routes need Wayline Auto.");
+        text(910,457,2,dim,t.localRoute()?"Routes use UK roads on iDrive.":t.manager.source==State::Manager::Offline?"Add uk.wlg in Manager.":t.manager.source==State::Manager::Phone?"Routes need Wayline Auto.":"Routes use the phone or uk.wlg.");
     }else if(c.home==Controls::FromBMW){
         text(910,275,4,white,"From BMW Navigation");
         if(t.car.hasDestination(t.now))
             text(910,325,2,blue,"%.5f, %.5f",t.car.destination.lat,t.car.destination.lon);
         else text(910,325,2,dim,"No reported destination");
         rule(367);text(910,420,2,dim,!t.car.hasDestination(t.now)?"Set a BMW destination first.":
-            !t.controlsReady()?"Press for phone setup.":t.canRequestRoute(Geo::degrees(t.car.destination.lon,t.car.destination.lat))?"Press to calculate route.":"Check the pin on your phone.");
+            t.placeNeedsLink()?"Press for phone setup.":t.canRequestRoute(Geo::degrees(t.car.destination.lon,t.car.destination.lat))?
+            t.localRoute()?"Press for an offline route.":"Press to calculate route.":
+            t.reviewOnly()?"Check the pin on your phone.":replyText(t.routeRequirement(Geo::degrees(t.car.destination.lon,t.car.destination.lat))));
         text(910,462,2,dim,"A saved BMW pin may be old.");
     }else if(c.home==Controls::Recent){
         if(saved)fit(910,275,5,white,422,t.book.entries[c.row].valid?t.book.entries[c.row].name:"No saved route");
@@ -295,7 +316,7 @@ void cabin(const State& t){
         halo(px,456,33,14,blue,124);
         screen.disc(px,456,4,blue);screen.disc(px,456,2,white);
         cue(44,509,Control::Turn,"Tilt");
-        cue(193,509,Control::Up,"Top");
+        cue(193,509,Control::Down,t.cabinView<12?"Top":"Side");
         cue(320,509,Control::Press,t.doorView?"Climate":"Doors");
         cue(635,509,Control::Right,"Drive");
         if(t.doorView){

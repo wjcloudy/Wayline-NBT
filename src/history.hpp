@@ -2,6 +2,8 @@
 #include "diagnostics.hpp"
 #include <algorithm>
 #include <cmath>
+#include <memory>
+#include <new>
 
 namespace wayline {
 inline double limit(double n,double a,double b){return std::max(a,std::min(n,b));}
@@ -50,9 +52,10 @@ struct Bin {
         return e>=1&&e<=8?e:NAN;
     }
 };
-struct Climate {
-    // Aggregate only, never a log of GPS fixes, journeys or sensor IDs.
-    enum { Temps=8,Speeds=4,Reference=4,Cells=5 };
+// Distance and net pack energy are the primary observations. Never store
+// a journey, GPS fix or sensor identifier in the learning profile.
+template<int T,int S,int R> struct EnergyGrid {
+    enum {Temps=T,Speeds=S,Reference=R,Cells=5};
     struct Paired {
         Bin net;
         // Time-weighted KOMBI auxiliary indication only. It is already
@@ -65,46 +68,14 @@ struct Climate {
         }
     };
     using Thermal=Paired[Temps][Speeds][Cells];
-    Thermal paired{};
     Bin bins[Temps][Speeds];
-    uint64_t at=0;
-    double speed=NAN,power=NAN,air=NAN,packTemp=NAN,aux=NAN;
-    bool dirty=false;
-    static int temp(double c){
-        if(!std::isfinite(c)||c < -60||c>80)return -1;
-        return int(limit(1+floor(c/5),0,Temps-1));
-    }
-    static int band(double mph){
-        return !std::isfinite(mph)||mph<5||mph>100?-1:mph<30?0:mph<50?1:mph<65?2:3;
-    }
-    static int cell(double c){
-        if(!std::isfinite(c)||c< -60||c>120)return -1;
-        return int(limit(floor((c+5.)/10.),0.,Cells-1));
-    }
-    void resetStep(){at=0;speed=power=air=packTemp=aux=NAN;}
-    void step(uint64_t now,double kph,double kw,double c,double cells=NAN,double extra=NAN){
-        if(at&&now<=at)return;
-        const double mph=kph/1.609344;
-        if(!now||band(mph)<0||temp(c)<0||!std::isfinite(kw)||fabs(kw)>180){
-            resetStep();return;
-        }
-        if(at&&now>at&&now-at<=5500&&fabs(c-air)<=3){
-            double hours=double(now-at)/3600000.;
-            double avg=(speed+mph)*.5;
-            // Current is positive into the battery. Regeneration reduces net use.
-            int i=temp((air+c)*.5),j=band(avg);
-            const double distance=avg*hours,net=-(power+kw)*.5*hours;
-            bins[i][j].add(distance,net);
-            if(cell(cells)>=0&&cell(packTemp)>=0&&fabs(cells-packTemp)<=3){
-                Paired& slice=paired[i][j][cell((cells+packTemp)*.5)];
-                slice.net.add(distance,net);
-                if(extra>=0&&extra<=30&&aux>=0&&aux<=30){
-                    slice.auxHours+=hours;slice.auxKwh+=(extra+aux)*.5*hours;
-                }
-            }
-            dirty=true;
-        }
-        at=now;speed=mph;power=kw;air=c;packTemp=cells;aux=extra;
+    Thermal paired{};
+    void add(int i,int j,double distance,double net,double hours,int k,double extra){
+        bins[i][j].add(distance,net);
+        if(k<0)return;
+        Paired& slice=paired[i][j][k];
+        slice.net.add(distance,net);
+        if(std::isfinite(extra)){slice.auxHours+=hours;slice.auxKwh+=extra*hours;}
     }
     double total()const{
         double m=0;
@@ -138,8 +109,7 @@ struct Climate {
         double m=std::min(comparison,std::min(value.miles,bins[Reference][j].miles));
         return m>=20?std::min(1.,m/100.):0;
     }
-    double adjust(double base,double c,int s,double cells=NAN)const{
-        const int t=temp(c),k=cell(cells);
+    double corrected(double base,int t,int s,int k)const{
         double r=ratio(t,s);
         if(!std::isfinite(r))return base;
         double scale=1+(limit(r,.65,1.15)-1)*strength(t,s);
@@ -158,34 +128,125 @@ struct Climate {
         }
         return count<=limitMiles+1e-5;
     }
-    // V2 keeps V1 bins intact and appends the matching temperatures.
-    // A single CRC and atomic rename protect both sets across a power loss.
+    static bool validSample(const Bin& v,const Paired* pairs){
+        return std::isfinite(v.miles)&&std::isfinite(v.kwh)&&v.miles>=0&&v.miles<=1e7&&
+            fabs(v.kwh)<=40*v.miles&&validRow(pairs,v.miles);
+    }
+    bool valid()const{
+        for(int i=0;i<Temps;++i)for(int j=0;j<Speeds;++j)
+            if(!validSample(bins[i][j],paired[i][j]))return false;
+        return true;
+    }
+    void clear(){
+        for(int i=0;i<Temps;i++)for(int j=0;j<Speeds;j++){
+            bins[i][j]=Bin();
+            for(auto& p:paired[i][j])p=Paired();
+        }
+    }
+};
+
+// 19 columns from 5 to 100 mph. The two end rows pool exceptional cold
+// and heat. Interior rows are 2 degrees wide, with 16-17 C as reference.
+struct FineGrid:EnergyGrid<22,19,12> {
+    static int temp(double c){
+        return !std::isfinite(c)||c< -60||c>80?-1:int(limit(4+floor(c/2.),0.,Temps-1));
+    }
+    static int band(double mph){
+        if(!std::isfinite(mph)||mph<5||mph>100)return -1;
+        return std::min(int(Speeds)-1,int(mph/5.)-1);
+    }
+    static int mph(int j){return (j+1)*5;}
+    static int degrees(int i){return (i-4)*2;}
+};
+
+static_assert(sizeof(FineGrid)==FineGrid::Temps*FineGrid::Speeds*176,"WLCLIM03 grid layout");
+
+// Older aggregate buckets remain useful for conservative prediction. Only
+// new measurements have enough precision to populate the detailed charts.
+struct Climate:EnergyGrid<8,4,4> {
+    FineGrid fine;
+    uint64_t at=0;
+    double speed=NAN,power=NAN,air=NAN,packTemp=NAN,aux=NAN;
+    bool dirty=false;
+    static int temp(double c){
+        if(!std::isfinite(c)||c < -60||c>80)return -1;
+        return int(limit(1+floor(c/5),0,Temps-1));
+    }
+    static int band(double mph){
+        return !std::isfinite(mph)||mph<5||mph>100?-1:mph<30?0:mph<50?1:mph<65?2:3;
+    }
+    static int cell(double c){
+        if(!std::isfinite(c)||c< -60||c>120)return -1;
+        return int(limit(floor((c+5.)/10.),0.,Cells-1));
+    }
+    void resetStep(){at=0;speed=power=air=packTemp=aux=NAN;}
+    int step(uint64_t now,double kph,double kw,double c,double cells=NAN,double extra=NAN){
+        if(at&&now<=at)return -1;
+        const double mph=kph/1.609344;
+        if(!now||band(mph)<0||temp(c)<0||!std::isfinite(kw)||fabs(kw)>180){
+            resetStep();return -1;
+        }
+        int changed=-1;
+        if(at&&now>at&&now-at<=5500&&fabs(c-air)<=3){
+            const double hours=double(now-at)/3600000.;
+            const double avg=(speed+mph)*.5,outside=(air+c)*.5;
+            // Regeneration reduces net use. Never count the auxiliary load twice.
+            const double distance=avg*hours,net=-(power+kw)*.5*hours;
+            const int k=cell(cells)>=0&&cell(packTemp)>=0&&fabs(cells-packTemp)<=3?
+                cell((cells+packTemp)*.5):-1;
+            const double load=extra>=0&&extra<=30&&aux>=0&&aux<=30?(extra+aux)*.5:NAN;
+            add(temp(outside),band(avg),distance,net,hours,k,load);
+            const int i=FineGrid::temp(outside),j=FineGrid::band(avg);
+            fine.add(i,j,distance,net,hours,k,load);
+            changed=i*FineGrid::Speeds+j;
+            dirty=true;
+        }
+        at=now;speed=mph;power=kw;air=c;packTemp=cells;aux=extra;
+        return changed;
+    }
+    double adjust(double base,double c,int s,double cells=NAN)const{
+        return corrected(base,temp(c),s,cell(cells));
+    }
+    double adjustAt(double base,double c,double mph,double cells=NAN)const{
+        const int i=FineGrid::temp(c),j=FineGrid::band(mph);
+        if(std::isfinite(fine.ratio(i,j)))return fine.corrected(base,i,j,cell(cells));
+        return adjust(base,c,band(mph),cells);
+    }
+    void clear(){
+        EnergyGrid::clear();fine.clear();resetStep();dirty=true;
+    }
+    // The V1/V2 prefix is unchanged. Do not split historical miles across
+    // unknown bins. One checksum and one rename cover both resolutions.
+    enum { V1=12+sizeof bins,V2=V1+sizeof paired,V3=V2+sizeof(FineGrid) };
     bool save(const char* dir){
         if(!dirty)return true;
-        uint8_t bytes[12+sizeof bins+sizeof paired]={};
-        memcpy(bytes,"WLCLIM02",8);
+        std::unique_ptr<uint8_t[]> data(new(std::nothrow) uint8_t[V3]);
+        if(!data)return false;
+        uint8_t* bytes=data.get();
+        memcpy(bytes,"WLCLIM03",8);
         memcpy(bytes+12,bins,sizeof bins);
-        memcpy(bytes+12+sizeof bins,paired,sizeof paired);
-        uint32_t c=crc(bytes+12,sizeof bytes-12);memcpy(bytes+8,&c,4);
-        if(!storeFile(dir,"climate.bin",bytes,sizeof bytes))return false;
+        memcpy(bytes+V1,paired,sizeof paired);
+        memcpy(bytes+V2,&fine,sizeof fine);
+        uint32_t c=crc(bytes+12,V3-12);memcpy(bytes+8,&c,4);
+        if(!storeFile(dir,"climate.bin",bytes,V3))return false;
         dirty=false;return true;
     }
     bool load(const char* dir){
-        uint8_t b[12+sizeof bins+sizeof paired];
-        const size_t n=readFile(dir,"climate.bin",b,sizeof b);
-        bool legacy=n==12+sizeof bins&&!memcmp(b,"WLCLIM01",8);
-        if((!legacy&&(n!=sizeof b||memcmp(b,"WLCLIM02",8)))||crc(b+12,n-12)!=le32(b+8))return false;
-        Bin test[Temps][Speeds];
-        Thermal pairs{};
-        memcpy(test,b+12,sizeof test);
-        if(!legacy)memcpy(pairs,b+12+sizeof test,sizeof pairs);
-        for(int i=0;i<Temps;++i)for(int j=0;j<Speeds;++j){
-            const Bin& v=test[i][j];
-            if(!std::isfinite(v.miles)||!std::isfinite(v.kwh)||v.miles<0||v.miles>1e7||
-                fabs(v.kwh)>40*v.miles||!validRow(pairs[i][j],v.miles))return false;
-        }
-        memcpy(paired,pairs,sizeof paired);
-        memcpy(bins,test,sizeof bins);dirty=false;resetStep();return true;
+        // Keep both the file and the candidate grid off the ARM stack.
+        std::unique_ptr<uint8_t[]> bytes(new(std::nothrow) uint8_t[V3]);
+        if(!bytes)return false;
+        uint8_t* b=bytes.get();
+        const size_t n=readFile(dir,"climate.bin",b,V3);
+        if(!((n==V1&&!memcmp(b,"WLCLIM01",8))||(n==V2&&!memcmp(b,"WLCLIM02",8))||
+            (n==V3&&!memcmp(b,"WLCLIM03",8)))||crc(b+12,n-12)!=le32(b+8))return false;
+        std::unique_ptr<Climate> p(new(std::nothrow) Climate());
+        if(!p)return false;
+        memcpy(p->bins,b+12,sizeof bins);
+        if(n>=V2)memcpy(p->paired,b+V1,sizeof paired);
+        if(n==V3)memcpy(&p->fine,b+V2,sizeof fine);
+        if(!p->valid()||!p->fine.valid()||p->fine.total()>p->total()+1e-5)return false;
+        *this=*p;
+        return true;
     }
 };
 struct ReadingPoint {uint64_t time;float kw,deg;};

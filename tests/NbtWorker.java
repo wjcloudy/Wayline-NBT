@@ -18,12 +18,18 @@ public final class NbtWorker {
         if(System.in.read()!='y')throw new AssertionError();
         check(p.paired().equals("02:11:22:33:44:55"));
         p.checkFiles();
-        for(String name:new String[]{"route0.wlr","updates.wlf","places.wlp","preview.wlr"}){
+        for(String name:new String[]{"route0.wlr","updates.wlf","places.wlp","preview.wlr","preview.wlf"}){
             Path path=(name.startsWith("uk")?Paths.get("build/pack"):f).resolve(name);
             p.put(name,Files.readAllBytes(path));
         }
         for(NbtPack.Part part:NbtMapFixture.readPack(args[1]).files)p.put(part.name,part);
+        if(args.length==3){
+            NbtPack.Part graph=NbtMapFixture.readPack(args[2]).files.get(0);
+            if(!graph.name.equals("uk.wlg"))throw new AssertionError();
+            p.put(graph.name,graph);
+            System.out.println("PASS signed UK routing upload, "+graph.size+" bytes");
+        }
         try{p.put("other.bin",new byte[32]);throw new AssertionError();}catch(IllegalArgumentException expected){}
-        System.out.println("PASS unpaired refusal, code match, paired file list and seven signed uploads including the UK map and GB postcodes");
+        System.out.println("PASS unpaired refusal, code match, paired file list and eight signed uploads including the UK map and GB postcodes");
     }
 }

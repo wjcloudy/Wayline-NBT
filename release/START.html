@@ -15,26 +15,29 @@ footer{border-top:1px solid #2a5475;margin-top:28px;padding-top:20px}strong{colo
 nav{display:flex;gap:10px 24px;flex-wrap:wrap}small{font-size:.85rem;color:#a9c5dc}
 </style></head>
 <body>
-<header>BMW i3 &nbsp; / &nbsp; NBT EVO<span>0.5.6 &nbsp; · &nbsp; Bridge 1.26</span></header>
+<header>BMW i3 &nbsp; / &nbsp; NBT EVO<span>0.5.7 &nbsp; · &nbsp; Bridge 1.26</span></header>
 <h1>Set up local car readings</h1>
 <p>Parked test build. Keep the vehicle awake, stop other diagnostic readers and read <a href="INSTALL.txt">installation and key checks</a> first. Use the vehicle instruments for driving.</p>
 <main>
 <section><h2>01 &nbsp; Install in Manager</h2><ol>
 <li>Open <b>Media/Radio → App Manager</b> in the car. Check bridge 1.26 support.</li>
-<li>On the Manager phone choose <b>More → Downloads → Add file</b> and select <b>wayline-0.5.6.nbt</b>.</li>
+<li>On the paired Manager phone choose <b>More → Downloads → Add file</b>. Install <b>wayline-0.5.7.nbt</b> (sequence 18) over the matching earlier package.</li>
 <li>Check the developer fingerprint <b>aac9 9184 8083 eb97</b>. The only key needed is the supplied public key. Stop on a mismatch.</li>
-<li>Allow <b>Car data</b> and <b>Diagnostics</b>. Add <b>Service</b> for background operation and <b>Files</b> for maps and routes.</li>
+<li>Allow <b>Car data</b>, <b>Diagnostics</b>, <b>Service</b> and <b>Files</b>. Companion is optional for phone features. Live settings supports Manager preferences.</li>
 </ol></section>
 <section><h2>02 &nbsp; Check the data</h2><ol>
 <li>Open <b>OPTION → Car readings</b>. It starts <strong>On</strong> by default. A saved Off stays off. Press only to change it.</li>
-<li>Wait for a fresh stationary signal. <b>Data status</b> shows how old the readings are and how many tyres reported.</li>
+<li>Wait for a fresh BMW speed signal. <b>Data status</b> shows reading ages. Check <b>Drive → OPTION → Power graph</b> for gaps.</li>
 <li>Leave <b>Phone battery</b> off. Compare charge, range and temperatures with BMW.</li>
-<li>In Manager enable <b>Start with the car</b> for startup. MENU twice minimises Wayline. Check the service remains active.</li>
+<li>In Manager enable <b>Start with the car</b> and <b>Background car readings</b>. Choose <b>Drive</b>, <b>Resume</b> and automatic Drive and Charging. Hide Music if unused.</li>
 </ol></section>
 
 </main>
-<h2>Offline map</h2>
-<p>Keep the <a href="https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.3/Wayline-UK-20261227.zip">UK map ZIP</a> intact. Import through Manager’s Files on USB or send from the paired phone. Check <b>OPTION → Map files</b> in the car. Offline sites cannot guarantee charger availability.</p>
+<h2>Using the controller</h2>
+<p>Jog <b>Up</b> for tabs, turn to choose and press to open. Turn past Car or press <b>MENU</b> for All pages. <b>Left</b> and <b>BACK</b> each return a level. Hold <b>OPTION</b> for the Control guide. MENU in All pages minimises to Manager.</p>
+<h2>Map and offline directions</h2>
+<p>Keep the <a href="https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.7/Wayline-UK-20261227.zip">UK map ZIP</a> intact. If you already have the December pack, keep it. For offline routing add <a href="https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.7/uk.wlg">uk.wlg (905 MB)</a> separately. Import both through Manager Files from USB or use <b>Send UK files to iDrive</b> on the paired phone. Look for <b>Offline roads</b> under <b>OPTION → Map files</b>.</p>
+<p>Set Manager’s <b>Route source</b> to <b>auto</b>. This tries a ready phone first and can fall back to local UK roads. With fresh BMW GPS, select a charger to navigate directly or a destination to see a preview. Use <b>NAV → End guidance</b> to return to free driving. This is experimental routing. Check the intended entrance, traffic rules and charger access independently.</p>
 <footer><nav><a href="../docs/Drive.md">Setup and controller guide</a><a href="../docs/Maps.md">Map details</a><a href="results.txt">Test record</a></nav>
 <p><small>Independent developer build for parked testing. No BMW firmware is included. The service never starts phone sharing automatically.</small></p></footer>
 </body></html>

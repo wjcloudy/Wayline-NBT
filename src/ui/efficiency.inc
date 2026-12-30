@@ -1,18 +1,20 @@
 // Efficiency is distance divided by net pack energy, never the arithmetic
 // mean of individual mi/kWh values. All charts inspect the same ambient and speed bins.
 namespace learned {
-const char* labels[]={"<0","0-4","5-9","10-14","15-19","20-24","25-29","30+"};
-const char* speeds[]={"5-29","30-49","50-64","65-100"};
+const char* labels[]={"<-6","-6 to -5","-4 to -3","-2 to -1","0-1","2-3","4-5","6-7","8-9","10-11",
+   "12-13","14-15","16-17","18-19","20-21","22-23","24-25","26-27","28-29","30-31","32-33","34+"};
 const char* names[]={"Bars","Contours","3D surface","Curves","Training","Cells"};
-constexpr int rows=Climate::Temps,cols=Climate::Speeds,ref=Climate::Reference;
+constexpr int rows=FineGrid::Temps,cols=FineGrid::Speeds,ref=FineGrid::Reference;
+static_assert(sizeof labels/sizeof *labels==rows,"air labels");
 struct Field {
-    const Climate& c;
-    int temp,speed,currentTemp,currentSpeed,filled=0;
+    const FineGrid& c;
+    int temp,speed,currentTemp,currentSpeed,filled=0,observed=0;
     double e[rows][cols],minimum=8,maximum=0;
     unsigned colours[257];
-    Field(const State& t):c(t.climate),temp(t.graphTemp()),speed(t.graphSpeed()),
-        currentTemp(Climate::temp(t.air())),currentSpeed(Climate::band(t.kph()/1.609344)){
+    Field(const State& t):c(t.climate.fine),temp(t.graphTemp()),speed(t.graphSpeed()),
+        currentTemp(FineGrid::temp(t.air())),currentSpeed(FineGrid::band(t.kph()/1.609344)){
         for(int i=0;i<rows;i++)for(int j=0;j<cols;j++){
+            if(c.bins[i][j].miles>0.)++observed;
             double v=e[i][j]=c.bins[i][j].efficiency();
             if(std::isfinite(v)){
                 minimum=std::min(minimum,v);maximum=std::max(maximum,v);++filled;
@@ -64,37 +66,48 @@ struct Field {
         }
         text(743,167,1,dim,"%.1f",maximum);
     }
+    bool live()const{return currentTemp>=0&&currentSpeed>=0;}
+    bool following()const{return currentTemp==temp&&currentSpeed==speed;}
     void speedLabel(int x,int y,int s)const{
         const bool on=speed==s;
-        centre(x,y,1,on?white:dim,speeds[s]);
-        if(on)activeLine(x-32,y+12,64);
+        char name[8];snprintf(name,sizeof name,"%d",FineGrid::mph(s));
+        centre(x,y,12,on?white:dim,name);
+        if(on)activeLine(x-12,y+10,24,white);
     }
-    void node(double x,double y,int i,int j,bool light=false)const{
+    void node(double x,double y,int i,int j)const{
         bool has=std::isfinite(e[i][j]);
-        const bool focus=i==temp&&j==speed;
-        if(has){
-            screen.disc(x,y,light?2.4:3.8,0x011829,light?136:236);
-            screen.disc(x,y,light?1.5:2.6,light?white:colour(e[i][j]),light?133:255);
-        }else screen.disc(x,y,2.8,0x3c5871);
-        if(i==currentTemp&&j==currentSpeed&&!focus){
-            screen.disc(x,y,6,0x001525);screen.disc(x,y,4,mint);
-        }
-        if(focus){
-            halo(int(x),int(y),23,23,blue,151);
-            screen.disc(x,y,10,0x021624);
-            screen.disc(x,y,8.2,white);screen.disc(x,y,5.4,0x021624);
-            if(has)screen.disc(x,y,3.1,colour(e[i][j]));
-        }
+        halo(int(x),int(y),21,21,blue,139);
+        screen.disc(x,y,9,0x051b32);
+        screen.disc(x,y,7.7,white);
+        screen.disc(x,y,5.6,0x031326);
+        if(has)screen.disc(x,y,3.,colour(e[i][j]));
     }
 };
+// Mint always means the measured speed and outside temperature. A hollow
+// white ring is the independently inspected sample, including an empty one.
+void reticle(double x,double y){
+    halo(int(x),int(y),31,26,0x00e7b0,164);
+    for(int i:{-1,1}){
+        screen.stroke(x+i*6,y,x+i*15,y,4.2,0x02172b,225);
+        screen.stroke(x,y+i*6,x,y+i*15,4.2,0x02172b,225);
+        screen.stroke(x+i*6,y,x+i*15,y,2.1,mint);
+        screen.stroke(x,y+i*6,x,y+i*15,2.1,mint);
+    }
+    screen.disc(x,y,9.4,0x041124);screen.disc(x,y,7.8,0x63ffe1);
+    screen.disc(x,y,5.3,0x041522);screen.disc(x,y,2.8,white);
+}
+void beam(double x,double y,double u,double v){
+    screen.stroke(x,y,u,v,5.1,0x021528,205);
+    screen.stroke(x,y,u,v,2.45,0x67ffde,248);
+}
 
 // A light-catching bevel over a translucent, tinted core. The grid remains
 // visible through the foot. Measurements use the same baseline and cap.
 void column(int x,int base,int height,unsigned tone,bool focus){
     if(height<2)return;
-    const int y=base-height,half=28;
-    const double r=std::min(11,height/2);
-    halo(x,y+5,58,31,tone,focus?135:59);
+    const int y=base-height,half=13;
+    const double r=std::min(7,height/2);
+    halo(x,y+5,25,26,tone,focus?135:48);
     if(focus)halo(x,y+height/2,50,height*2/3,tone,40);
     for(int j=0;j<height;++j){
         double v=(j+.5)/height,d=std::max(0.,r-j-.5);
@@ -112,36 +125,52 @@ void column(int x,int base,int height,unsigned tone,bool focus){
             screen.pixel(x+i,y+j,colour,unsigned(255*std::min(1.,alpha)));
         }
     }
-    screen.stroke(x-half+9,y+1,x+half-9,y+1,1.4,white,215);
+    screen.stroke(x-half+6,y+1,x+half-6,y+1,1.4,white,215);
 }
 void bars(const Field& f,uint64_t now){
-    text(55,168,1,dim,"mi/kWh   /   Outside \177C");
-    text(385,168,1,dim,"Miles sampled");
-    text(-572,168,12,dim,"5");
-    for(int i=0;i<142;i++)rect(583+i,156,1,9,trainedColour(5+195.*i/141));
-    text(734,168,12,dim,"200+");
-    const int base=409;
-    const double peak=ceil(f.maximum);
-    for(int i=0;i<=4;i++)rect(57,base-47*i,738,1,i?0x1e3a54:0x48647e);
-    for(int i=0;i<rows;i++){
-        double v=f.e[i][f.speed];
-        int x=103+91*i;
-        bool selected=i==f.temp;
-        if(std::isfinite(v)){
-            int h=int(lround(v/peak*191));
-            column(x,base,h,trainedColour(f.c.bins[i][f.speed].miles),selected);
-            char label[24];snprintf(label,sizeof label,"%.2f",v);
-            centre(x,base-h-14,selected?3:2,selected?white:0xd7eaf9,label);
-        }else centre(x,379,3,dim,"--");
-        centre(x,447,1,selected?white:dim,labels[i]);
-        if(i==f.currentTemp)screen.disc(x,422,3.1,mint);
+    text(55,169,1,white,"mi/kWh");
+    text(171,169,1,dim,"Outside");
+    text(256,169,1,blue,"%s\177C",labels[f.temp]);
+    text(416,169,1,dim,"Sampled mi");
+    text(-561,169,12,dim,"5");
+    for(int i=0;i<157;i++)rect(572+i,157,1,9,trainedColour(5+195.*i/156));
+    text(740,169,12,dim,"200+");
+    constexpr int x=129,dx=36,base=410;
+    const int peak=int(ceil(f.maximum));
+    const double scale=190./peak;
+    for(int i=0;i<=peak;i++){
+        int y=base-int(lround(scale*i));
+        rect(110,y,686,1,i?0x213b56:0x48647e);
+        text(-90,y+6,12,dim,"%d",i);
     }
-    activeLine(76+int(lround(91*motion.thermal.value(now))),459,54);
+    text(-92,451,12,dim,"mph");
+    int selected=x+int(lround(dx*motion.speed.value(now)));
+    halo(selected,406,47,65,0x178fff,97);
+    for(int j=0;j<cols;j++){
+        const double v=f.e[f.temp][j];
+        const int cx=x+dx*j;
+        const bool on=j==f.speed;
+        const int h=int(lround(scale*motion.columns[j].value(now)));
+        if(std::isfinite(v)){
+            column(cx,base,h,trainedColour(f.c.bins[f.temp][j].miles),on);
+            if(on){
+                char label[24];snprintf(label,sizeof label,"%.2f",v);
+                halo(cx,base-h-22,49,22,0x031328,221);
+                centre(cx,base-h-14,3,white,label);
+            }
+        }else screen.stroke(cx-6,base-7,cx+6,base-7,2.,dim,127);
+        f.speedLabel(cx,449,j);
+    }
+    if(f.live()){
+        const int sx=x+dx*f.currentSpeed;
+        screen.stroke(sx-5,421,sx,416,2.8,mint);
+        screen.stroke(sx,416,sx+5,421,2.8,mint);
+    }
 }
 // The colour field is static between samples. Cache the shaded patch,
 // keeping the focus reticle and the live readings on a separate pass.
 struct Sheet {
-    enum {X=181,Y=414,DX=183,DY=31,Width=(cols-1)*DX+1,Height=(rows-1)*DY+1};
+    enum {X=129,Y=425,DX=36,DY=11,Width=(cols-1)*DX+1,Height=(rows-1)*DY+1};
     double values[rows][cols];
     unsigned glass[Height][Width];
     bool ready;
@@ -203,67 +232,62 @@ struct Sheet {
         render(f);
         // Fade the limits smoothly into the scene. The outermost colour
         // stays within the width of its category. Never bridge data gaps.
-        for(int y=-13;y<Height+14;++y){
+        for(int y=-5;y<Height+6;++y){
             int row=std::max(0,std::min(int(Height)-1,y));
-            double a=ease((y+14.)/31)*ease((Height+13.-y)/31.);
-            for(int x=-50;x<Width+51;++x){
+            double a=ease((y+6.)/15)*ease((Height+5.-y)/15.);
+            for(int x=-17;x<Width+18;++x){
                 int col=std::max(0,std::min(int(Width)-1,x));
                 unsigned v=glass[row][col];
                 if(!v)continue;
-                double e=ease((x+50.)/88.)*ease((Width+50.-x)/88.);
+                double e=ease((x+18.)/28.)*ease((Width+17.-x)/28.);
                 screen.pixel(X+x,Y-y,v&0xffffff,unsigned((v>>24)*a*e));
             }
         }
     }
 };
-void contours(const Field& f){
-    f.legend();
-    constexpr int x=Sheet::X,base=Sheet::Y,dx=Sheet::DX,dy=Sheet::DY;
-    static Sheet layer{};
+// Axes share exact cell centres on both charts. Label alternate temperature
+// ticks and show the full bounds of the selected cell in the detail panel.
+void axes(const Field& f){
     for(int i=0;i<rows;i++){
-        int y=base-dy*i;
-        text(-110,y+6,12,f.temp==i?white:dim,"%s",labels[i]);
-        rect(x-53,y,dx*3+108,1,0x203c56);
+        int y=Sheet::Y-Sheet::DY*i;
+        bool major=i%2==0;
+        if(major)text(-91,y+6,12,dim,i?"%d":"<%d",FineGrid::degrees(i?i:1));
+        rect(102,y,11,1,major?0x9bc6e7:0x42668b);
+        rect(112,y,684,1,major?0x203c56:0x162f4c);
     }
     for(int j=0;j<cols;j++){
-        rect(x+dx*j,186,1,239,0x284461);
-        f.speedLabel(x+dx*j,453,j);
+        int x=Sheet::X+Sheet::DX*j;
+        rect(x,189,1,241,0x233e5e);
+        f.speedLabel(x,453,j);
     }
-    text(-110,453,12,dim,"mph");
+    text(-92,453,12,dim,"mph");
+}
+void gridCursors(const Field& f){
+    const int x=Sheet::X,base=Sheet::Y,dx=Sheet::DX,dy=Sheet::DY;
+    if(f.live()){
+        int px=x+f.currentSpeed*dx,py=base-f.currentTemp*dy;
+        beam(109,py,797,py);
+        beam(px,185,px,432);
+        reticle(px,py);
+    }
+    if(!f.following())f.node(x+dx*f.speed,base-dy*f.temp,f.temp,f.speed);
+}
+void contours(const Field& f){
+    f.legend();axes(f);
+    static Sheet layer{};
     layer.paint(f);
-    int cx=x+f.speed*dx,cy=base-f.temp*dy;
-    for(int k=x-55;k<=x+3*dx+55;k++){
-        const double falloff=ease(1.-fabs(k-cx)/568.);
-        screen.pixel(k,cy,0xaff4ff,unsigned(183*falloff));
-        screen.pixel(k,cy-1,0x77e7ff,unsigned(43*falloff));
-    }
-    for(int k=185;k<=426;k++){
-        const double falloff=ease(1.-fabs(k-cy)/236.);
-        screen.pixel(cx,k,0xdeffff,unsigned(187*falloff));
-        screen.pixel(cx+1,k,0x7ffcff,unsigned(72*falloff));
-    }
     for(int i=0;i<rows;i++)for(int j=0;j<cols;j++){
-        int px=x+j*dx,py=base-i*dy;
-        const bool live=i==f.currentTemp&&j==f.currentSpeed;
-        bool has=std::isfinite(f.e[i][j]);
-        if(has){
+        int px=Sheet::X+j*Sheet::DX,py=Sheet::Y-i*Sheet::DY;
+        if(std::isfinite(f.e[i][j])){
             unsigned tone=f.colour(f.e[i][j]);
-            halo(px,py,20,14,tone,116);
-            screen.disc(px,py,3.6,tone);screen.disc(px,py,2.2,white,221);
-        }else screen.disc(px,py,2.6,0x537394);
-        if(live)screen.disc(px,py,4.7,mint);
+            if(!i||!j||!f.patch(i-1,j-1)){
+                halo(px,py,14,7,tone,144);
+                screen.disc(px,py,2.3,tone);
+            }
+            screen.disc(px,py,1.35,white,159);
+        }else screen.disc(px,py,1.35,0x537394);
     }
-    // The centre remains hollow for an unsampled speed / temperature pair.
-    halo(cx,cy,42,42,0x12beff,144);
-    screen.disc(cx,cy,14,0x021434,162);
-    screen.disc(cx,cy,11.5,blue);
-    screen.disc(cx,cy,10.4,white);
-    screen.disc(cx,cy,8.,0x041936);
-    if(std::isfinite(f.e[f.temp][f.speed])){
-        screen.disc(cx,cy,5.4,0x119ffe);
-        screen.disc(cx,cy-1,3.3,white);
-    }
-    if(f.temp==f.currentTemp&&f.speed==f.currentSpeed)screen.disc(118,cy,3.4,mint);
+    gridCursors(f);
 }
 struct Corner {double x,y,e;};
 void facet(Corner a,Corner b,Corner c,const Field& f,unsigned light){
@@ -296,49 +320,44 @@ void facet(Corner a,Corner b,Corner c,const Field& f,unsigned light){
 }
 void surface(const Field& f){
     f.legend();
-    constexpr int x=126,base=417,dx=158;
-    const double scale=128./(f.maximum-f.minimum);
-    auto floorAt=[&](double i,double j){return Corner{x+j*dx+25*i,base-14.6*i-3*j,f.minimum};};
+    constexpr int x=121,base=425,dx=29;
+    const double scale=122./(f.maximum-f.minimum);
+    auto floorAt=[&](double i,double j){return Corner{x+j*dx+7.2*i,base-4.8*i-.77*j,f.minimum};};
     auto project=[&](double i,double j,double e){
         Corner v=floorAt(i,j);v.y-=scale*(e-f.minimum);v.e=e;return v;
+    };
+    auto point=[&](int i,int j){
+        return std::isfinite(f.e[i][j])?project(i,j,f.e[i][j]):floorAt(i,j);
     };
     auto line3=[](Corner a,Corner b,unsigned col,unsigned alpha,double w){
         screen.stroke(a.x,a.y,b.x,b.y,w,col,alpha);
     };
-    halo(402,342,401,111,0x1057bb,51);
+    halo(430,346,391,118,0x1057bb,51);
     for(int j=0;j<cols;++j){
-        line3(floorAt(0,j),floorAt(rows-1,j),0x739bc0,131,1.4);
+        line3(floorAt(0,j),floorAt(rows-1,j),0x739bc0,104,1.1);
         f.speedLabel(x+dx*j,453,j);
     }
-    text(692,453,1,dim,"mph");
+    text(683,453,1,dim,"mph");
     for(int i=0;i<rows;++i){
-        Corner a=floorAt(i,0);
-        line3(a,floorAt(i,cols-1),0x789cbe,116,1.2);
-        // Keep the ruler on screen, outside the silhouette. Projecting the
-        // labels onto the floor hides the warm rows behind the cold ones.
-        int y=406-i*29;
-        text(-94,y+6,12,i==f.temp?white:dim,"%s",labels[i]);
-        Corner anchor=std::isfinite(f.e[i][0])?project(i,0,f.e[i][0]):a;
-        screen.stroke(103,y,anchor.x,anchor.y,1.3,i==f.temp?blue:dim,i==f.temp?209:75);
-        if(i==f.temp)screen.disc(103,y,3,blue);
+        line3(floorAt(i,0),floorAt(i,cols-1),0x789cbe,81,1.);
+        if(i%2)continue;
+        int y=417-i*11;
+        text(-83,y+6,12,dim,i?"%d":"<%d",FineGrid::degrees(i?i:1));
+        Corner anchor=point(i,0);
+        screen.stroke(92,y,anchor.x,anchor.y,1.,dim,60);
     }
-    // Draw the far rows first. Within each measured quadrilateral, sample
-    // its shape-preserving patch with a 16 by 4 mesh. Empty quads stay transparent.
+    // Render far strips first. A 4 x 2 subdivision at this resolution
+    // keeps edges smooth without tessellating unsupported observations.
     for(int i=rows-1;i>=0;--i){
         if(i<rows-1)for(int j=0;j<cols-1;++j)if(f.patch(i,j)){
             auto at=[&](int a,int b){
-                double u=a/16.,v=b*.25;
+                double u=a*.25,v=b*.5;
                 return project(i+v,j+u,f.interpolate(i,j,u,v));
             };
-            for(int b=3;b>=0;--b)for(int a=0;a<16;++a){
+            for(int b=1;b>=0;--b)for(int a=0;a<4;++a){
                 Corner p=at(a,b),q=at(a+1,b),r=at(a,b+1),s=at(a+1,b+1);
-                unsigned light=unsigned(limit(21.-(p.y-r.y)*2-(p.y-q.y)*1.3,2.,76.));
+                unsigned light=unsigned(limit(24.-(p.y-r.y)*3-(p.y-q.y)*1.5,2.,76.));
                 facet(p,q,s,f,light);facet(p,s,r,f,light);
-                if(b==2)line3(p,q,0x053550,58,1.);
-                if(a==8)line3(p,r,0x053550,69,1.);
-                if(a==0||a==15)line3(a?p:q,a?r:s,0x052943,42,1.);
-                if(b==0)line3(p,q,0xe2fcff,152,1.3);
-                if(b==3)line3(r,s,0xe2fcff,99,1.2);
             }
         }
         for(int j=0;j<cols;++j){
@@ -346,49 +365,47 @@ void surface(const Field& f){
             if(!std::isfinite(e))continue;
             Corner a=floorAt(i,j),b=project(i,j,e);
             if(!i||!j||j==cols-1||!std::isfinite(f.e[i-1][j]))
-                line3(a,b,f.colour(e),133,1.3);
+                line3(a,b,f.colour(e),100,1.);
             if(j&&std::isfinite(f.e[i][j-1])){
-                Corner last=project(i,j-1,f.e[i][j-1]);
-                for(int k=1;k<=16;k++){
-                    double u=k/16.;
+                Corner last=point(i,j-1);
+                for(int k=1;k<=4;k++){
+                    double u=k*.25;
                     auto next=project(i,j-1+u,f.lineAt(i,j-1,u));
                     bool selected=i==f.temp;
-                    line3(last,next,f.colour(e),selected?98:43,selected?10.:6.);
-                    line3(last,next,selected?white:0xbef4ff,selected?239:144,selected?2.4:1.25);
+                    if(selected)line3(last,next,f.colour(e),85,5.);
+                    line3(last,next,selected?white:0xbef4ff,selected?222:109,selected?1.7:1.);
                     last=next;
                 }
             }
-            if(i<rows-1&&std::isfinite(f.e[i+1][j])){
-                auto y=[&](int k){return k>=0&&k<rows?f.e[k][j]:double(NAN);};
-                Corner last=b;
-                for(int k=1;k<=4;k++){
-                    double v=k*.25;
-                    auto next=project(i+v,j,Field::smooth(y(i-1),e,y(i+1),y(i+2),v));
-                    line3(last,next,0xe4ffff,128,1.1);
-                    last=next;
-                }
-            }
-            screen.disc(b.x,b.y,1.9,white,160);
+            if(i<rows-1&&std::isfinite(f.e[i+1][j]))line3(b,point(i+1,j),0xe4ffff,97,.92);
+            screen.disc(b.x,b.y,1.15,white,145);
         }
     }
-    // Markers are drawn last so the next strip cannot hide them.
-    if(f.currentTemp>=0&&f.currentSpeed>=0){
-        int a=f.currentTemp,b=f.currentSpeed;
-        double v=f.e[a][b];
-        Corner live=std::isfinite(v)?project(a,b,v):floorAt(a,b);
-        f.node(live.x,live.y,a,b,true);
+    // A mint cross follows the curved surface. An unobserved cell is
+    // marked on the floor, never assigned a synthetic height.
+    if(f.live()){
+        const int i=f.currentTemp,j=f.currentSpeed;
+        auto trace=[&](int a,int b,int c,int d){
+            const bool first=std::isfinite(f.e[a][b]),last=std::isfinite(f.e[c][d]);
+            if(first!=last)return;
+            auto u=point(a,b),v=point(c,d);
+            line3(u,v,0x041529,218,5.2);line3(u,v,0x65ffdc,251,2.5);
+        };
+        for(int k=1;k<cols;k++)trace(i,k-1,i,k);
+        for(int k=1;k<rows;k++)trace(k-1,j,k,j);
+        auto live=point(i,j);
+        line3(floorAt(i,j),live,mint,194,1.8);
+        reticle(live.x,live.y);
     }
-    double value=f.e[f.temp][f.speed];
-    Corner chosen=floorAt(f.temp,f.speed);
-    if(std::isfinite(value)){
-        auto pin=project(f.temp,f.speed,value);
-        for(int y=int(chosen.y);y>pin.y+7;y-=7)screen.stroke(pin.x,y,pin.x,y-3,1.4,white,169);
-        chosen=pin;
+    if(!f.following()){
+        auto chosen=point(f.temp,f.speed);
+        for(int y=int(floorAt(f.temp,f.speed).y);y>chosen.y+7;y-=7)
+            screen.stroke(chosen.x,y,chosen.x,y-3,1.4,white,169);
+        f.node(chosen.x,chosen.y,f.temp,f.speed);
     }
-    f.node(chosen.x,chosen.y,f.temp,f.speed);
 }
 void curves(const Field& f,uint64_t now){
-    constexpr int x=160,dx=188,base=409,top=205;
+    constexpr int x=129,dx=36,base=409,top=205;
     auto y=[&](double a){return base-(a-f.minimum)*(base-top)/(f.maximum-f.minimum);};
     const bool baseSelected=f.temp==ref;
     // When the reference is selected, compare it with the most travelled
@@ -410,7 +427,7 @@ void curves(const Field& f,uint64_t now){
     const double ticks=(f.maximum-f.minimum)>3?1.:.5;
     for(double v=f.minimum;v<=f.maximum;v+=ticks){
         text(-105,int(y(v))+6,12,dim,"%.1f",v);
-        rect(121,int(y(v)),659,1,0x244561);
+        rect(121,int(y(v)),674,1,0x244561);
     }
     int selected=x+int(lround(dx*motion.speed.value(now)));
     for(int j=top;j<base;j+=8)screen.stroke(selected,j,selected,j+3,1.6,dim,157);
@@ -438,7 +455,7 @@ void curves(const Field& f,uint64_t now){
             }
             screen.disc(a,v,6,0x03182d);
             screen.disc(a,v,4.3,s?blue:mint);
-            if(s){
+            if(s&&j==f.speed){
                 char buf[15];snprintf(buf,sizeof buf,"%.2f",next);
                 double otherY=std::isfinite(f.e[other][j])?y(f.e[other][j]):NAN;
                 bool below=otherY<v&&v-otherY<48&&v<base-18;
@@ -448,13 +465,17 @@ void curves(const Field& f,uint64_t now){
                 if(otherY<v&&v-otherY<48&&!below)baseline=int(otherY)-14;
                 halo(int(a),baseline-7,43,18,0x041327,204);
                 centre(int(a),baseline,1,white,buf);
-                if(j==f.speed)f.node(a,v,i,j);
+                f.node(a,v,i,j);
             }
         }
     }
+    if(f.live()){
+        const int a=x+dx*f.currentSpeed;
+        const double v=f.e[f.currentTemp][f.currentSpeed];
+        if(std::isfinite(v))reticle(a,y(v));else beam(a,base-4,a,base+8);
+    }
 }
 void coverage(const Field& f){
-    constexpr int x=208,base=414,dx=166,dy=31;
     text(52,167,1,dim,"Outside   \177C");
     text(280,167,1,white,"Miles sampled");
     text(-493,167,12,dim,"0");
@@ -463,50 +484,54 @@ void coverage(const Field& f){
         screen.pixel(502+i,156,white,118);
     }
     text(717,167,12,dim,"200+");
-    for(int j=0;j<cols;++j)f.speedLabel(x+j*dx,453,j);
-    text(-109,453,12,dim,"mph");
-    for(int i=0;i<rows;++i){
-        int y=base-i*dy;
-        text(-109,y+6,12,f.temp==i?white:dim,"%s",labels[i]);
-        for(int j=0;j<cols;++j){
-            const int cx=x+j*dx;
-            bool on=i==f.temp&&j==f.speed;
-            const double miles=f.c.bins[i][j].miles;
-            const unsigned c=trainedColour(miles);
-            optic::pane(cx-79,y-13,158,26,13,c,1,on?1.:miles>0?.85:.24);
-            if(miles>0)halo(cx+15,y+7,59,9,c,on?127:69);
-            if(on){
-                halo(cx-64,y,42,24,blue,126);
-                screen.disc(cx-66,y,4.2,white);
-                activeLine(cx-57,y+12,114,white);
-            }
-            char row[18];
-            if(miles<=0)snprintf(row,sizeof row,"-");
-            else if(miles<1)snprintf(row,sizeof row,"<1");
-            else snprintf(row,sizeof row,"%.0f",floor(miles));
-            centre(cx,y+6,on?1:12,on?white:miles?0xe3f5ff:0x6984a1,row);
-            if(f.currentTemp==i&&f.currentSpeed==j)screen.disc(cx+60,y,4,mint);
+    axes(f);
+    // Individual glass tiles show distance, even before a cell has enough
+    // energy measurements for a value on the contour plot.
+    for(int i=0;i<rows;i++)for(int j=0;j<cols;j++){
+        int x=Sheet::X+j*Sheet::DX,y=Sheet::Y-i*Sheet::DY;
+        const double miles=f.c.bins[i][j].miles;
+        const unsigned c=miles>0.?trainedColour(miles):0x193651;
+        const double light=miles<=0?0.:.38+.62*std::min(1.,miles/5.);
+        for(int k=-4;k<=4;k++){
+            int w=abs(k)==4?13:abs(k)==3?15:16;
+            unsigned a=unsigned(85+light*(k<0?147:93));
+            unsigned shade=blend(0x092440,c,unsigned(121+103*ease((4.-k)/8.)));
+            screen.span(x-w,x+w,y+k,shade,a);
+        }
+        if(miles>0){
+            screen.stroke(x-12,y-3.6,x+10,y-3.6,1.,white,unsigned(141*light));
+            screen.stroke(x-12,y-2.5,x-14,y+1,1.2,white,unsigned(118*light));
+            screen.stroke(x-6,y+3.7,x+11,y+3.7,1.,c,unsigned(145*light));
         }
     }
+    gridCursors(f);
 }
-void learningDetail(const Field& f,double distance,double ratio){
+void liveCaption(const Field& f,const State& t,int y){
+    if(f.live()){
+        reticle(925,y-7);
+        text(954,y,1,mint,"Now   %.1f mph    /    %.1f\177C",t.kph()/1.609344,t.air());
+    }else if(!std::isfinite(t.air()))text(910,y,1,dim,"Waiting for outside air");
+    else if(!std::isfinite(t.kph()))text(910,y,1,dim,"Waiting for speed");
+    else text(910,y,1,dim,"Live cursor at 5-100 mph");
+}
+void learningDetail(const Field& f,const State& t,double distance,double ratio){
     const int i=f.temp,j=f.speed;
-    int at=text(907,224,distance>999?7:9,white,"%.1f",distance);
-    text(at+14,224,5,dim,"mi");
+    int at=text(907,222,distance>999?7:9,white,"%.1f",distance);
+    text(at+14,222,5,dim,"mi");
     const bool valid=std::isfinite(f.e[i][j]);
     const unsigned tint=!valid?dim:i==ref?blue:std::isfinite(ratio)?mint:amber;
-    text(910,269,2,tint,"%s",!distance?"No history in this band":distance<5?
-        "Learning   /   First reading at 5 mi":!valid?"Waiting for valid net energy":
-        i==ref?"Reference temperature":std::isfinite(ratio)?"Used for range estimates":"More miles needed");
-    rule(294);
-    stat(340,"At 15-19\177C",f.c.bins[ref][j].miles,1," mi");
-    if(i==ref)statusLine(388,"Adjustment","Baseline",blue);
-    else stat(388,"Model weight",100*f.c.strength(i,j),0,"%",tint);
-    text(910,425,1,dim,"20 mi in both bands to compare.");
-    text(910,455,1,dim,"100 mi in both for full weight.");
-    rule(473);
-    text(910,511,1,white,"%d / 32 bands sampled",f.filled);
-    text(-1335,511,1,blue,"%.1f mi",f.c.total());
+    text(910,262,2,tint,"%s",!distance?"No miles in this cell":distance<5?
+        "First reading at 5 mi":!valid?"Waiting for valid net energy":
+        i==ref?"Reference temperature":std::isfinite(ratio)?"Ready for comparison":"More miles needed");
+    rule(285);
+    stat(325,"At 16-17\177C",f.c.bins[ref][j].miles,1," mi");
+    if(i==ref)statusLine(367,"Adjustment","Baseline",blue);
+    else stat(367,"Model weight",100*f.c.strength(i,j),0,"%",tint);
+    text(910,406,1,dim,"20 mi in both cells to compare");
+    text(910,442,1,white,"%d / %d sampled",f.observed,rows*cols);
+    text(-1335,442,1,blue,"%d ready",f.filled);
+    rule(460);
+    liveCaption(f,t,504);
 }
 // Hold road speed and outside air fixed while comparing pack temperatures.
 // The auxiliary column is a time-weighted indication, not a heater meter.
@@ -581,38 +606,37 @@ void detail(const Field& f,const State& t){
     double v=f.e[i][j],distance=f.c.bins[i][j].miles;
     double ratio=f.c.ratio(i,j);
     if(t.plot==State::CellTemp){cellDetail(f,t);return;}
-    if(t.plot==State::Coverage){learningDetail(f,distance,ratio);return;}
-    bool enabled=t.demo||t.enabled();
+    if(t.plot==State::Coverage){learningDetail(f,t,distance,ratio);return;}
+    bool enabled=t.demo||(t.enabled()&&t.learning().enabled);
     if(std::isfinite(v)){
         int at=text(907,238,9,white,"%.2f",v);
         text(at+16,237,5,dim,"mi/kWh");
     }else{
         text(908,211,6,white,!enabled?"No history here":distance<5?"Not enough data":"No net reading");
-        text(910,254,2,dim,!enabled?"OPTION   /   Car readings":distance<5?"5 mi needed for a reading":"Needs valid net energy use");
+        text(910,254,2,dim,!enabled?t.learning().enabled?"Settings   /   Car readings":"OPTION   /   Learn and save":distance<5?"5 mi needed for a reading":"Needs valid net energy use");
     }
     rule(275);
     stat(324,"Sampled",distance,1," mi",trainedColour(distance));
-    if(i==ref)statusLine(375,"15-19\177C","Reference",mint);
+    if(i==ref)statusLine(375,"16-17\177C","Reference",mint);
     else if(std::isfinite(ratio)){
-        text(910,375,2,dim,"vs 15-19\177C");text(-1335,375,4,ratio<.99?amber:mint,"%+.0f%%",100*(ratio-1));
-    }else stat(375,"At 15-19\177C",f.c.bins[ref][j].miles,1," mi");
+        text(910,375,2,dim,"vs 16-17\177C");text(-1335,375,4,ratio<.99?amber:mint,"%+.0f%%",100*(ratio-1));
+    }else stat(375,"At 16-17\177C",f.c.bins[ref][j].miles,1," mi");
     if(i!=ref&&!std::isfinite(ratio))
         text(910,415,1,dim,distance<20||f.c.bins[ref][j].miles<20?"Compare at 20 mi in both bands":"Needs valid readings in both bands");
-    else if(i==ref)text(910,415,1,dim,"Turn to compare another temperature");
+    else if(i==ref)text(910,415,1,dim,"Compare at another temperature");
     else text(910,415,1,dim,"Same speed band   /   Net pack energy");
     rule(442);
     bool validPower=std::isfinite(t.sample.pack.kw());
-    const char* state=t.saveFailed?"Could not save history":t.demo?"Sample history":
-        !enabled?"Learning paused":f.currentTemp<0?"Waiting for outside air":
-        !validPower?"Waiting for pack power":!std::isfinite(t.kph())?"Waiting for speed":
-        t.charging()?"Paused while charging":f.currentSpeed<0?"Learns at 5-100 mph":
-        t.service.attached&&t.service.alive?"Learning in background":"Learning on screen";
-    bool collecting=enabled&&validPower&&f.currentSpeed>=0&&f.currentTemp>=0&&!t.charging();
-    text(910,481,2,t.saveFailed?amber:collecting?mint:white,"%s",state);
-    if(f.currentTemp>=0&&f.currentSpeed>=0)
-        text(910,516,1,dim,"Now   %s\177C    /    %s",labels[f.currentTemp],bands[f.currentSpeed]);
-    else if(!enabled&&std::isfinite(v))text(910,516,1,blue,"OPTION   /   Car readings");
-    else text(910,516,1,dim,"%.1f mi sampled in total",f.c.total());
+    const bool error=t.saveFailed||t.learning().saveError||t.learning().settingError;
+    const char* state=error?"Could not save history":t.demo?"Sample history":
+        !t.learning().enabled?"Learning paused":!t.enabled()?t.automatic()?"Waiting for speed":"Car readings off":
+        f.currentTemp<0?"Waiting for outside air":!validPower?"Waiting for pack power":
+        !std::isfinite(t.kph())?"Waiting for speed":t.charging()?"Paused while charging":
+        f.currentSpeed<0?"Learns at 5-100 mph":t.service.attached?"Learning in background":"Learning on screen";
+    bool collecting=enabled&&validPower&&f.live()&&!t.charging();
+    text(910,480,2,error?amber:collecting?mint:white,"%s",state);
+    if(f.live()||enabled)liveCaption(f,t,516);
+    else text(910,516,1,blue,t.learning().enabled?"Settings   /   Car readings":"OPTION   /   Learn and save");
 }
 }
 void efficiency(const State& t){
@@ -632,8 +656,8 @@ void efficiency(const State& t){
         default:break;
     }
     cue(53,511,Control::Turn,t.speedAxis()?"Speed":"Outside air");
-    cue(252,511,Control::Vertical,t.speedAxis()?"Outside air":"Speed");
-    if(t.plot!=State::Bars)cue(469,511,Control::Left,"Previous");
+    cue(242,511,Control::Down,t.speedAxis()?"Dial air":"Dial speed");
+    if(t.plot!=State::Bars)cue(469,511,Control::Left,"Bars");
     cue(653,511,Control::Press,"Next chart");
     learned::detail(field,t);
 }

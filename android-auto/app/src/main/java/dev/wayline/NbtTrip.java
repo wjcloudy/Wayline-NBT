@@ -176,11 +176,8 @@ final class NbtTrip {
             }
         }
     }
-    static byte[] feed(int id,long utc,Road r,double progress,Traffic traffic,long ageMs,
-                       List<Stop> visits,List<Stop> candidates,Set<String> skipped,JSONObject plan,double cruise,double factor){
-        if(r==null||progress<0||progress>r.miles+.01)throw new IllegalArgumentException();
-        long observed=traffic!=null&&ageMs>=0&&ageMs<Traffic.EXPIRE?utc-(ageMs+999)/1000:0;
-        Bytes reports=new Bytes();int count=0;
+    private static int reports(Bytes reports,Road r,double progress,Traffic traffic,long observed){
+        int count=0;
         if(observed!=0)for(Traffic.Report a:traffic.reports){
             if(!a.matched||a.end<=progress||a.end<=a.start||a.start<0||a.start>=progress+Traffic.HORIZON)continue;
             int x=metres(a.start),y=metres(Math.min(r.miles,a.end));
@@ -189,6 +186,22 @@ final class NbtTrip {
             reports.text(a.text,48);
             if(++count==64)break;
         }
+        return count;
+    }
+    /** No planned stops or energy assumptions for a direct iDrive route. */
+    static byte[] incidents(int id,long utc,Road r,double progress,Traffic traffic){
+        if(id==0||r==null||traffic==null||!(progress>=0&&progress<=r.miles))throw new IllegalArgumentException();
+        Bytes rows=new Bytes(),b=new Bytes();
+        int count=reports(rows,r,progress,traffic,utc);
+        b.i32((int)utc);b.u8(count);b.u8(0);
+        byte[] payload=rows.toByteArray();b.write(payload,0,payload.length);
+        return b.packet("WLFEEDS1",id,utc,32768);
+    }
+    static byte[] feed(int id,long utc,Road r,double progress,Traffic traffic,long ageMs,
+                       List<Stop> visits,List<Stop> candidates,Set<String> skipped,JSONObject plan,double cruise,double factor){
+        if(r==null||progress<0||progress>r.miles+.01)throw new IllegalArgumentException();
+        long observed=traffic!=null&&ageMs>=0&&ageMs<Traffic.EXPIRE?utc-(ageMs+999)/1000:0;
+        Bytes reports=new Bytes();int count=reports(reports,r,progress,traffic,observed);
         Set<String> ids=new HashSet<>();
         List<Stop> list=new ArrayList<>();
         for(Stop s:visits)if(list.size()<MAX_STOPS&&ids.add(s.coords()))list.add(s);

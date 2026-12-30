@@ -4,14 +4,14 @@
 #include <cstdio>
 
 namespace wayline {
-// In-memory lease. A Manager Companion page can be read by any phone
-// authorised for this car. Only the local UI can start this lease.
+// Opt-in for the lifetime of this service. All Manager-paired phones
+// can read this page. Restart, clock rollback and Stop revoke the grant.
 struct CarShare {
-    char energy[121]={},wheels[121]={},lease[48]={};
-    uint64_t until=0,next=0;
-    void allow(uint64_t now){until=now+7200000;next=0;}
-    bool active(uint64_t now)const{return until&&now<until&&until-now<=7200000;}
-    void stop(){until=next=0;energy[0]=wheels[0]=lease[0]=0;}
+    char energy[121]={},wheels[121]={};
+    uint64_t began=0,next=0;
+    void allow(uint64_t now){began=now;next=0;}
+    bool active(uint64_t now)const{return began&&now>=began;}
+    void stop(){began=next=0;energy[0]=wheels[0]=0;}
     static int number(double value,int scale){
         return std::isfinite(value)?int(std::lround(value*scale)):-9999;
     }
@@ -56,8 +56,7 @@ struct CarShare {
             number(t[1].bar,1000),number(t[1].degrees,1),number(t[2].bar,1000),
             number(t[2].degrees,1),number(t[3].bar,1000),number(t[3].degrees,1));
         if(n<=0||n>=int(sizeof wheels))wheels[0]=0;
-        // A separate optional record keeps EV1 and TY1 compatible with older clients.
-        snprintf(lease,sizeof lease,"Wayline LS1 %u %u",unsigned(wall),unsigned((until-now+999)/1000));
+        // No fixed-duration LS1 record. Each EV1 sample still expires.
         return true;
     }
 };

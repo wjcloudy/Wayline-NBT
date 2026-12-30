@@ -61,8 +61,7 @@ struct Estimate {
         weather=profiled&&(f->profile&1);
         terrain=profiled&&(f->profile&2);
         double base=r.efficiency;
-        int band=Climate::band(kph/1.609344);
-        double eff=profiled?base:climate.adjust(base,outside,band,cells);
+        double eff=profiled?base:climate.adjustAt(base,outside,kph/1.609344,cells);
         adjusted=fabs(base-eff)>.0001;
         energy={r.capacity,eff,soc,double(reserve)};
         hasPower=std::isfinite(soc);

@@ -22,7 +22,7 @@ public final class NbtMusic extends Service {
     private static volatile NbtMusic active;
     private static volatile String last="";
     private final Handler handler=new Handler(Looper.getMainLooper());
-    private volatile long deadline,lastReady;
+    private volatile long lastReady;
     private volatile String info="Connecting to Wayline…";
     long since;
     private int previous=-1;
@@ -102,7 +102,6 @@ public final class NbtMusic extends Service {
         }
         since=System.currentTimeMillis()/1000;
         lastReady=SystemClock.elapsedRealtime();
-        deadline=lastReady+7200000L;
         active=this;
         last="";
         handler.post(poll);
@@ -110,7 +109,7 @@ public final class NbtMusic extends Service {
     }
     private void finish(String message){
         if(active==this){
-            active=null;deadline=0;last=message;
+            active=null;last=message;
             Context app=getApplicationContext();
             // Best effort only. With no network, the car expires the last
             // playhead automatically after twelve seconds.
@@ -137,7 +136,7 @@ public final class NbtMusic extends Service {
         public void run(){
             long now=SystemClock.elapsedRealtime();
             if(active!=NbtMusic.this)return;
-            if(now>=deadline||!NbtLink.paired(NbtMusic.this)||!granted(NbtMusic.this)||!canShowStop(NbtMusic.this)){
+            if(!NbtLink.paired(NbtMusic.this)||!granted(NbtMusic.this)||!canShowStop(NbtMusic.this)){
                 finish("Music session ended. Start a new link when parked.");return;
             }
             if(now-lastReady>90000&&!NbtLink.busy()){
@@ -148,7 +147,7 @@ public final class NbtMusic extends Service {
         }
     };
     boolean permitted(){
-        return active==this&&SystemClock.elapsedRealtime()<deadline&&NbtLink.paired(this)&&granted(this);
+        return active==this&&NbtLink.paired(this)&&granted(this);
     }
     private MediaController player(){
         if(!permitted())return null;

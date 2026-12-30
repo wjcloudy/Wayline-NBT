@@ -158,7 +158,7 @@ final class NbtLink {
     }
     static void forget(Context app){
         if(busy())return;
-        HeadUnitFeed.configure(app,false,false);NbtControls.stop();NbtMusic.stop();enable(app,false);pin="";
+        HeadUnitFeed.configure(app,false,false);NbtNavigation.stop();NbtControls.stop();NbtMusic.stop();enable(app,false);pin="";
         prefs(app).edit().remove("host").remove("bssid").apply();
         task("Removing the local key…",()->{
             NbtWifi.release();store().deleteEntry(ALIAS);
@@ -286,6 +286,9 @@ final class NbtLink {
             try{
                 NbtPack input=new NbtPack(()->app.getContentResolver().openInputStream(uri),
                     (file,n,all)->status="Android Auto · "+file+" · "+(n*100/all)+"%");
+                if(input.files.size()==1&&input.files.get(0).name.equals("uk.wlg")){
+                    status="uk.wlg is for native iDrive. Use Send to iDrive.";return;
+                }
                 AutoPack.install(app,input);
                 status="Android Auto offline files updated.";
             }catch(Exception bad){status="Update failed. Check the pack and available storage.";}
@@ -300,7 +303,7 @@ final class NbtLink {
                 pack=new NbtPack(()->app.getContentResolver().openInputStream(uri),
                     (file,n,all)->status=(sending[0]?"Sending ":"Checking ")+file+" · "+n*100/all+"%");
             }catch(IOException error){
-                status="Unable to validate the UK pack. Select the original ZIP, uk.wlv, uk.wlc or gb.wlx.";
+                status="Unable to validate the UK pack. Select the UK ZIP, uk.wlv, uk.wlc, gb.wlx or uk.wlg.";
                 return;
             }
             if(token!=change||!paired(app))return;

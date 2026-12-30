@@ -1,13 +1,13 @@
-# Wayline Auto 0.81 with Wayline NBT 0.5.6
+# Wayline Auto 0.82 with Wayline NBT 0.5.7
 
-The phone companion, projected navigation, Live i3 screen and widget are a single app. **Wayline-Auto-0.81.apk** (Android 8 or later) reads from the head unit through Manager. No plug-in reader is needed. Follow [the setup guide](Drive.md) for the exact order, permission grants and supported installation routes.
+The phone companion, projected navigation, Live i3 screen and widget are a single app. **Wayline-Auto-0.82.apk** (Android 8 or later) reads from the head unit through Manager. No plug-in reader is needed. Follow [the setup guide](Drive.md) for the exact order, permission grants and supported installation routes.
 
 ## On the phone
 
-1. Pair in **Settings → BMW iDrive**. The native service starts collecting locally when stationary unless previously switched off. Allow **Send car data** on the head unit for this session. Enable **Read from iDrive** on the phone. Verify the values with the vehicle while parked.
-2. Look up a destination or share a place to the phone. Select the trip and choose **Send current route** or automatic transfer. See [phone controls](Setup.md). The native map can show that route even without a projection session.
+1. Pair in **Settings → BMW iDrive**. The native service starts collecting locally on a fresh BMW speed signal unless previously switched off. Allow **Send car data** on the head unit for this session. Enable **Read from iDrive** on the phone. Verify the values with the vehicle while parked.
+2. Look up a destination or share a place to the phone. Select the trip and choose **Send current route** or automatic transfer. See [phone controls](Setup.md). The native map can show that route even without a projection session. Alternatively, choose **Start iDrive navigation** for requests from the car when the phone is locked. The two guidance modes run separately. Do not run phone guidance while starting this link.
 3. Select **Widget gauge** for a horizontal bar, open arc or vertical bar. Range appears outside the progress track. Taller layouts include cell and outside temperatures, a power trace and a contextual trip or charging footer. Shorter layouts prioritise current charge, BMW range, power and the most useful readings for the current state. The smallest legacy layout retains a horizontal bar.
-4. If using Maps, **Keep battery widget live** can maintain the reader until the session expires. A persistent Stop notification is required. This is a separate opt-in from local car monitoring. See [Maps handoff and widget limits](Hybrid.md).
+4. If using Maps, **Keep battery widget live** can maintain the reader until stopped, revoked or disconnected. A persistent Stop notification is required. This is a separate opt-in from local car monitoring. See [Maps handoff and widget limits](Hybrid.md).
 
 ## On the projected display
 
@@ -31,7 +31,7 @@ When a live feed is connected the root can open directly on **Live i3**. You can
 
 New installs use a directional arrow. **Journey and battery → Navigation → Map display → Map marker** toggles the same high-angle blue i3 used in native Wayline. The icon follows heading in 2D and 3D. Each app remembers its own choice. Stale positions cannot show an active car marker. Use the host's pan and zoom controls. The renderer requests a hardware canvas and falls back to software when necessary. Android Auto controls the visible area and the instruction panels. The screen captures in the kit show the map surface and phone components. They do not establish a working projection on an i3.
 
-The phone includes an overview of the UK, detailed coverage around the example M40 corridor, a charger directory and GB postcodes. For full detail choose **BMW iDrive → Update Android Auto offline files** and pick the UK ZIP. For the car use **Send maps, chargers or postcodes** or import it in Manager Files. Map updates are explicit. Install them while parked. Large transfers can interrupt readings. A new route or reroute needs a network connection. Route incidents need a TomTom Traffic Incidents key on the phone. Android Auto uses the saved key only when enabled. Route highlights expire after 330 seconds. Live availability requires supported operator or provider access.
+The phone includes an overview of the UK, detailed coverage around the example M40 corridor, a charger directory and GB postcodes. For full detail choose **BMW iDrive → Update Android Auto offline files** and pick the UK ZIP. For the car use **Send UK files to iDrive** or import it in Manager Files. Map updates are explicit. Install them while parked. Large transfers can interrupt readings. Android Auto needs internet to calculate a new route. The car can use uk.wlg independently for offline native directions. Route incidents need a TomTom Traffic Incidents key on the phone. Android Auto uses the saved key only when enabled. Route highlights expire after 330 seconds. Live availability requires supported operator or provider access.
 
 **Automatic trip transfer** is optional and separate from **Read from iDrive**. It can send a real trip, destination, route geometry, energy settings, traffic, charger reports and progress to native Wayline. The car retains up to three routes. Native estimates show **After planned charge** when they include energy from a stop. At 15 minutes without a fresh plan the saved stop remains visible, with its charging energy and dwell excluded. Android uses measurement timestamps for progress. Position expires at eight seconds and speed at four. Old and out-of-order fixes cannot advance the route. Keep it off if you only want the battery feed.
 
@@ -43,13 +43,15 @@ Wayline Auto reads the local Manager Companion page at the paired address, 172.1
 
 The EV feed contains charge source, percentage, range, outside temperature and available pack voltage, current, cell temperature, voltage spread and wheel data. The feed omits VIN, tyre IDs, route and GPS. Phone location, routing, traffic, search and optional route transfer have separate data use. An app session, Android Auto session, active trip or explicit background widget session can keep the reader active. Adding a widget alone never starts polling.
 
+The optional iDrive navigation link runs in a foreground service with a Stop notification. The phone must identify the trusted car Wi-Fi and be paired. Android location permission is used for network identification. The car supplies the route origin. Public OSRM receives endpoints and the Android geocoder may process text queries. A saved TomTom key enables an optional incident check. Only a matching phone route accepts rounded progress from iDrive. These local messages are separate from EV1 and can be seen by paired Manager clients. The navigation link stops after about 90 seconds without Manager contact. The widget link has its own shorter disconnect timeout. Neither requires projection.
+
 | Parked check | Expected result |
 | --- | --- |
 | Stop **Send car data** during a trip | The next successful page without readings clears them. A lost link expires within seven seconds of the last car timestamp. Estimates and reserve claims disappear. |
 | Leave the battery channel missing or unverified | Charger locations and directions still work. No invented percentage or graph samples. |
 | Lose a good location fix | Android Auto suppresses stale guidance and route charger claims. |
 | Switch navigators | Wayline stops voice guidance and turn notifications. Use Resume Wayline guidance to return. |
-| Stop and restart the native service | Local readings resume at the next fresh stationary signal if On. Start sharing again explicitly. |
+| Stop and restart the native service | Local readings resume at the next fresh speed signal if On. Start sharing again explicitly. |
 | Try a damaged replacement map | The last checked phone pack stays available. |
 
 **Evidence.** AndroidX and Robolectric covered the root, transitions, selections, widget reapplication and data expiry. The earlier USB projection used a replay build. Verify the current trusted install, live receiver and actual widget placement on the intended devices before drawing conclusions.

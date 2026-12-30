@@ -38,7 +38,7 @@ void draw(State& t){
     road::background=nullptr;
     sprite(chrome);
     if(t.controlsVisible){controlsPage(t);return;}
-    if(t.directory){directoryPage(t);return;}
+    if(t.directory){directoryPage(t);tabPrompts(t);return;}
     if(t.carView.open)inspection(t);
     else switch(t.page){
         case Vehicle:vehiclePage(t);break;
@@ -58,14 +58,18 @@ void draw(State& t){
         case Faults:faultPage(t);break;
     }
     if(t.compact())compact(t);else header(t);
+    actionStrip(t);
+    tabPrompts(t);
 }
 void input(State& t,int k){
     t.cancelReturn();
     if(k=='h'){t.toggleControls();return;}
     if(t.controlsVisible&&k!=kHostKeyEscape){
         if(k==kHostKeyLeft||k==kHostKeyRight)t.controlFocus=0;
-        else if(k=='a'||k=='d')t.controlFocus=k=='a'?2:3;
-        else if(k==kHostKeyUp||k==kHostKeyDown)t.controlFocus=k==kHostKeyUp?4:5;
+        else if(k=='a')t.back();
+        else if(k=='d')t.controlFocus=3;
+        else if(k==kHostKeyUp)t.focusShortcuts();
+        else if(k==kHostKeyDown)t.controlFocus=5;
         else t.toggleControls();
         return;
     }
@@ -108,11 +112,13 @@ void controller(void* ctx,const nbt_controller_wire_state& state,const nbt::cont
         else t.optionDown(monotonic_ms());
         return;
     }
+    const bool diagonal=(state.keys&(NBT_CONTROLLER_TILT_UP|NBT_CONTROLLER_TILT_DOWN))&&
+                        (state.keys&(NBT_CONTROLLER_TILT_LEFT|NBT_CONTROLLER_TILT_RIGHT));
     if(t.controlsVisible){
-        if(keys&(NBT_CONTROLLER_PUSH|NBT_CONTROLLER_BACK)){t.toggleControls();return;}
-        if(keys&NBT_CONTROLLER_TILT_LEFT)t.controlFocus=2;
-        else if(keys&NBT_CONTROLLER_TILT_RIGHT)t.controlFocus=3;
-        else if(keys&NBT_CONTROLLER_TILT_UP)t.controlFocus=4;
+        if(diagonal)return;
+        if(keys&(NBT_CONTROLLER_PUSH|NBT_CONTROLLER_BACK|NBT_CONTROLLER_TILT_LEFT)){t.toggleControls();return;}
+        if(keys&NBT_CONTROLLER_TILT_UP){t.focusShortcuts();return;}
+        if(keys&NBT_CONTROLLER_TILT_RIGHT)t.controlFocus=3;
         else if(keys&NBT_CONTROLLER_TILT_DOWN)t.controlFocus=5;
         else if(ev.rotation)t.controlFocus=0;
         if(!(keys&(NBT_CONTROLLER_MENU|NBT_CONTROLLER_NAV|NBT_CONTROLLER_MAP|
@@ -124,7 +130,7 @@ void controller(void* ctx,const nbt_controller_wire_state& state,const nbt::cont
         t.heldOption=0;
     }
     if(!keys)t.dial(ev.rotation);
-    // A diagonal is a single gesture. Never delete a letter or submit when
+    // A diagonal is a single gesture. Never go back or submit when
     // both axes are asserted together. Favourites stay with BMW.
     if(keys&NBT_CONTROLLER_MENU)t.menuButton();
     else if(keys&NBT_CONTROLLER_BACK)t.back();
@@ -132,13 +138,14 @@ void controller(void* ctx,const nbt_controller_wire_state& state,const nbt::cont
     else if(keys&NBT_CONTROLLER_MAP)t.go(Journey);
     else if(keys&NBT_CONTROLLER_MEDIA)t.mediaShortcut();
     else if(keys&NBT_CONTROLLER_COM)t.go(Link);
-    else if(keys&NBT_CONTROLLER_PUSH)t.press();
-    else if((state.keys&(NBT_CONTROLLER_TILT_UP|NBT_CONTROLLER_TILT_DOWN))&&
-            (state.keys&(NBT_CONTROLLER_TILT_LEFT|NBT_CONTROLLER_TILT_RIGHT)))return;
+    // A push that arrives with the upward jog must never activate the
+    // previous selection, especially in Settings or Diagnostics.
+    else if(diagonal)return;
     else if(keys&NBT_CONTROLLER_TILT_UP)t.tilt(-1);
+    else if(keys&NBT_CONTROLLER_TILT_LEFT)t.back();
+    else if(keys&NBT_CONTROLLER_PUSH)t.press();
     else if(keys&NBT_CONTROLLER_TILT_DOWN)t.tilt(1);
     else if(keys&NBT_CONTROLLER_TILT_RIGHT)t.horizontal(1);
-    else if(keys&NBT_CONTROLLER_TILT_LEFT)t.horizontal(-1);
 }
 State trip;
 }
@@ -195,6 +202,7 @@ int main(int argc,char** argv){
     }
     if(!life.send_ready())return 1;
     if(!life.is_check_mode()){
+        if(!simulated)trip.manager.read(life.settings());
         trip.start(files,life.data_dir(),simulated,life.has_cap("service"));
         trip.radio.attach(!trip.demo&&life.has_cap("most"));
 #ifndef WAYLINE_HEADUNIT
@@ -208,11 +216,13 @@ int main(int argc,char** argv){
         uint64_t now=monotonic_ms();
         if(trip.demo)trip.active().step(std::min(250.,double(now-last))*trip.rate/1000.);
         last=now;
-        life.tick(now,trip.demo?"Wayline demo":"Wayline",nullptr);
+        bool settingsChanged=false;
+        life.tick(now,trip.demo?"Wayline demo":"Wayline",&settingsChanged);
         if(!life.is_check_mode()){
             // Only pack reopen and foreground code open or close descriptors.
             // The module runner's descriptor allocator is not thread-safe.
             atlas::FileAccess access;
+            if(settingsChanged)trip.applyManager(life.settings());
             HostEvent event;
             while(video.poll_event(&event)){
                 if(event.type==HostEvent::kClose)trip.quit=true;
@@ -269,6 +279,7 @@ int main(int argc,char** argv){
         uint64_t done=monotonic_ms();
         poll(nullptr,0,life.is_check_mode()?35:done<refresh?int(std::min<uint64_t>(18,refresh-done)):0);
     }
+    if(!trip.quit&&life.is_user_mode()&&!life.is_check_mode()&&life.stopping())trip.rememberPage();
     trip.shutdown();
     bodyModel.release();
     road::ground.stop();gpu.shutdown();video.shutdown();life.close_fds();

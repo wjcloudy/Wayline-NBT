@@ -29,22 +29,20 @@ void compact(const State& t){
     rect(CW,0,W-CW,H,0x000000);
     header(t);
     const Pack& p=t.sample.pack;
-    if(t.entryPaused()){
-        text(32,470,3,white,"Your search is paused");
-        text(32,509,1,blue,"BACK cancels entry. Tilt right for all pages.");return;
-    }
     if(t.page==Places&&t.remote.mode==Controls::Keyboard){
         text(31,469,3,white,"Turn to choose   /   Press to add   /   BACK to %s",t.choosingPin?"chargers":"destinations");
-        text(31,510,2,blue,t.remote.postal?(t.remote.suggestions.count?"Tilt right to choose a match.":"Keep typing. Spaces are automatic."):"Tilt up for numbers. Tilt down for a space.");return;
+        text(31,510,2,blue,t.remote.postal?"Down for ABC or 123. Right to find matches.":"Down for ABC or 123. Space is at the end of the dial.");return;
     }
     if(t.page==Options){
         const char* action=t.parkedSetting()&&!t.parkedEntry()?"Park to change this setting.":t.guideMenu()?"Press for the next page. Back to return.":t.editing?"Turn to adjust. Press to save.":"Turn to browse. Press to select.";
         if(t.roadSensors()&&t.menu==Diagnostics)action=t.fromPhone()?"Turn off Phone battery first.":
             t.inputHelp?"Press or BACK to return.":!t.granted()||!t.car.connected?"Press for setup instructions.":
-            t.readingSwitch()?"Press to turn off for all trips.":!t.freshStop()?"Park and wait for speed data.":"Press to enable for all trips.";
+            t.readingSwitch()?"Press to turn off for all trips.":"Press to enable for all trips.";
+        if(!t.demo&&t.menu==Learn)action=t.learning().enabled?"Press to pause learning.":"Press to learn and save.";
         if(t.roadSensors()&&t.menu==VerifyCDS)action="Press to go to Car readings.";
+        if(t.managed(t.menu))action="Choose app in Manager to edit here.";
         text(32,470,3,white,action);
-        text(32,509,1,dim,!t.demo&&t.menu==ShareEV?(t.sharing()?"Sharing with all paired phones":"All paired phones   /   2 hours"):t.editing?"Tilt left to cancel.":"Tilt up or down for groups. BACK returns.");
+        text(32,509,1,dim,!t.demo&&t.menu==ShareEV?(t.sharing()?"Sharing with all paired phones":"All paired phones   /   This session"):t.editing?"Tilt left to cancel.":"Down for the next group. BACK returns.");
         text(-915,497,2,blue,"%d / %d",t.menu+1,t.rows());return;
     }
     rect(319,449,1,61,0x223a55);rect(631,449,1,61,0x223a55);
@@ -64,7 +62,7 @@ void compact(const State& t){
             footerItem(2,Cell,"Net energy",m.hours?m.used-m.recovered:NAN,2," kWh");
         }
     }else if(t.page==Efficiency){
-        const auto& b=t.climate.bins[t.graphTemp()][t.graphSpeed()];
+        const auto& b=t.climate.fine.bins[t.graphTemp()][t.graphSpeed()];
         footerItem(0,RouteIcon,"Sampled",b.miles,1," mi");
         footerItem(1,Graph,"Net efficiency",b.efficiency(),2," mi/kWh");
         footerItem(2,Thermo,"Cell average",p.temp,1,"\177C");
@@ -80,6 +78,12 @@ void compact(const State& t){
     }else if(t.page==Overview||t.page==Journey||t.page==Plan){
         Estimate e=t.prediction();
         bool lanes=t.page==Journey&&t.book.ready(t.now)&&t.book.active()->lanesAhead(t.book.progress);
+        if(t.page==Journey&&!t.book.active()){
+            footerItem(0,Cell,t.shownSource(),t.shownLevel(),1,"%");
+            footerItem(1,Graph,"Speed",t.kph()/1.609344,0," mph");
+            footerItem(2,RouteIcon,"Range",t.electricRange(),0," mi");
+            return;
+        }
         if(t.page==Overview)footerItem(0,Cell,"Reserve",t.reserve,0,"%");
         else footerItem(0,Cell,t.sourceLabel(),t.routeLevel(),1,"%");
         if(lanes)footerItem(1,Flag,e.arrivalLabel(),e.arrival,0,"%");

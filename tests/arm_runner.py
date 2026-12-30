@@ -67,7 +67,7 @@ with tempfile.TemporaryDirectory(dir=pack.parent) as d:
             while 'fake-gl: swap:' not in log.read_text() and time.monotonic()<deadline and proc.poll() is None:
                 time.sleep(.1)
             assert proc.poll() is None and 'fake-gl: swap:' in log.read_text()
-            turn();btn(256) # side preference survives the exit
+            turn();btn(512) # side preference survives the exit
             for i in range(2,5):
                 report(i)
                 if i==2:btn(128)
@@ -78,7 +78,7 @@ with tempfile.TemporaryDirectory(dir=pack.parent) as d:
             # Stale or missing speed is exercised separately in tests/state.cpp.
             report(5)
             btn(64);enter()
-            enter(-12);enter(9);enter(1);enter();enter(3)
+            enter(-13);enter(9);enter(1);enter();enter(4)
             report(6)
             btn(2048);turn(1);btn(2048);time.sleep(.8)
             report(7)
@@ -88,10 +88,35 @@ with tempfile.TemporaryDirectory(dir=pack.parent) as d:
             time.sleep(1.2)
             enter();time.sleep(1.1)
             content=(folder/'page').read_text()
+            graph=Path(os.environ.get('WAYLINE_GRAPH',str(pack/'uk.wlg')))
+            if graph.is_file():
+                # Mount after the legacy handset test and reload through
+                # Settings. Exercise a real UK query inside the ARM module.
+                request=re.search(r'Wayline link ([0-9a-f]{8}) .*? G ',content)
+                assert request,content
+                tmp.write_text('2\tdesk\t%08x%s42\n'%(int(time.time()),request[1]))
+                tmp.replace(folder/'events')
+                os.link(graph,folder/'uk.wlg')
+                lon,lat=-261426,51509122
+                report(8)
+                (folder/'nbt-bridge1-cds-navigation.finalDestination').write_text(
+                    '8 {"finalDestination":{"latitude":51.75198,"longitude":-1.257621}}\n')
+                btn(64);time.sleep(.8)
+                btn(8);enter(8);btn(4);time.sleep(1.3)
+                report(9);enter(2)
+                started=time.monotonic()
+                index=10
+                while 'Offline routing:' not in log.read_text() and time.monotonic()<started+50:
+                    assert proc.poll() is None
+                    report(index);index+=1
+                    time.sleep(.43)
+                assert 'Offline routing: Offline guidance' in log.read_text(),log.read_text()[-520:]
+                print('PASS ARM on-device route calculation via BMW destination (%.1fs emulated)'%(time.monotonic()-started))
+                enter();time.sleep(1.0)
             btn(2);btn(2)
             assert proc.wait(7)==0
             saved=(data/'settings.bin').read_bytes()
-            assert len(saved)==12 and saved[:4]==b'WLS1' and saved[5]==1 and not saved[7]&8
+            assert len(saved)==12 and saved[:4]==b'WLS2' and saved[5]==1 and not saved[7]&8
             assert re.search(r' G 5175102[0-9],-12588[0-9][0-9]',content),content
         finally:
             if proc.poll() is None:

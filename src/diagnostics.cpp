@@ -11,14 +11,16 @@ bool Monitor::start(){
         running_=true;
     }
     pthread_mutex_lock(&lock_);
-    readings_=BusReadings();status_=Bus::kOk;enabled_=true;++generation_;
+    readings_=BusReadings();status_=powerStatus_=Bus::kOk;enabled_=true;++generation_;
     pthread_mutex_unlock(&lock_);
     return true;
 }
-void Monitor::pause(){
+void Monitor::pause(uint64_t lostSpeedAt){
     // Diag::cancel is terminal. Pause discards an in-flight response and
     // lets the worker sleep, preserving the SDK's monotonically increasing IDs.
     pthread_mutex_lock(&lock_);
+    if(lostSpeedAt)health_.report(lostSpeedAt,PowerHealth::LostSpeed,0);
+    else health_={};
     enabled_=false;++generation_;readings_=BusReadings();
     codeTicket_=0;parkedUntil_=rateUntil_=0;rate_=0;lastScan_=FaultResult();
     pthread_mutex_unlock(&lock_);
@@ -78,8 +80,8 @@ bool Monitor::readOne(){
 void Monitor::loop(){
     using R=BusReadings;
     const int interval[R::Count]={3500,1800,1800,10000,7500,30000,30000,30000,30000,10000,60000,2300};
-    uint64_t due[R::Count]={};
-    int failures=0;
+    uint64_t due[R::Count]={},quietUntil=0,normalUntil=0;
+    unsigned consecutive=0,misses[R::Count]={};
     unsigned generation=0;
     while(!stopped()){
         pthread_mutex_lock(&lock_);
@@ -94,12 +96,17 @@ void Monitor::loop(){
         // Only check between complete readings, never between volts/amps.
         if(readOne()){if(!waitMs(180))return;continue;}
         if(next!=generation){
-            generation=next;failures=0;memset(due,0,sizeof due);
+            generation=next;consecutive=0;quietUntil=normalUntil=0;
+            memset(due,0,sizeof due);memset(misses,0,sizeof misses);
         }
         uint64_t now=monotonic_ms();
+        if(now<quietUntil){waitMs(int(std::min<uint64_t>(100,quietUntil-now)));continue;}
+        if(now<normalUntil)rate=0;
         int i=-1;
         for(int k=0;k<R::Count;++k){
             if(k==R::Current||due[k]>now||(k==R::Access&&!body))continue;
+            // A group of slow tyre responses must not starve power.
+            if(k==R::Voltage&&now>=due[k]+300){i=k;break;}
             if(i<0||due[k]<due[i])i=k;
         }
         if(i<0){waitMs(rate?25:100);continue;}
@@ -118,26 +125,47 @@ void Monitor::loop(){
             now=monotonic_ms();
             pthread_mutex_lock(&lock_);
             if(!enabled_||generation!=generation_){pthread_mutex_unlock(&lock_);break;}
-            bool ok=readings_.accept(j,rc==Bus::kOk?reply:nullptr,n,now);
-            if(!ok && j==R::Voltage)readings_.stamp[R::Current]=0;
-            status_=ok?int(Bus::kOk):rc==Bus::kOk?int(Bus::kMalformed):int(rc);
-            bool offline=rc==Bus::kNoChannel||rc==Bus::kNoRoute||rc==Bus::kBusy;
-            if(rc==Bus::kTimeout)++failures;
-            else if(rc==Bus::kOk)failures=0;
-            if(offline||failures>=3)readings_=BusReadings();
+            // Transport failures are not measurements. Retain the previous
+            // independent stamps only until their own freshness limits. Never
+            // combine a current reading with a voltage from a failed pair.
+            const bool ok=rc==Bus::kOk&&readings_.accept(j,reply,n,now);
+            const bool nrc=!ok&&rc==Bus::kOk&&n>=3&&reply[0]==0x7f;
+            const bool waiting=nrc&&(reply[2]==0x21||reply[2]==0x78||reply[2]==0x22);
+            const bool noUnit=rc==Bus::kNoRoute&&bus_.last_via()==Bus::kViaMost;
+            const bool busy=rc==Bus::kBusy||(rc==Bus::kNoRoute&&!noUnit);
+            if(!ok&&i==R::Voltage)readings_.stamp[R::Voltage]=0;
+            status_=ok?int(Bus::kOk):waiting?int(Bus::kBusy):
+                    rc==Bus::kOk?int(Bus::kMalformed):int(rc);
+            if(ok&&j==R::Current)health_.paired(now);
+            if(!ok&&(i==R::Voltage||busy||rc==Bus::kNoChannel))
+                health_.report(now,waiting?unsigned(PowerHealth::NotReady):unsigned(status_),bus_.last_via());
+            if(i==R::Voltage&&(!ok||j==R::Current))powerStatus_=status_;
+            if(rc==Bus::kNoChannel)readings_=BusReadings();
             pthread_mutex_unlock(&lock_);
-            // A single pair stays serial. Leave the existing 80 ms gap
-            // between requests and the 220 ms quiet period after each pair.
-            // Never accelerate tyre or cell diagnostics, timeouts or retries.
-            int delay=i==R::Voltage&&rate?(rate==1?875:410):interval[i];
-            due[i]=now+(ok?delay:60000);
-            if(rc==Bus::kNoChannel)return;
+            // A missed read used to cost a minute, with a global sleep on
+            // any busy response. Yield to competing testers and progressively
+            // slow repeated failures. Unsupported signals still get a minute.
+            const bool transient=busy||rc==Bus::kTimeout||waiting;
+            if(rc==Bus::kNoChannel){
+                // The channel is provided by Manager. No alternate transport.
+                quietUntil=now+30000;due[i]=quietUntil;break;
+            }
             if(!ok){
-                // Unsupported identifiers and unavailable gateways get a quiet
-                // interval. Never try a different ECU or another service.
-                if(offline||failures>=3){if(!waitMs(30000))return;failures=0;}
+                unsigned missesHere=std::min(5u,misses[i]+1);misses[i]=missesHere;
+                int retry=transient?std::max(interval[i],int(1800u<<(missesHere-1))):60000;
+                due[i]=now+retry;
+                if(transient){
+                    consecutive=std::min(5u,consecutive+1);
+                    normalUntil=now+12000;
+                    if(busy||consecutive>=3)
+                        quietUntil=now+std::min(30000u,2000u<<(consecutive-1));
+                }else consecutive=0;
                 break;
             }
+            consecutive=0;
+            if(j!=R::Voltage)misses[i]=0;
+            // Preserve 80 ms within the power pair and 220 ms after it.
+            due[i]=now+(i==R::Voltage&&rate?(rate==1?875:410):interval[i]);
             if(j==R::Voltage && !waitMs(80))return;
         }
         if(!waitMs(220))return;

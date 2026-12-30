@@ -21,6 +21,8 @@
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/energy_widget"/>
     </receiver>
     <activity android:name=".NbtScreen" android:exported="false" android:theme="@android:style/Theme.Material.NoActionBar"/>
+    <service android:name=".NbtNavigation" android:exported="false" android:stopWithTask="true"
+             android:foregroundServiceType="connectedDevice|location"/>
     <service android:name=".NbtDashboard" android:exported="false" android:stopWithTask="true"
              android:foregroundServiceType="connectedDevice|location"/>
     <service android:name=".NbtMusic" android:exported="false" android:stopWithTask="true"

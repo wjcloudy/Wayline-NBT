@@ -248,8 +248,15 @@ struct RouteBook {
     Route routes[2];
     Feed feeds[2];
     int selected=-1,front=0,feedFront=0;
-    bool preview=false,manual=false,problem=false,feedProblem=false,waiting=false;
-    uint32_t seenFeed=0,rev=0;
+    bool preview=false,onboard=false,manual=false,problem=false,feedProblem=false,waiting=false;
+    uint32_t seenFeed=0,rev=0,dismissedThrough=0;
+    void freeDrive(){
+        // Leave every file selectable, but suppress the same old phone trip
+        // on each rescan. A newer transfer can still become the active trip.
+        for(const auto& entry:entries)
+            if(entry.valid)dismissedThrough=std::max(dismissedThrough,entry.stamp);
+        preview=onboard=manual=false;selected=-1;feedProblem=false;reset();
+    }
     double progress=0;
     int64_t utc=0;
     uint64_t fixAt=0,lastGPS=0,reacquireAt=0;
@@ -263,7 +270,7 @@ struct RouteBook {
     bool off=false,phone=false,matched=false;
     const Route* active()const{return preview||selected>=0?&routes[front]:nullptr;}
     const Feed* feed()const{
-        return active()&&feeds[feedFront].id==active()->id?&feeds[feedFront]:nullptr;
+        return !onboard&&active()&&feeds[feedFront].id==active()->id?&feeds[feedFront]:nullptr;
     }
     bool ready(uint64_t now)const{
         return active()&&matched&&!off&&!waiting&&fixAt&&now>=fixAt&&now-fixAt<8000;
@@ -300,7 +307,14 @@ struct RouteBook {
             }
             if(newest<0||stamp>entries[newest].stamp)newest=i;
         }
-        if(preview)return;
+        if(preview){
+            if(!onboard)scanFeed(dir,"preview.wlf");
+            return;
+        }
+        if(!manual&&newest>=0&&dismissedThrough){
+            if(entries[newest].stamp<=dismissedThrough)return;
+            dismissedThrough=0;
+        }
         if(selected>=0&&!entries[selected].valid){
             if(problem)return;
             manual=false;
@@ -317,8 +331,12 @@ struct RouteBook {
             if(!candidate.parse(bytes,n)||le32(bytes+8)!=entries[want].crc){problem=true;return;}
             selected=want;front=1-front;activeCrc=entries[want].crc;reset();
         }
+        scanFeed(dir,"updates.wlf");
+    }
+    void scanFeed(const char* dir,const char* path){
         feedProblem=false;
-        FILE* uf=fileAt(dir,"updates.wlf");
+        if(!active()||onboard)return;
+        FILE* uf=fileAt(dir,path);
         if(!uf){
             if(feed()){feeds[feedFront].id=0;seenFeed=0;++rev;}
             return;
@@ -329,17 +347,19 @@ struct RouteBook {
         if(!ok||memcmp(h,"WLFEEDS1",8)){feedProblem=true;return;}
         if(le32(h+12)!=active()->id)return;
         if(seenFeed==le32(h+8)&&feed())return;
-        size_t n=readFile(dir,"updates.wlf",bytes,32768);
+        size_t n=readFile(dir,path,bytes,32768);
         Feed& candidate=feeds[1-feedFront];
         if(!candidate.parse(bytes,n,*active())||le32(bytes+8)!=le32(h+8)||
+           (preview&&(candidate.nStops||candidate.sections||candidate.stamp<active()->stamp||
+                      !candidate.traffic||candidate.traffic<active()->stamp))||
            (feed()&&candidate.stamp<feed()->stamp)){
             feedProblem=true;return;
         }
         seenFeed=le32(h+8);feedFront=1-feedFront;++rev;
     }
     uint32_t activeCrc=0;
-    // A requested route is staged separately. It can only become active
-    // after checking identity, age, endpoints and a second explicit press.
+    // A requested route is staged separately. The viewer checks the current
+    // GPS fix before accepting it for an explicit Navigate or Use route action.
     bool loadOffer(const char* dir,Route& r,uint32_t id,unsigned requested,Geo from,Geo to,int64_t now){
         uint8_t h[20];
         FILE* file=fileAt(dir,"preview.wlr");
@@ -351,22 +371,72 @@ struct RouteBook {
         return r.parse(bytes,n)&&r.id==id&&r.stamp+2>=requested&&current(r.stamp,now+2,60)&&
                from.metres(r.line[0].p)<=150&&to.metres(r.line[r.count-1].p)<=500;
     }
-    void accept(const Route& offer){
+    // A local calculation has no preview file on the phone. Save only its
+    // accepted geometry to private app storage for a one-use viewer return.
+    // Reuse the existing WLROUTE1 reader, limits, and checksum on restore.
+    bool cacheLocal(const char* dir,uint32_t& checksum){
+        if(!onboard||!preview||!active())return false;
+        const Route& r=*active();
+        if(r.nLanes||r.count>Route::MaxPoints||r.nTurns>Route::MaxTurns)return false;
+        size_t pos=12;
+        memcpy(bytes,"WLROUTE1",8);
+        auto put=[&](uint32_t n,int width=4){
+            for(int k=0;k<width;++k){
+                if(pos<sizeof bytes)bytes[pos]=uint8_t(n);
+                ++pos;n>>=8;
+            }
+        };
+        auto label=[&](const char* value){
+            size_t n=strlen(value);
+            put(uint32_t(n),1);
+            if(n<=sizeof bytes&&pos<=sizeof bytes-n)memcpy(bytes+pos,value,n);
+            pos+=n;
+        };
+        put(r.id);put(r.stamp);put(r.count);put(r.nTurns,2);put(0,2);put(r.length);put(r.seconds);
+        put(uint32_t(lround(r.capacity*1000)),2);put(uint32_t(lround(r.efficiency*1000)),2);
+        put(r.reserve,1);put(r.target,1);label(r.name);
+        for(unsigned i=0;i<r.count;i++){
+            auto& p=r.line[i];put(p.p.lon);put(p.p.lat);put(p.m);
+        }
+        for(unsigned i=0;i<r.nTurns;i++){
+            auto& t=r.turns[i];put(t.at);put(t.remain);put(t.action,1);put(t.exit,1);
+            label(t.instruction);label(t.road);label(t.sign);
+        }
+        if(pos>sizeof bytes)return false;
+        checksum=crc(bytes+12,pos-12);
+        for(int k=0;k<4;++k)bytes[8+k]=uint8_t(checksum>>(8*k));
+        return storeFile(dir,"offline.wlb",bytes,pos);
+    }
+    // A one-use return from the same Manager service can only reopen the
+    // exact bytes the driver accepted. No pins, searches or requests are
+    // replayed, and a newer phone trip keeps priority.
+    bool restoreOffer(const char* dir,uint32_t id,uint32_t stamp,uint32_t checksum,bool local=false){
+        if(!id||!stamp||preview||(active()&&active()->stamp>stamp))return false;
+        Route& candidate=routes[1-front];
+        size_t n=readFile(dir,local?"offline.wlb":"preview.wlr",bytes,sizeof bytes);
+        if(n<20||le32(bytes+8)!=checksum||!candidate.parse(bytes,n)||
+           candidate.id!=id||candidate.stamp!=stamp)return false;
+        activeCrc=checksum;front=1-front;
+        preview=true;onboard=local;manual=false;selected=-1;reset();
+        return true;
+    }
+    void accept(const Route& offer,uint32_t checksum=0,bool local=false){
+        activeCrc=checksum;
         routes[1-front]=offer;front=1-front;
-        preview=true;manual=false;selected=-1;reset();
+        preview=true;onboard=local;manual=false;selected=-1;reset();
     }
     void choose(int slot,const char* dir){
         if(slot>=Slots||slot< -1||(slot>=0&&!entries[slot].valid))return;
-        preview=false;manual=slot>=0;
+        dismissedThrough=0;preview=onboard=false;manual=slot>=0;
         // Force revalidation from disk, even after a change in the file list.
         selected=-1;reset();
         if(manual){selected=slot;activeCrc=~entries[slot].crc;}
         scan(dir,utc);
-        if(manual && (selected<0||activeCrc!=entries[slot].crc)){
+        if(slot>=0&&manual&&(selected<0||activeCrc!=entries[slot].crc)){
             selected=-1;manual=false;
         }
     }
-    void locate(const Fix& f,uint64_t now){
+    void locate(const Fix& f,uint64_t now,double initialLimit=INFINITY){
         if(!active()||!f.valid(now)||f.at<=lastGPS||(matched&&f.at<fixAt))return;
         lastGPS=f.at;
         Geo point=Geo::degrees(f.lon,f.lat);
@@ -376,7 +446,7 @@ struct RouteBook {
         // Prefer continuity after a tunnel. A parallel carriageway is often
         // closer than the correct part of an out-and-back itinerary.
         double from=known?std::max(0.,progress-55):0.;
-        double to=known?progress+90+std::min<uint64_t>(20000,elapsed)*.055:r.length;
+        double to=known?progress+90+std::min<uint64_t>(20000,elapsed)*.055:std::min(double(r.length),initialLimit);
         if(!known&&!manual&&point.metres(r.line[0].p)<75)
             to=std::min(to,240.);
         double away=0,m=r.match(point,from,to,away);
@@ -400,7 +470,7 @@ struct RouteBook {
     // Optional signed companion event. A route ID and progress in metres
     // replace sending GPS coordinates or writing a file every few seconds.
     bool event(const char* v,int64_t wall,uint64_t now){
-        if(!active()||!v)return false;
+        if(onboard||!active()||!v)return false;
         int n=int(strlen(v));
         if(n!=22&&n!=24)return false;
         uint32_t parts[4]={};

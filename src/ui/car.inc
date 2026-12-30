@@ -36,7 +36,7 @@ void vehiclePage(const State& t){
     else if(t.charging()||std::isfinite(t.kph()))text(-781,488,2,dim,t.charging()?"Charging":t.kph()>0?"Moving":"Stationary");
     cue(53,518,Control::Press,"Tyres");
     cue(230,518,Control::Right,"3D view");
-    cue(451,518,Control::Vertical,t.side?"Front view":"Side view");
+    cue(451,518,Control::Down,t.side?"Front view":"Side view");
     title(RouteIcon,"Electric range");
     metric(distance,"mi",0,distance>=1000?10:11);
     bool reported=!available&&std::isfinite(soc);
@@ -79,6 +79,6 @@ void tyres(const State& t){
     statusLine(415,"Source",t.demo?"Simulation":n?"DSC":t.diagText(),n?blue:dim);
     rule(441);
     cue(908,484,Control::Right,"3D wheel");
-    cue(1141,484,Control::Vertical,t.psi?"Use bar":"Use psi");
+    cue(1141,484,Control::Down,t.psi?"Use bar":"Use psi");
     if(!t.demo&&n<4)text(909,519,12,t.enabled()?dim:blue,t.enabled()?"A wheel can be asleep or unavailable.":"OPTION   /   Set up car readings");
 }

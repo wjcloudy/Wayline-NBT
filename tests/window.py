@@ -22,12 +22,10 @@ class Driver:
     def push(self, mask=1):
         self.turn(0,mask)
     def choose(self, start, end):
-        """Tilt left for the directory, jump columns, then turn and open."""
-        self.push(1024)
+        """Press MENU for the directory, jump columns, then turn and open."""
+        self.push(2)
         cols=(end//4-start//4)%4
-        if cols==3:self.push(1024)
-        else:
-            for _ in range(cols):self.push(2048)
+        for _ in range(cols):self.push(2048)
         if end%4!=start%4:self.turn(end%4-start%4)
         self.push()
     def key(self,k):
@@ -50,7 +48,7 @@ class Driver:
 
 
 @contextmanager
-def run(folder,*flags,demo=True,check=False,cpu=False,files=None,diag=None):
+def run(folder,*flags,demo=True,check=False,cpu=False,files=None,diag=None,settings=None):
     a,b=socket.socketpair(socket.AF_UNIX,socket.SOCK_DGRAM)
     r,w=os.pipe()
     with tempfile.TemporaryFile() as lease:
@@ -59,6 +57,9 @@ def run(folder,*flags,demo=True,check=False,cpu=False,files=None,diag=None):
                  NBT_CONTROLLER_FD=str(b.fileno()),NBT_BRIDGE_CAPS="controller,show,files,car-data")
         env.pop("NBT_FILES_DIR",None)
         if files is not None:env["NBT_FILES_DIR"]=str(files)
+        if settings:
+            env["NBT_BRIDGE_CAPS"]+=",live-settings"
+            env["NBT_SETTINGS_FILE"]=str(settings)
         if cpu:env["WAYLINE_CPU_MAP"]="1"
         fds=(b.fileno(),w,lease.fileno())
         env.pop("NBT_DIAG_FD",None)
@@ -143,7 +144,7 @@ def test(folder):
         d.choose(4,5);d.shot("overview",1,.83)
         d.choose(5,0)
         d.shot("vehicle",0)
-        d.push(256);d.shot("side",0,.71)
+        d.push(512);d.shot("side",0,.71)
         d.push();d.shot("tyres",6)
         d.push(512);d.shot("tyres-psi",6)
         d.choose(1,7);d.shot("chargers",7)
@@ -158,7 +159,7 @@ def test(folder):
         d.key("l");d.choose(4,8)
         d.shot("battery",3)
         d.turn(1);d.push();d.key("space");d.shot("charging",4)
-        d.turn(1);d.push();d.key("r");d.key("space");d.shot("plan",5)
+        d.choose(9,10);d.key("r");d.key("space");d.shot("plan",5)
         d.push(8);d.shot("options",12)
         d.push(4);d.key("Tab");d.shot("winter",5)
         d.key("Tab");d.key("Tab");d.push(128);d.shot("offline",2)
@@ -170,9 +171,9 @@ def test(folder):
     with run(folder,"--lane","--compact") as d:
         small=d.shot("compact-lanes",2,.72)
         seamless(small)
-        d.choose(4,0);d.push(256);d.shot("compact-side",0,.71)
+        d.choose(4,0);d.push(512);d.shot("compact-side",0,.71)
         d.choose(0,9);d.shot("compact-charging",4)
-        d.push(64);d.push();d.turn(-12);d.push();d.turn(9);d.push()
+        d.push(64);d.push();d.turn(-13);d.push();d.turn(9);d.push()
         d.shot("compact-dial",9)
     with run(folder,"--lane","--compact",cpu=True) as d:
         compare(small,d.shot(delay=.75),(0,75,612,423))
@@ -210,7 +211,7 @@ def test(folder):
         d.push(8);d.shot("settings",12)
         d.report(folder,"sensors.SOCBatteryHybrid",74.2,3)
         d.report(folder,"driving.speedActual",0)
-        d.turn(10)
+        d.turn(13)
         before=d.shot(page=12,delay=.85)
         d.push();confirm=d.shot("verify-cds",12)
         # Confirming a battery source must not arm Clear learning above it.

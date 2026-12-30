@@ -28,7 +28,7 @@ int main(){
         return 0;
     }
     assert(!result);
-    for(auto name:{"show","controller","runner","files","service","companion","car-data","diag","number-keys","most"})
+    for(auto name:{"show","controller","runner","files","service","companion","car-data","diag","number-keys","most","live-settings"})
         assert(nbt_bridge_cap_has(grant.caps,name));
     printf("PASS bridge %u.%u grants %s\n",grant.major,grant.minor,grant.caps);
     assert(!nbt_bridge_check(&need,&provider,"show,controller,runner",&grant,error,sizeof(error)));

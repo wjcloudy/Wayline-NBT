@@ -26,14 +26,15 @@ static void testMeter(){
     assert(r.accept(b,12000,t+1));
     p=r.sample(12001).pack;
     assert(fabs(p.amps+122.8)<.01&&p.kw()<0&&std::isnan(p.temp)&&std::isnan(p.delta())&&std::isnan(p.soc));
-    assert(!r.accept(a,13000,t+1)&&!r.active(7210000));
-    r.stop();assert(!r.sample(12001).powerAt);
+    assert(!r.accept(a,13000,t+1)&&r.active(7210000)&&r.active(28810000));
+    assert(!r.sample(7210000).powerAt&&!r.active(9999));
+    r.stop();assert(!r.active(28810000)&&!r.sample(12001).powerAt);
     r.allow(14000,t+1);assert(!r.accept(a,14000,t+1));
     for(size_t i=0;i<24;i++){
         char save=b[i];b[i]='!';assert(!r.accept(b,14000,t+1));b[i]=save;
     }
     r.stop();
-    puts("PASS Android battery meter decoder, consent, precision, sign, expiry, out-of-order and malformed events");
+    puts("PASS Android battery meter decoder, consent, precision, sign, 8-hour session, stale sample, out-of-order and malformed events");
 }
 static void parallelRoads(){
     book.reset();
@@ -171,6 +172,17 @@ int main(){
     assert(fabs(route.capacity-30.32)<.001&&fabs(route.efficiency-3.1)<.001);
     assert(route.reserve==15&&route.target==85);
     puts("PASS route preview ID, origin, destination, time window and Android geometry");
+    const uint32_t checksum=le32(book.bytes+8);
+    book.freeDrive();book.scan(dir,epoch+15);
+    assert(!book.active()&&!book.feed()&&!book.ready(6500)&&book.entries[0].valid&&book.dismissedThrough);
+    assert(!book.restoreOffer("build/link",req+1,epoch,checksum));
+    assert(!book.restoreOffer("build/link",req,epoch-1,checksum));
+    assert(!book.restoreOffer("build/link",req,epoch,checksum^1));
+    assert(book.restoreOffer("build/link",req,epoch,checksum));
+    assert(book.active()&&book.preview&&book.active()->id==req&&!book.ready(6500));
+    book.choose(-1,dir);
+    assert(book.active()&&book.feed()&&!book.dismissedThrough);
+    puts("PASS ended route stays dismissed on scan and can be reselected from disk");
     bytes[8]^=80;
     assert(storeFile(dir,"updates.wlf",bytes,n));
     book.scan(dir,epoch+2);assert(book.feedProblem&&book.feed()->nStops==2);

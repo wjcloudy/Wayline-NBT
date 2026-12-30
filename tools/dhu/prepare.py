@@ -18,7 +18,7 @@ for name in ("settings.gradle", "gradle.properties", "build.gradle", "gradlew", 
 shutil.copytree(source/"gradle/wrapper",dest/"gradle/wrapper",dirs_exist_ok=True)
 shutil.copytree(source/"app/src/main", main, dirs_exist_ok=True)
 build = (source/"app/build.gradle").read_text(encoding="utf-8").replace(
-    "'dev.wayline.autopreview'", "'dev.wayline.dhu'").replace("'0.81-auto'", "'0.81-dhu'")
+    "'dev.wayline.autopreview'", "'dev.wayline.dhu'").replace("'0.82-auto'", "'0.82-dhu'")
 if "'dev.wayline.dhu'" not in build or "'dev.wayline.autopreview'" in build:
     raise RuntimeError("Simulator must use a separate application ID")
 (dest/"app/build.gradle").write_text(build,encoding="utf-8")

@@ -108,7 +108,7 @@ def main():
                 assert paint(capture("next-wheel")) != paint(wheel), "Wheel selector stuck"
                 dial.push(4)
                 assert paint(capture("back")) == paint(first), "BACK changed the vehicle pose"
-                dial.push(256)
+                dial.push(512)
                 assert paint(capture("profile")) == paint(side), "Shortcut and rotary profile disagree"
     assert profiles[0] != profiles[1], "Both settings used the same model"
     print("PASS i3 and i3s lights, matching 54 degree views, rotary and direct profile, battery, wheels and BACK")

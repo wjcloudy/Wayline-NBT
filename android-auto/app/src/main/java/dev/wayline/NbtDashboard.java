@@ -15,7 +15,7 @@ import android.os.*;
 public final class NbtDashboard extends Service {
     private static final String CHANNEL="wayline_vehicle",END="dev.wayline.STOP_VEHICLE_HOLD";
     private static final int NOTICE=7416;
-    static final long MAX_MS=7200000L,RETRY_MS=45000;
+    static final long RETRY_MS=45000;
     private static NbtDashboard active;
     private static String message="";
     private final Handler timer=new Handler(Looper.getMainLooper());
@@ -25,8 +25,9 @@ public final class NbtDashboard extends Service {
     static boolean running(){return active!=null;}
     static String label(){
         if(active==null)return message;
+        if(active.deadline==Long.MAX_VALUE)return "Battery widget active  ·  until stopped or disconnected";
         long mins=Math.max(0,(active.deadline-SystemClock.elapsedRealtime()+59999)/60000);
-        return "Battery widget active  ·  up to "+mins+" min left";
+        return "Battery widget active  ·  car sharing ends in "+mins+" min";
     }
     static boolean allowed(Context c){
         NotificationManager m=c.getSystemService(NotificationManager.class);
@@ -80,7 +81,7 @@ public final class NbtDashboard extends Service {
         }
         active=this;
         lastContact=h.received;
-        deadline=Math.min(h.linkUntil,SystemClock.elapsedRealtime()+MAX_MS);
+        deadline=h.linkUntil; // Respect old cars' explicit LS1 leases. New sessions have no clock cap.
         HeadUnitFeed.watch(this,this);
         checkLink();
         return START_NOT_STICKY;

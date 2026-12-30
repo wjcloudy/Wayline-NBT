@@ -2,6 +2,39 @@
 #include "painter.hpp"
 
 namespace wayline {
+// A position subscription has no reliable compass heading. Estimate the
+// direction of travel only from separated, recent BMW fixes. Hold the last
+// course at a stop with fresh speed evidence. A new fix after a GPS gap has
+// no heading until a second point confirms the new direction.
+struct TravelCourse {
+    double radians=NAN;
+    Geo reference{};
+    uint64_t at=0,last=0;
+    void observe(const Fix& f,double kph,uint64_t now){
+        if(!f.valid(now)){at=last=0;radians=NAN;return;}
+        if(f.at==last)return;
+        Geo p=Geo::degrees(f.lon,f.lat);
+        const bool stopped=kph>=0&&kph<2;
+        if(!at||f.at<last||f.at-last>=8000){
+            radians=NAN;reference=p;at=last=f.at;return;
+        }
+        last=f.at;
+        const double metres=reference.metres(p);
+        if(metres>18.+.065*(last-at)){
+            radians=NAN;reference=p;at=last;return;
+        }
+        if(stopped){reference=p;at=last;return;}
+        if(metres<7){
+            if(last-at>=6000){reference=p;at=last;radians=NAN;}
+            return;
+        }
+        const double angle=atan2((p.lon-reference.lon)*p.scale(),double(p.lat-reference.lat));
+        // Keep the nearest equivalent angle across the north/south meridian.
+        radians=std::isfinite(radians)?radians+atan2(sin(angle-radians),cos(angle-radians)):angle;
+        reference=p;at=last;
+    }
+    bool known()const{return std::isfinite(radians);}
+};
 // Camera above the route tangent. Coordinates on the ground are the worker's
 // local map pixels, increasing east and south. Projection and its inverse use
 // the same parameters on the CPU and the GLES 2 path.

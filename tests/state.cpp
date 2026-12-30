@@ -4,13 +4,162 @@
 
 using namespace wayline;
 static State s;
+static void controllerTests(){
+    State& t=s;
+    t.go(Vehicle);
+    for(bool audio:{true,false}){
+        t.setMusic(audio);
+        assert(t.quickCount()==(audio?6:5));
+        for(int index=0;index<t.pageCount();++index){
+            int slot=t.toSlot(index),view=pages[slot];
+            assert(t.toIndex(slot)==index&&(view!=Media||audio));
+            for(int k=0;k<t.quickCount();k++){
+                if(view==Options){t.go(Vehicle,false);t.options();}
+                else t.go(view,false);
+                t.tilt(-1);
+                assert(t.page==view&&t.inShortcuts()&&t.quick==t.quickIndex(slot));
+                t.dial(k-t.quick);assert(t.highlighted()==t.shortcut(k));
+                t.tilt(1);assert(t.page==view&&!t.inShortcuts());
+                t.tilt(-1);t.horizontal(1);t.back();assert(t.page==view&&!t.inShortcuts());
+                t.tilt(-1);t.dial(k-t.quick);t.press();
+                assert(t.page==pages[t.shortcut(k)]&&!t.inShortcuts()&&!t.directory);
+            }
+        }
+        t.tilt(-1);t.dial(300);assert(t.quick==t.quickCount()-1);
+        t.dial(-300);t.dial(-100);assert(t.directory&&t.cursorPage==CarPage&&!t.minimiseFocus);
+        for(int i=1;i<t.pageCount();i++){t.dial(1);assert(t.cursorPage==t.toSlot(i));}
+        t.dial(100);assert(t.minimiseFocus);
+        t.tilt(-1);t.dial(-t.quick);t.press();
+        assert(!t.quit&&t.page==Vehicle);
+        t.horizontal(1);assert(t.carView.open);
+        t.tilt(-1);t.back();assert(t.carView.open);t.back();
+        t.toggleControls();t.tilt(-1);assert(t.inShortcuts()&&!t.controlsVisible);
+        t.dial(-1);t.press();
+        assert(t.page==Vehicle&&!t.directory);
+        t.options();t.menu=Target;int old=t.targetPct;
+        t.press();t.dial(-1);t.tilt(-1);t.back();assert(t.editing);
+        t.back();assert(t.targetPct==old&&!t.editing);
+        t.menu=Forget;t.resetArmed=true;t.tilt(-1);assert(!t.resetArmed);
+        t.back();t.go(Places);t.remote.home=Controls::Address;t.press();
+        t.press();char a=t.remote.query[0];assert(a);
+        t.tilt(-1);t.dial(2);t.tilt(1);assert(t.remote.query[0]==a&&t.remote.mode==Controls::Keyboard);
+        t.go(Vehicle);
+        for(int plot=1;plot<State::PlotCount;plot++){
+            t.go(Efficiency);
+            for(int i=0;i<plot;i++)t.press();
+            assert(t.plot==plot);
+            t.tilt(1);
+            if(audio)t.horizontal(-1);else t.back();
+            assert(t.page==Efficiency&&t.plot==State::Bars&&!t.swapAxes);
+            t.back();assert(t.page==Vehicle);
+        }
+    }
+    t.mediaShortcut();t.go(Media);assert(t.page==Vehicle);
+    t.options();t.menu=StartPage;t.press();t.prefs.start=3;
+    t.dial(1);assert(t.prefs.start==5);t.dial(-1);assert(t.prefs.start==3);
+    t.back();t.back();t.setMusic(true);t.mediaShortcut();t.options();
+    assert(t.menu==MusicSetting);
+    t.prefs.start=4;t.press();t.back();
+    assert(t.page==Vehicle&&!t.prefs.music&&t.prefs.start==0);
+    Cockpit options;assert(options.load(t.storage)&&!options.music);
+    t.setMusic(true);
+    puts("PASS every tab from every page, directory hard stops, keyboard, editor, inspector, hidden Music and persisted startup fallback");
+}
+static void autoViewTests(){
+    State& t=s;
+    auto& speed=t.car.fields[Car::Speed];
+    t.sessions.clear();t.go(Drive);
+    auto motion=[&](double kph,int elapsed,bool charging){
+        t.now+=elapsed;speed.at=t.now;speed.value=kph;
+        t.sessions.lastPositive=t.now;t.sessions.confirmed=charging;t.followActivity();
+    };
+    motion(50,1000,false);motion(50,2000,false);
+    motion(0,3500,false);assert(t.page==Drive);
+    motion(0,15000,true);assert(t.page==Charge);
+    motion(NAN,9000,false);motion(0,2000,false);assert(t.page==Charge);
+    motion(30,1000,false);assert(t.page==Charge);
+    motion(31,2100,false);assert(t.page==Drive);
+    t.go(Charge);motion(41,4000,false);assert(t.page==Charge);
+    t.go(Journey);motion(0,21000,true);assert(t.page==Journey);
+    t.go(Charge);t.tilt(-1);motion(20,1000,false);motion(30,2000,false);
+    assert(t.page==Charge&&t.inShortcuts());t.back();
+    t.go(Drive);t.prefs.autoViews=false;motion(0,20000,true);assert(t.page==Drive);
+    t.persist();Cockpit cp;assert(cp.load(t.storage)&&!cp.autoViews);
+    puts("PASS automatic Drive and Charging transitions, stops, manual override, missing data and menu protection");
+}
+static void radioTests(){
+    Radio r;uint8_t buffer[512]={};
+    auto status=[&](int block,int function,const char* name,bool on=true){
+        nbt_most_wire_message m{};
+        m.fblock=uint8_t(block);m.fkt=uint16_t(function);m.op=0xc;
+        m.data=reinterpret_cast<const uint8_t*>(name);m.length=strlen(name);
+        long n=nbt_most_wire_encode_message(NBT_MOST_WIRE_MESSAGE,&m,buffer,sizeof buffer);
+        assert(n>0);r.packet(buffer,size_t(n),3000,on);
+    };
+    status(0x40,0xc0f,"Local Radio",false);
+    status(0xe5,0xc41,"pad",false);
+    assert(!r.serviceAt&&!r.reports&&r.pad41==1);
+    status(0x40,0xc0f,"Local Radio");status(0x40,0xc2b,"Now on FM");
+    assert(!r.dab&&!strcmp(r.service,"Local Radio")&&!strcmp(r.info,"Now on FM"));
+    status(0x43,0xc13,"Test DAB");status(0x43,0xc2b,"Radio text");status(0x43,0xc2b,"@");
+    assert(r.dab&&!strcmp(r.service,"Test DAB")&&!strcmp(r.info,"Radio text"));
+    r.expire(34000);assert(!r.info[0]&&r.serviceAt);
+    r.expire(64000);assert(!r.serviceAt);
+    Controls c;c.receipt.mode=4;c.receipt.stamp=1800000000;
+    assert(!c.start('T',"MEDIA",200,1800000000)&&!c.musicReady(1800000000));
+    assert(c.start('R',"51000000,1000,53000000,1200",200,1800000000));
+    puts("PASS FM/DAB, RadioText+, independent expiry, touch counts without Music and navigation-only consent");
+}
+static void enduranceTest(){
+    // Exercise the same producer, checkpoint and reader used by the service.
+    // Accelerated elapsed time spans the 32-bit millisecond boundary.
+    const char* dir="build/test-files-profile";
+    Climate p,restored;
+    bridge::Learning learn;
+    Sample value;
+    value.pack.volts=400;value.pack.amps=-30;value.pack.temp=21;value.aux=2.;
+    const uint64_t start=0xffffffffull-7200000;
+    uint64_t last=0;
+    const int hours=8;
+    for(int tick=0;tick<=hours*1800;tick++){
+        uint64_t at=start+uint64_t(tick)*2000;
+        value.powerAt=value.tempAt=value.auxAt=at;
+        learn.record(dir,p,at,value,last,48*1.609344,13);
+        assert(learn.valid()&&!learn.saveError);
+        // Polling the same pair twice cannot count the interval twice.
+        last=at;learn.record(dir,p,at+200,value,last,48*1.609344,13);
+        if(tick&&tick%1800==0){
+            assert(restored.load(dir));
+            learn.apply(restored);
+            auto& measured=restored.fine.bins[FineGrid::temp(13)][FineGrid::band(48)];
+            assert(fabs(measured.miles-48.*tick/1800)<.00001);
+            assert(fabs(measured.efficiency()-4.)<.00001);
+        }
+    }
+    assert(learn.checkpoint(dir,p)&&learn.revision==hours*60+1);
+    assert(restored.load(dir)&&restored.fine.valid()&&restored.valid());
+    assert(fabs(restored.total()-hours*48)<.00001&&fabs(restored.fine.total()-hours*48)<.00001);
+    puts("PASS simulated 8 h with repeated observations, 384 mi, 96 kWh, 481 checkpoints and 32-bit time rollover");
+}
 int main(){
+    enduranceTest();
     assert(s.arrow);
     s.now=100000;
     s.page=Places;
+    s.remote.mode=Controls::Results;s.remote.local=true;
+    for(char kind:{'L','R'}){
+        s.remote.sent.type=kind;s.remote.status=Controls::Sent;
+        s.dial(1);s.tilt(1);s.horizontal(1);s.placesPress();
+        assert(s.remote.mode==Controls::Results&&s.routing());
+        s.horizontal(-1);assert(!s.routing()&&s.remote.mode==Controls::Results);
+    }
+    s.remote=Controls();
     s.remote.home=Controls::Postcode;
     s.placesPress();s.placesPress();
-    assert(!s.parkedEntry()&&s.remote.mode!=Controls::Keyboard&&!s.remote.query[0]);
+    assert(!s.parkedEntry()&&s.remote.mode==Controls::Keyboard&&s.remote.query[0]);
+    s.horizontal(-1);assert(s.remote.mode==Controls::Home&&s.remote.query[0]);
+    s.press();assert(s.remote.mode==Controls::Keyboard&&s.remote.query[0]);
+    s.dial(-1);s.press();assert(!s.remote.query[0]);s.back();
     auto& speed=s.car.fields[Car::Speed];
     speed.at=s.now;speed.value=0;
     assert(s.parkedEntry());
@@ -69,21 +218,23 @@ int main(){
     s.page=Options;s.menu=Forget;
     speed.value=0;speed.at=s.now;s.recheckMotion();s.press();assert(s.resetArmed);
     speed.value=40;s.recheckMotion();s.press();assert(!s.resetArmed);
-    s.menu=RouteSlot;s.press();assert(!s.editing);
-    speed.value=0;s.recheckMotion();s.press();assert(s.editing);
-    s.now+=4100;s.recheckMotion();assert(!s.editing);
+    s.menu=RouteSlot;s.press();assert(s.editing);
+    s.now+=4100;s.recheckMotion();assert(s.editing);s.back();assert(!s.editing);
     speed.at=s.now;s.recheckMotion();
     s.go(Places);s.remote.home=Controls::Postcode;s.press();
-    assert(s.remote.mode==Controls::Keyboard&&!s.entryPaused());
-    speed.value=38;s.recheckMotion();assert(s.entryPaused());
-    s.press();assert(!s.remote.query[0]);s.horizontal(1);assert(s.directory);
-    s.back();s.horizontal(-1);assert(!s.entryPaused()&&s.remote.mode==Controls::Home);
+    assert(s.remote.mode==Controls::Keyboard);
+    speed.value=38;s.recheckMotion();
+    s.press();assert(s.remote.query[0]);s.horizontal(-1);
+    assert(!s.directory&&s.remote.mode==Controls::Home&&s.remote.query[0]);
+    s.press();s.tilt(-1);s.horizontal(-1);assert(s.remote.mode==Controls::Keyboard&&!s.inShortcuts());
+    s.menuButton();s.horizontal(-1);assert(!s.directory&&s.remote.mode==Controls::Keyboard);
+    s.back();assert(s.remote.mode==Controls::Home);
     s.remote.home=Controls::Nearby;s.press();assert(s.page==Chargers);
     assert(!s.parkedEntry());
     s.go(Drive);s.press();assert(s.tripView);s.back();assert(!s.tripView);
     s.horizontal(1);assert(s.drivePack);
     assert(!s.directory);s.menuButton();assert(s.directory);
-    puts("PASS speed loss cancels confirmation, pauses entry, keeps menu, Drive and charger browsing available");
+    puts("PASS confirmation cancelled on speed change, navigation and Drive work on the move");
     uint8_t prior[12]={'W','L','C','1',1,4,1,37};
     const uint32_t sum=crc(prior,8);memcpy(prior+8,&sum,4);
     assert(storeFile(s.storage,"cockpit.bin",prior,sizeof prior));
@@ -94,4 +245,5 @@ int main(){
     prior[4]=0;assert(storeFile(s.storage,"cockpit.bin",prior,sizeof prior));
     assert(!again.load(s.storage)&&again.sport);
     puts("PASS prior i3s preferences migrate to Clear, separate focus and key choices persist");
+    controllerTests();autoViewTests();radioTests();
 }

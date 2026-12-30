@@ -89,11 +89,15 @@ public class DashboardTest {
         SystemClock.sleep(NbtDashboard.RETRY_MS);service.checkLink();
         assertFalse(NbtDashboard.running());assertNull(HeadUnitFeed.current());
     }
-    @Test public void twoHoursIsAnAbsoluteLimitEvenWithFreshReadings(){
+    @Test public void freshHeadUnitFeedCanRunBeyondFourHours(){
         reading(0,0);open();
-        SystemClock.sleep(NbtDashboard.MAX_MS-1000);
-        reading(7199,0);service.checkLink();assertTrue(NbtDashboard.running());
-        SystemClock.sleep(1000);service.checkLink();assertFalse(NbtDashboard.running());
+        for(int elapsed=20;elapsed<=14420;elapsed+=20){
+            SystemClock.sleep(20000);
+            reading(elapsed,0);service.checkLink();
+            assertTrue(NbtDashboard.running());
+        }
+        assertTrue(NbtDashboard.label().contains("until stopped"));
+        NbtDashboard.stop();assertFalse(NbtDashboard.running());
     }
     @Test public void unpairingOrRevokingReadEndsTheService(){
         reading(0,0);open();HeadUnitFeed.configure(app,false,false);

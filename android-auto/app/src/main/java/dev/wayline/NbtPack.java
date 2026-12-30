@@ -98,13 +98,35 @@ final class NbtPack {
     private Part read(InputStream raw)throws Exception{
         MessageDigest digest=MessageDigest.getInstance("SHA-256");
         DataInputStream in=new DataInputStream(new DigestInputStream(raw,digest));
-        byte[] header=new byte[24];in.readFully(header,0,20);
+        byte[] header=new byte[64];in.readFully(header,0,20);
         String magic=new String(header,0,8,StandardCharsets.US_ASCII);
         int date=word(header,8),count=word(header,12),checksum=word(header,16);
         check(date>=20200101&&date<=21001231&&count>0);
         CRC32 crc=new CRC32();
         String name;long total;
-        if("WLUKV001".equals(magic)){
+        if("WLRNET01".equals(magic)){
+            // The graph is an independent, optional native file. It is not
+            // part of the Android Auto drawing pack. Validate in bounded RAM.
+            name="uk.wlg";
+            check(!archive&&checksum>0);
+            in.readFully(header,20,44);
+            crc.update(header,0,60);
+            int arcs=word(header,20),rows=word(header,24),shapes=word(header,28),
+                names=word(header,32),index=word(header,36),size=word(header,40);
+            check((int)crc.getValue()==word(header,60)&&arcs>=0&&8L*count+12L*arcs==rows&&
+                  rows<shapes&&shapes<names&&names<index&&index<size&&size<=1536*1024*1024&&
+                  (index-names)%8==0&&index-names>=16&&(size-index)%4==0);
+            int pages=(size+8191)/8192;
+            total=64L+8196L*pages;
+            check(total<=1536L*1024*1024);
+            for(int p=0;p<pages;p++){
+                in.readFully(buffer,0,8196);
+                crc.reset();crc.update(buffer,0,8192);
+                check((int)crc.getValue()==word(buffer,8192));
+                if((p&1023)==0||p+1==pages)progress.show(name,64L+8196L*(p+1),total);
+            }
+            check(in.read()==-1);
+        }else if("WLUKV001".equals(magic)){
             name="uk.wlv";
             check(count<=100000);in.readFully(header,20,4);
             int size=word(header,20);

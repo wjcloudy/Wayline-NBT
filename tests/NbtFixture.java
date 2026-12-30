@@ -39,6 +39,12 @@ public final class NbtFixture {
         check(NbtRequest.event(time,preview.id,1,3).endsWith("13"));
         Energy profile=new Energy(37.9,3.1,Double.NaN,15);profile.health(80);profile.preferredTarget=85;
         Files.write(f.resolve("preview.wlr"),preview.preview(road,time,profile,110));
+        Traffic current=new Traffic();
+        Traffic.Report ahead=new Traffic.Report();
+        ahead.start=.2;ahead.end=1.4;ahead.delay=181;ahead.matched=true;ahead.text="Simulator incident";
+        current.reports.add(ahead);
+        Files.write(f.resolve("preview.wlf"),NbtTrip.incidents(preview.id,time,road,.1,current));
+        check(NbtTrip.incidents(preview.id,time,road,1.6,current).length==26);
         try{preview.preview(road,time+49,profile,110);throw new AssertionError();}catch(IllegalArgumentException expected){}
         NbtRequest wrong=NbtRequest.read(cmd+"R 51509122,-261426,52551780,-1258836\n",time,time-1);
         try{wrong.preview(road,time,profile,110);throw new AssertionError();}catch(IllegalArgumentException expected){}

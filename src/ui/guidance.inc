@@ -137,13 +137,27 @@ void lanePanel(const LaneGroup& g,double progress,bool arrow,bool sport){
 void routePanel(const State& t,const Estimate& e){
     const auto* r=t.book.active();
     if(!r){
-        title(Pin,"Wayline Auto");
-        text(909,235,7,white,"No active route");
-        text(909,298,2,dim,"Search local postcodes or send");
-        text(909,332,2,dim,"a route from Wayline Auto.");
-        rule(370);
-        text(910,418,3,t.book.problem?amber:blue,t.book.problem?"Route file could not be read":"Press for Places");
-        text(910,473,1,dim,t.book.problem?"Press for Places":t.parkedEntry()?"Use the dial to choose a stop.":"Park and wait for speed data to type.");
+        const bool map=t.mapZoomable();
+        title(Nav,map?"Free drive":"Journey");
+        if(map){
+            const char* compass[]={"North","North east","East","South east","South","South west","West","North west"};
+            int k=t.course.known()?(8+int(lround(t.course.radians*4/3.14159265359))%8)%8:0;
+            text(910,214,7,white,t.course.known()?compass[k]:"North up");
+            text(910,255,2,dim,t.book.problem?"Route file could not be read":!t.course.known()?"Waiting for direction":
+                 t.freeChase?"Following BMW GPS":"North-up map");
+            rule(288);
+            stat(341,"Range",t.electricRange(),0," mi");
+            stat(393,t.shownSource(),t.shownLevel(),1,"%");
+            cue(910,465,Control::Right,"Places",3);
+            text(910,508,1,dim,"NAV   /   Search or find a charger");
+        }else{
+            text(909,235,7,white,"No active route");
+            text(909,298,2,dim,"Search local postcodes or send");
+            text(909,332,2,dim,"a route from Wayline Auto.");
+            rule(370);
+            text(910,418,3,t.book.problem?amber:blue,t.book.problem?"Route file could not be read":"Press for Places");
+            text(910,473,1,dim,t.book.problem?"Press for Places":"Use the dial to choose a stop.");
+        }
         return;
     }
     icon(Pin,907,113);
@@ -152,15 +166,31 @@ void routePanel(const State& t,const Estimate& e){
         text(908,233,7,white,t.book.waiting?"Guidance paused":t.book.off?"Off route":"Route preview");
         text(910,285,3,blue,"%.1f mi   /   %u min",r->length*kMiles,(r->seconds+59)/60);
         rule(332);
+        if(t.offDialRoute()){
+            if(t.directRouting()){
+                text(910,394,2,blue,"Recalculating route");
+                cue(910,451,Control::Press,"Cancel");
+            }else if(t.canRecalculate()){
+                cue(910,393,Control::Press,"Recalculate",3);
+                fit(910,450,1,t.remote.status==Controls::Idle?dim:amber,430,
+                    t.remote.status==Controls::Idle?t.localRoute()?"Use offline roads and BMW GPS.":"Use your current BMW position.":
+                    t.remote.status==Controls::GraphError?offline::reason(t.planner.last):
+                    t.remote.status==Controls::NeedAccess?"Check the entrance. Choose another pin.":"No matching route. Press to retry.");
+            }else{
+                text(910,394,2,amber,t.car.position(t.now).valid(t.now)?"Check phone navigation":"Waiting for GPS");
+                cue(910,451,Control::Right,"Choose a destination");
+            }
+            return;
+        }
         text(910,394,2,dim,t.book.off?"Check rerouting on your phone.":t.book.waiting?
              "Waiting for updated guidance.":"Waiting for a fresh position.");
-        text(910,451,1,dim,t.book.preview?"Dial route":t.book.manual?"Stored route":"Latest route from phone");
+        text(910,451,1,dim,t.book.onboard?"Offline route":t.book.preview?"Dial route":t.book.manual?"Stored route":"Latest route from phone");
         return;
     }
     if(t.page==Overview){
         if(e.arrivalTime>=0)text(907,245,9,white,"%02d:%02d",e.arrivalTime/60,e.arrivalTime%60);
         else text(908,245,9,dim,"--:--");
-        text(1145,245,4,dim,e.left<.015?"arrived":"arrival");
+        text(1145,245,4,dim,e.left<.004?"arrived":"arrival");
         text(910,292,4,dim,"%.1f mi    /    %.0f min",e.left,ceil(e.minutes));
         rule(320);
         if(e.first){
@@ -184,8 +214,13 @@ void routePanel(const State& t,const Estimate& e){
         text(909,505,1,known&&e.first->free?blue:amber,"Leave at %u%%   /   %s",e.first->target,
             !known?"Availability unknown":e.first->free?"Spaces reported":"None free");
     }
-    else if(t.cdsOnly()&&t.verifiedCDS)text(909,505,1,blue,"Battery source   /   BMW CDS");
-    else if(t.book.preview)text(909,505,1,dim,"Dial route   /   No live updates");
+    else if(t.book.onboard){
+        const auto& end=r->turns[r->nTurns-1];
+        if(end.road[0])text(909,505,1,amber,"Offline   /   %s",end.road);
+        else text(909,505,1,dim,"Offline test   /   No traffic");
+    }
+    else if(t.book.preview&&!e.traffic)text(909,505,1,dim,"Phone route   /   No current traffic");
+    else if(!e.traffic&&t.cdsOnly()&&t.verifiedCDS)text(909,505,1,blue,"Battery source   /   BMW CDS");
     else if(e.traffic&&e.delay>0)text(909,505,1,amber,"Traffic   +%.0f min",ceil(e.delay/60));
     else text(909,505,1,e.traffic?mint:dim,e.traffic?"Traffic refreshed":"No current traffic data");
     if(e.stops&&!e.first)text(-1340,505,1,blue,"%d stop%s",e.stops,e.stops==1?"":"s");
@@ -234,7 +269,7 @@ void chargers(const State& t){
     if(!n){
         glass(53,205,735,178);
         text(87,270,7,white,!t.sites.count?"Charger pack needed":located?"No sites found":"Choose a location");
-        text(87,329,2,dim,!t.sites.count?"Import uk.wlc in Wayline Files.":t.canPick()?"Press to search near a GB postcode.":"Use a fresh GPS fix or set a place while parked.");
+        text(87,329,2,dim,!t.sites.count?"Import uk.wlc in Wayline Files.":t.canPick()?"Press to search near a GB postcode.":"Use a fresh GPS fix or choose a place.");
     }
     if(n)focusBand(49,161+motion.dy(76),741,67);
     for(int i=start;i<n&&i<start+4;i++){
@@ -254,29 +289,27 @@ void chargers(const State& t){
             value(-769,y+43,3,blue,distance,distance<10?2:1," mi");
         }else value(-769,y+43,3,blue,distance,1," mi");
     }
-    if(n){
-        cue(55,479,Control::Turn,"Browse");
-        if(t.byPin){
-            Geo car;
-            cue(220,479,Control::Up,t.ccs?"All plugs":"CCS only");
-            if(t.position(car)||t.phoneSite(0))cue(418,479,Control::Down,t.phoneSite(0)?"Route":"Car");
-        }else if(t.phoneSite(0)){
-            if(local)cue(216,479,Control::Up,t.ccs?"All plugs":"CCS only");
-            cue(local?449:217,479,local?Control::Down:Control::Vertical,local?"Along route":"Nearby");
-        }else cue(218,479,Control::Vertical,t.ccs?"All connectors":"CCS only");
-    }
-    if(n&&t.canPick())cue(584,479,Control::Right,t.byPin?"Change postcode":"Postcode");
+    if(n)cue(55,479,Control::Turn,"Browse");
+    if(n||t.sites.count||t.phoneSite(0))cue(n?220:55,479,Control::Down,t.chargerAction());
+    if(n&&t.canPick())cue(558,479,Control::Right,t.byPin?"Change postcode":"Postcode");
     text(56,518,0,dim,local?"~ OpenStreetMap contributors":
          t.book.ready(t.now)?"Along-route distance":"Distance from route start");
-    if(n&&t.parkedEntry())cue(477,518,Control::Press,!t.controlsReady()?"Phone setup":
-        t.canRequestRoute(local?t.near[t.site%12].place.p:t.phoneSite(t.site)->p)?"Calculate route":"Review on phone");
-    else if(!n)cue(478,518,Control::Press,!t.sites.count?"Map files":t.canPick()?"Search postcode":"Places");
-    else text(-785,518,1,blue,"Choose while parked");
+    if(n)cue(477,518,Control::Press,t.stationAction());
+    else cue(478,518,Control::Press,!t.sites.count?"Map files":t.canPick()?"Search postcode":"Places");
     if(!n){
         title(Plug,"Offline database");
         text(910,260,14,white,"%u",t.sites.count);
         text(910,312,3,dim,"UK charger locations");
         text(910,402,2,dim,"No live availability offline.");
+        return;
+    }
+    if(t.directRouting()){
+        title(Plug,"Navigating to");
+        fit(910,220,6,white,435,t.proposedName);
+        rule(254);
+        text(911,315,4,blue,t.localSearch()?"Calculating offline":"Calculating route");
+        text(911,364,2,dim,"Guidance will start here.");
+        text(911,468,2,white,"BACK to cancel");
         return;
     }
     const auto& place=t.near[t.site%12].place;
@@ -292,17 +325,37 @@ void chargers(const State& t){
         const unsigned flags=place.flags;
         statusLine(359,"Connector",(flags&3)==3?"CCS / Type 2":flags&1?"CCS":flags&2?"Type 2":"Unknown");
         statusLine(413,"Availability","No live data",dim);
-        text(910,466,2,white,"%.5f, %.5f",place.p.lat*1e-6,place.p.lon*1e-6);
-        text(910,506,1,dim,t.byPin?"Straight line from the postcode":flags&4?"Straight line   /   Check access":"Straight-line distance");
     }else{
         if(stop->known(t.book.utc)){
-            text(910,359,2,dim,stop->partial()?"Partial status":"Available");
-            text(-1335,359,5,stop->free?mint:amber,"%u / %u",stop->free,stop->total);
+            text(910,359,2,dim,"Available");
+            text(-1335,359,4,stop->free?mint:amber,stop->partial()?"%u / %u   partial":"%u / %u",stop->free,stop->total);
         }else statusLine(359,"Availability","Unknown",dim);
-        if(stop->planned()){
-            stat(413,"Planned time",stop->minutes?double(stop->minutes):NAN,0," min");
-            stat(468,"Target",stop->target?double(stop->target):NAN,0,"%");
-        }else text(910,425,2,dim,"Select a stop on the phone.");
-        if(stop->known(t.book.utc))text(910,511,12,dim,"Checked %d min ago",int((t.book.utc-stop->seen)/60));
+        if(stop->planned())stat(413,"Planned time",stop->minutes?double(stop->minutes):NAN,0," min");
+        else if(stop->known(t.book.utc))text(910,413,2,dim,"Checked %d min ago",int((t.book.utc-stop->seen)/60));
+    }
+    const auto need=t.routeRequirement(t.stationPoint());
+    const auto status=t.remote.status;
+    if(need!=Controls::Idle&&!t.demo){
+        const bool gps=need==Controls::NeedGPS,outside=need==Controls::OutsideMap;
+        const char* reason=gps?"Waiting for BMW GPS":outside?"Outside UK route area":
+            need==Controls::NeedGraph?"UK road file needed":need==Controls::NoLink?"Phone navigation offline":"Route access is off";
+        text(910,466,2,amber,"%s",reason);
+        fit(910,506,1,dim,437,gps?"Retain GPS access in Manager.":outside?"Select a UK charger.":
+            need==Controls::NeedGraph?"Add uk.wlg with Manager Files.":status==need?"BMW iDrive   /   Start iDrive navigation":
+            t.manager.source==State::Manager::Automatic?"Start phone navigation or add uk.wlg.":"Press for connection details.");
+    }else if(!t.demo&&status==Controls::GraphError){
+        fit(910,466,2,amber,437,offline::reason(t.planner.last));
+        text(910,506,1,dim,"Check the site or choose another charger.");
+    }else if(!t.demo&&status==Controls::NeedAccess){
+        text(910,466,2,amber,"Route ends over 150 m away");
+        text(910,506,1,dim,"Check the entrance or choose another site.");
+    }else if(!t.demo&&(status==Controls::OffRoute||status==Controls::TimedOut||status==Controls::Unavailable||status==Controls::OpenPhone)){
+        text(910,466,2,amber,status==Controls::OffRoute?"Off the returned route":status==Controls::TimedOut?"Route timed out":"Route unavailable");
+        text(910,506,1,dim,"Press to retry from your location.");
+    }else{
+        if(local)text(910,466,2,white,"%.5f, %.5f",place.p.lat*1e-6,place.p.lon*1e-6);
+        else if(stop->planned())stat(466,"Target",stop->target?double(stop->target):NAN,0,"%");
+        text(910,506,1,dim,t.demo?"Demo   /   Route calculation offline":t.localRoute()?"Offline route   /   Check site access":t.book.active()?"Navigate replaces this route.":
+            local?(t.byPin?"Straight line from the postcode":place.flags&4?"Straight line   /   Check access":"Straight-line distance"):"Press to navigate to this site.");
     }
 }

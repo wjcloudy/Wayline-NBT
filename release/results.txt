@@ -1,68 +1,84 @@
 Wayline for BMW i3   /   30 December 2026
-NBT 0.5.6, sequence 17, bridge 1.26   /   Android 0.81, versionCode 81
+NBT 0.5.7, sequence 18, bridge 1.26   /   Android 0.82, versionCode 82
 
-This is a parked developer test. No live car, private phone pairing or
-Google Play submission was used in this verification.
+Parked developer test. No physical car, phone installation, live traffic
+key, real phone pairing, Play submission or matching QNX image was used.
 
 Current artefacts and SHA-256
-5760e179744373c322a0e24710dda761d4300414b477c07f30d29bc4c8552257  wayline-0.5.6.nbt  65655401 bytes
-f1a93537ceacb25748c7e873a09d4b7d6fe695dcd18f752fa4a6e9aced78b03e  Wayline-Auto-0.81.apk  67958358 bytes
-14f00bf1ed03c694509233b15ab023a977bda66f55527784b0595b69232dc339  build/wayline.so
+21c4d54deb39b6c0fd859951e9dbcba05ababc26a10235a0082d4b662174e768  wayline-0.5.7.nbt  65694341 bytes
+8993c4e734a8a7666384d66407ac5b631077b7addd59a9501bb153e718012921  Wayline-Auto-0.82.apk  67574596 bytes
+b66c3dd4dc6de30af4011a4b7f633b5e20427e9b4de9acac69d2afbc3dd8782f  build/wayline.so
 3a716bf54f7f16bfcf7095ecf98b533b11b22c3dbee09845c753f55c4abbf318  APK signing certificate
 a1d73a8da1ea0186ea357f33c97a8be89c813b64030d3bd002bbeccd54cd6011  Wayline-UK-20261227.zip
+dec49e610219c9d86adc53b4d74702aa079ecf3057e51a03bf67895e4fa21dea  uk.wlg
 
-NBT and service
-- PASS. The official verifier accepted the private NBT signature and
-  nbt_6.5_armv7 target. Module ABI 1.1. Manager 0.57.4 accepted the
-  requested grants and tolerated missing optional features. An absent
-  controller was refused. Manager 0.43.0 correctly rejected bridge 1.26.
-- PASS. GNU/Linux desktop simulator with Xvfb and software GL. Native
-  core, transfer, UI, local link and full UK index tests. Controller
-  transitions, BACK, minimisation, drive display, full and split screens,
-  24 junction examples at each width, i3 and i3s, arrow default, charge
-  history, temperature learning and permission changes were exercised.
-- PASS. Linux ARMv7 runner under QEMU submitted 84 frames and 25 extra
-  map draw calls on the national data set. The ARM service exchanged
-  data with the desktop viewer. This checks the ABI and draw submission,
-  not QNX graphics quality or actual vehicle performance.
-- PASS. Automatic startup at the first fresh stationary signal, no
-  automatic phone sharing, stale cached speed refused, local Off retained,
-  re-enable retained, a damaged setting left polling off. Desktop test
-  also checked foreground-only operation without the Service grant and
-  recovery from lost speed only after a new stationary reading.
-- PASS. Background distance and temperature learning with no active
-  viewer, charge history across viewer restart, 12 read-only diagnostic
-  identifiers, parked manual code scans, no ECU writes. The recorded
-  telemetry checks used 58 i3 cases, including nine unavailable pairs.
-- The latest emulated ECU run measured power pairs every 1.938 seconds
-  on Normal, 1.021 on Faster, 0.515 on Live and 1.927 away from Battery.
-  These are replay timings. Rendering frequency is independent.
+Native package and controller
+- PASS. NBTMGR2, nbt_6.5_armv7, ABI 1.1. Manager 0.57.4 verified
+  the signature and granted bridge 1.26 including live-settings.
+  Absent optional channels were tolerated. A missing controller was
+  refused. Manager 0.43.0 rejected this version as expected.
+- PASS. GNU/Linux desktop, Xvfb and software GL. Native core,
+  controller, transfers, phone link and UK data. Wide and narrow UIs.
+  All pages, Up to tabs, cancel with Left and BACK, local page actions,
+  keypad corrections, hidden music, manager changes and start settings.
+  Rotation, cutaway, charge views, training and charts. Arrow and i3,
+  free 3D, heading, GPU path and CPU fallback. 42 simulator captures.
+- PASS. ARMv7 module under qemu-arm, 134 frames, 31 extra map draw
+  submissions. The UK road network resolved a BMW destination on ARM.
+  ARM service and desktop viewer exchanged readings. This uses test
+  storage and graphics stubs. It does not benchmark QNX or the car.
+
+Vehicle service
+- PASS. 58 recorded i3 telemetry cases with 9 unavailable pairs.
+  Twelve read-only identifiers, manual parked fault scans, no writes.
+  Consent defaults, damaged preference, first launch and restart,
+  foreground without Service, minimisation and Manager background Off.
+  Speed loss suspended polling and a fresh moving heartbeat resumed it.
+- PASS. A fresh 50-54 mph, 22-23 C bin gained 0.117 miles and
+  0.0324 kWh while the native window was absent. Old aggregate
+  profiles retained. A separate accelerated 8-hour test recorded
+  384 miles, 96 kWh and 481 checkpoints, including duplicate samples
+  and a 32-bit timer boundary. Sharing packets tested beyond 4 hours.
+- PASS. With simulated ECUs, last run observed power pairs every
+  1.998 s on Normal, 0.998 s on Faster, 0.579 s on Live and
+  1.955 s on Vehicle. Five injected transient failures recovered
+  in 1.89-2.30 s. Real ECU, bus and Manager timing can be different.
+  Stationary charging, drive departure, peak hold and graph gaps tested.
+- PASS. FM, DAB and radio text inputs used synthetic frames only.
+
+Navigation
+- PASS. Synthetic directed roads and one-way rules, corrupt graph
+  rejection, cancellation and late-reply suppression. Phone priority,
+  timeout fallback, offline-only, phone-only, wrong IDs and fresh GPS.
+  Direct charger selection, preview acceptance and moving recalculation.
+  Return after restarting the viewer, End guidance and free drive.
+- PASS. 37,030 tiles, 8,013 sites and 1,748,497 GB postcodes.
+  UK routing file 905,141,716 bytes. Probes included Acton to Oxford,
+  Luton in both directions to Oxford, London to Edinburgh, Belfast to
+  Derry, Cardiff to Swansea and Inverness to Fort William. An unsupported
+  crossing was rejected. Wide and split UK road tests used no handset.
+  Distance windows and turn consistency do not establish safe routing.
+- PASS. A simulated Android incident packet for an accepted route
+  produced a visible delay. No live OSRM or TomTom availability claim.
 
 Phone and local link
-- PASS. Android debug build, 88 tests in 7 suites. No errors, failures
-  or skips. Android lint had 0 errors and 7 warnings, comprising four
-  nested layout weights in RemoteViews and three dependency notices.
-- PASS. API 34 Robolectric and AndroidX test host. Six widget dimensions
-  across nine scenarios, three gauge designs, stale and missing data,
-  charge without target, controller actions, route handoff, parcel
-  transport, per-field expiry, service termination and revocation.
-- PASS. Dark phone layouts at 320x620, 360x740, 412x920 and 820x395,
-  search and voice fallback, BMW settings, pack details and charging.
-  These Playwright checks use simulated native responses.
-- PASS. Signature scheme v2, 4-byte alignment, application ID
-  dev.wayline.autopreview, same signing certificate as local 0.78.
-  An Android Auto host in a vehicle requires a trusted installation.
-- PASS. Local Manager test worker and Java client, unpaired refusal,
-  code match, seven signed test uploads and byte-exact map transfer,
-  reading expiry, revocation, Android to native trip and 300 energy
-  forecast comparisons. Local fixtures only.
-- PASS. 37,030 tiles, 8,013 charging sites and 1,748,497 GB postcodes.
-  Damaged map data and malformed transfer inputs were rejected.
+- PASS. Debug APK, Android v2 signature and 4-byte alignment,
+  dev.wayline.autopreview, same certificate as private build 0.81.
+- PASS. 94 Android tests in 8 suites, no failures, errors or skips.
+  Android lint had 0 errors and 7 warnings on dependencies and layout
+  weights. Widget layouts, projected templates and foreground services
+  were exercised with simulated host and AndroidX/Robolectric fixtures.
+- PASS. Playwright phone views at 320x620, 360x740, 412x920, 820x395.
+  Destination, voice fallback, BMW settings, pack data and charge curve.
+  Android model and route transfer, 300 energy comparisons, damaged
+  file handling, separate UK road file and permission expiry.
+- PASS. Real Manager test worker on loopback, unpaired refusal,
+  code match, signed phone requests and exact stored bytes for UK
+  data, including all 905,141,716 bytes of uk.wlg.
 
-Outstanding hardware checks
-Verify boot after the BMW sleeps, actual speed cadence, ECU availability,
-wheel readings, sensor units, media source text and whether Manager keeps
-the service alive with the Android Auto receiver. The physical BMW panel,
-QNX, GPU performance, wireless coexistence, host widget placement and the
-current app's trusted projection have not been established by these tests.
-No safety or road-use approval is implied.
+On-car checks still needed
+Verify Manager service lifetime during sleep and Android Auto handover,
+ECU and GPS cadence, station metadata, fresh tyres, UK data installation,
+routing time, turn accuracy and graphics on this specific i3. Projection
+requires a trusted install. Host widget placement and radio coverage vary.
+Do not substitute this test build for official instruments or guidance.

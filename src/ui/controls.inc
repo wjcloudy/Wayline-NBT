@@ -2,81 +2,90 @@
 // underlying selection. The driver can try a turn or jog here without risk.
 namespace controls {
 struct Actions {
-    const char* turn="Browse pages";
+    const char* turn="--";
     const char* push="Open";
-    const char* left="All pages";
-    const char* right="Next group";
-    const char* up="--";
+    const char* left="Go back";
+    const char* right="--";
+    const char* up="Top menu";
     const char* down="--";
-    void vertical(const char* v){up=down=v;}
-    explicit Actions(const State& t){
-        if(t.directory){
-            if(t.minimiseFocus){turn="Choose a page";push="Minimise";left=right=up="All pages";return;}
-            turn=t.inShortcuts()?"Choose shortcut":"Choose a page";
-            push=destinationName(t.highlighted());
-            if(t.inShortcuts()){left="Previous";right="Next";down="All pages";}
-            else{left="Previous group";right="Next group";up=t.cursorPage%4?"Previous row":"Shortcuts";down=t.cursorPage%4==3?"Minimise":"Next row";}
+    explicit Actions(const State& t,bool underlying=false){
+        if(t.inShortcuts()){
+            turn="Choose tab";push=destinationName(t.highlighted());
+            left="Return";
+            right=t.quick+1==t.quickCount()?"--":"Next tab";
+            down=t.directory?"All pages":"Return to page";
             return;
         }
-        if(t.leftReturns())left="Go back";
+        if(t.directory){
+            turn="Choose a page";
+            if(t.minimiseFocus){push="Minimise";left=right="All pages";return;}
+            push=destinationName(t.highlighted());
+            left="Close menu";right="Next group";
+            down=t.toIndex(t.cursorPage)%4==3||t.toIndex(t.cursorPage)==t.pageCount()-1?"Minimise":"Next row";
+            return;
+        }
+        if(!t.canStepBack())left="At start page";
+        if(t.choices())turn="Choose action";
         if(t.carView.open){
             using V=vehicle3d::Inspector;
             left="Close 3D";turn=t.carView.view==V::Wheels?"Choose wheel":"Rotate car";
             push=right=down=t.carView.view==V::Body?"Show battery":t.carView.view==V::Pack?"Show tyres":"Show body";
-            up=t.carView.view==V::Body?"Show tyres":t.carView.view==V::Pack?"Show body":"Show battery";
             return;
         }
         switch(t.page){
-        case Vehicle:push="Tyre readings";right="3D view";vertical(t.side?"Front view":"Side view");break;
-        case Tyres:push="Vehicle";right="3D wheels";vertical(t.psi?"Use bar":"Use psi");break;
+        case Vehicle:push="Tyre readings";right="3D view";down=t.side?"Front view":"Side view";break;
+        case Tyres:push="Vehicle";right="3D wheels";down=t.psi?"Use bar":"Use psi";break;
         case Drive:
             if(!t.tripView)turn="Graph duration";
             push=t.tripView?"Live power":"Trip figures";
-            right=t.tripView?"Live power":t.drivePack?"Show body":"Energy flow";vertical(push);break;
+            right=t.tripView?"Efficiency":t.drivePack?"Show body":"Energy flow";
+            down=t.tripView?"Cabin":push;break;
         case Cabin:
             turn="Tilt cabin";push=t.doorView?"Climate":"Doors and boot";
-            right="Drive";up="Top view";down="Other side";break;
+            right="Drive";down=t.cabinView<12?"Top view":"Side view";break;
         case Overview:case Journey:
-            if(t.mapZoomable()){turn="Zoom map";up="Zoom in";down="Zoom out";}
-            if(t.page==Overview&&t.book.active())vertical("Journey");
-            push=!t.book.active()?"Places":t.page==Overview?"Journey":
+            if(t.mapZoomable()){turn="Zoom map";down="Zoom out";}
+            if(t.page==Overview)down="Energy plan";
+            push=t.mapZoomable()?(t.perspective()?"2D map":"3D map"):!t.book.active()?"Places":t.page==Overview?"Journey":
                 !t.book.ready(t.now)?"Overview":t.chase?"2D map":"3D map";
+            if(t.directRouting())push="Cancel route";
+            else if(t.canRecalculate())push="Recalculate";
             if(t.demo&&!t.followingDemo())push=t.active().paused?"Play demo":"Pause demo";
-            right="Places";break;
+            right=!t.book.active()&&!t.mapZoomable()?"Chargers":"Places";break;
         case Efficiency:
             turn=t.speedAxis()?"Speed band":"Outside air";push=right="Next chart";
-            if(t.plot!=State::Bars)left="Previous chart";
-            if(t.speedAxis()){up="Warmer air";down="Colder air";}else vertical("Speed band");
+            if(t.plot!=State::Bars)left="Back to bars";
+            down=t.speedAxis()?"Dial outside air":"Dial speed";
             break;
-        case Plan:push=right="Chargers";up="Raise reserve";down="Lower reserve";break;
-        case Battery:turn="Graph duration";push="Charging";right="3D battery";vertical("Graph duration");break;
+        case Plan:push="Chargers";right="Overview";down="Edit reserve";break;
+        case Battery:turn="Graph duration";push="Charging";right="3D battery";down="Graph duration";break;
         case Charge:
             push=t.chargeSummary?"Charge graph":t.hasSession()?"Session summary":"Charge settings";
-            right="Battery";up=t.demo?"Raise reserve":"Raise target";down=t.demo?"Lower reserve":"Lower target";break;
+            right="Battery";down=t.demo?"Edit reserve":"Edit target";break;
         case Places:{
             const auto& c=t.remote;
+            if(t.routing()){turn=right=push="--";left="Cancel route";break;}
             turn="Choose";right="--";
             if(c.mode==Controls::Keyboard){
-                turn="Choose character";push="Add character";
-                left=c.query[0]?"Delete":"Cancel entry";right="Find matches";
-                up=c.digits?"Letters":"Numbers";down=c.postal?"Show matches":"Space";
+                turn="Choose character";push=c.alphabet()[c.cursor]=='\b'?"Delete last":"Add character";
+                left="Return";right="Find matches";
+                down=c.digits?"Letters":"Numbers";
             }else if(c.mode==Controls::Results||c.mode==Controls::Preview){
                 bool map=c.mode==Controls::Preview;
-                turn=map?"Zoom preview":"Choose a match";vertical(turn);
-                push=t.choosingPin?"Find chargers":t.controlsReady()?"Review on phone":"Phone setup";
+                turn=map?"Zoom preview":"Choose a match";down=turn;
+                push=t.choosingPin?"Find chargers":t.placeNeedsLink()?"Phone setup":
+                    t.reviewOnly()?"Review on phone":t.localRoute()?"Offline route":"Calculate route";
                 if(!map)right="Preview map";
                 else if(c.local&&t.sites.count)right="Local chargers";
-            }else if(c.mode==Controls::Offer){turn="Browse pages";push="Use this route";}
-            else if(c.mode==Controls::Saved){push=t.book.entries[c.row].valid?"Route overview":"Phone setup";vertical(turn);}
+            }else if(c.mode==Controls::Offer){turn="--";push="Use this route";}
+            else if(c.mode==Controls::Saved){push=t.book.entries[c.row].valid?"Route overview":"Phone setup";down=turn;}
             else{
-                const char* actions[]={"Enter postcode","Enter a place","Use BMW route","Saved routes","Chargers"};
-                push=actions[c.home];vertical(turn);
-                if(c.home!=Controls::FromBMW)right=push;
-                else if(!t.car.hasDestination(t.now))push="No BMW route";
-            }
-            if(t.entryPaused()){turn="All pages";push="Park first";left="Cancel entry";right="All pages";vertical("--");}
-            else if(!t.parkedEntry()&&!(c.mode==Controls::Home&&c.home==Controls::Nearby)){
-                push="Park first";if(c.mode==Controls::Home||c.mode==Controls::Preview)right="--";
+                const char* actions[]={"Enter postcode","Enter a place","Use BMW pin","Saved routes","Chargers","End guidance"};
+                push=actions[c.home];down=turn;
+                if(c.home==Controls::End)right="--";
+                else if(c.home!=Controls::FromBMW)right=push;
+                else if(!t.car.hasDestination(t.now))push="No BMW pin";
+                else if(t.placeNeedsLink())push="Phone setup";
             }
             break;
         }
@@ -85,21 +94,20 @@ struct Actions {
             else if(t.player.source==Player::Factory){turn=push=right="Audio controls";}
             else{
                 turn="Choose control";right="Audio controls";
-                push=!t.demo&&(!t.remote.available(t.book.utc)||t.player.track.waiting(t.book.utc))?
+                push=!t.demo&&(!t.remote.musicReady(t.book.utc)||t.player.track.waiting(t.book.utc))?
                     "Phone setup":t.player.key==0?"Previous":t.player.key==1?"Play / pause":"Next track";
             }
-            vertical(turn);break;
+            down=turn;break;
         case Chargers:
             if(t.count())turn="Next charger";
             right=t.canPick()?"Search postcode":!t.sites.count?"Map files":"Places";
-            push=!t.count()?right:!t.parkedEntry()?"Park first":t.controlsReady()?"Review on phone":"Phone setup";
-            up=t.phoneSite(0)&&!t.useLocal()?"Offline sites":"Change plug";
-            down=t.phoneSite(0)?t.useLocal()?"Route sites":"Nearby":"Change plug";
-            if(t.byPin){Geo pos;if(t.position(pos)&&!t.phoneSite(0))down="Near car";}
+            push=t.count()?t.stationAction():right;
+            down=t.chargerAction();
             break;
-        case Link:push=t.linkReturn>=0?"Return":t.demo?"Help":"EV sharing";break;
+        case Link:push=t.linkReturn>=0?"Return":t.demo?"Help":"EV sharing";
+            right=t.demo?"Guide":"Map files";down=t.demo?"Reserve":"Data status";break;
         case Faults:
-            turn=t.faults.unit<0?"Select unit":"Select code";vertical(turn);
+            turn=t.faults.unit<0?"Select unit":"Select code";down=turn;
             push=t.faults.busy()?"Stop scan":t.faults.unit<0&&t.faults.cursor?"Unit details":
                 t.faults.unit>=0&&t.faults.detail?"Return to units":!t.demo&&!t.nativeActive()?"Car readings":
                 t.parkedEntry()?"Read faults":"Park first";
@@ -114,12 +122,20 @@ struct Actions {
                 m==VerifyCDS?t.roadSensors()?"Car readings":"Verify level":
                 m==ShareEV?t.sharing()?"Stop sharing":"Share EV data":
                 m==PhoneBattery?t.fromPhone()?"Stop receiving":"Allow phone":
-                m==Forget?"Review reset":"Reload";
+                m==MusicSetting?t.musicShown()?"Hide music":"Show music":
+                m==AutoViews?t.autoViews()?"Keep view":"Auto switch":
+                m==Learn?t.learning().enabled?"Pause learning":"Learn and save":m==Forget?"Review reset":"Reload";
             right=!t.editing&&editable?"Edit":"--";
             if(t.parkedSetting()&&!t.parkedEntry()){push="Park first";right="--";}
+            if(t.managed(m)){push="Set in Manager";right="--";}
             if(t.editing||t.resetArmed)left="Cancel";
-            vertical(t.editing||t.demo?turn:"Skip group");break;
+            down=t.editing||t.demo?turn:"Next group";break;
         }
+        }
+        if(!underlying&&t.choosingAction()){
+            if(t.choice==1)push=right;
+            if(t.choice==2)push=down;
+            left="Close actions";
         }
     }
 };
@@ -165,6 +181,40 @@ void wheel(int x,int y,int active){
     centre(x,y+25,1,white,"Press");
 }
 }
+// Same short action strip for every page with no scrollable content.
+void actionStrip(const State& t){
+    if(!t.choosingAction())return;
+    const int edge=t.compact()?CW:W;
+    const int y=424+int((1.-motion.actionOpen.value(t.now))*15);
+    const int top=y-(t.compact()?38:94);
+    for(int row=top;row<y;row++)
+        screen.span(0,edge,row,0x061529,unsigned(255*ease(double(row-top)/(y-top-12))));
+    for(int row=y;row<H;row++)
+        rect(0,row,edge,1,blend(0x0c2644,0x030d1a,unsigned(255*ease((row-y)/90.))));
+    rect(0,y,edge,1,0x31597b);
+    controls::Actions a(t,true);
+    const char* captions[]={a.push,a.right,a.down};
+    const Control keys[]={Control::Press,Control::Right,Control::Down};
+    const int n=t.choices();
+    const int size=std::min((edge-60)/n,t.compact()?310:364);
+    const int start=(edge-n*size)/2;
+    int center=start+int(lround(size*motion.actionCursor.value(t.now)));
+    focusBand(center+5,y+9,size-10,53);
+    for(int i=0;i<n;++i){
+        const bool active=i==t.choice;
+        const int font=t.compact()?2:3;
+        const int x=start+i*size;
+        const int margin=std::max(20,(size-width(captions[i],font)-45)/2);
+        glyph(keys[i],x+margin+14,y+35,active?white:blue);
+        fit(x+margin+43,y+44,font,active?white:dim,size-margin-59,captions[i]);
+    }
+    int left=edge/2;
+    cue(left-287,y+89,Control::Turn,"Choose");
+    cue(left-78,y+89,Control::Press,"Select");
+    cue(left+119,y+89,Control::Left,"Back");
+    if(t.page==Overview||t.page==Journey)
+        text(20,y-16,0,white,"~ OpenStreetMap contributors");
+}
 void controlsPage(const State& t){
     const bool small=t.compact();
     const int end=small?CW:W,centreX=small?246:399,panel=small?503:813;
@@ -176,17 +226,17 @@ void controlsPage(const State& t){
     auto key=[&](int dx,int y,const char* name,const char* action){
         controls::button(centreX+dx*wing-65,y,130,name,action);
     };
-    key(-1,101,"MEDIA",t.page==Media&&!t.directory?"Audio":"Music");
-    key(0,101,"MENU",t.directory?"Minimise":"All pages");
+    if(t.musicShown())key(-1,101,"MEDIA",t.page==Media&&!t.directory&&!t.inShortcuts()?"Audio":"Music");
+    key(0,101,"MENU",t.directory&&!t.inShortcuts()?"Minimise":"All pages");
     key(1,101,"MAP","Journey");
     key(-1,172,"COM","Phone link");
     key(1,172,"NAV","Places");
-    key(-1,439,"BACK","Return");key(1,439,"OPTION",t.directory?"Guide":t.page==Options?"Close":"Settings");
+    key(-1,439,"BACK","Return");key(1,439,"OPTION",t.directory?"Guide":t.page==Options?"Close":t.page==Efficiency&&!t.demo?"Learning":"Settings");
     if(!small){
         centre(centreX,462,12,dim,"Hold OPTION");
         centre(centreX,487,12,blue,"Control guide");
     }
-    const char* where=t.directory?"All pages":t.carView.open?"3D view":t.tripView?"Trip data":destinationName(t.destinationIndex());
+    const char* where=t.inShortcuts()?"Top menu":t.directory?"All pages":t.carView.open?"3D view":t.tripView?"Trip data":destinationName(t.destinationIndex());
     text(panel+14,125,small?3:6,white,"%s",where);
     text(-(end-39),124,1,blue,"Actions");
     controls::Actions a(t);

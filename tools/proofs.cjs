@@ -87,41 +87,60 @@ async function lanes(b){
     }
 }
 const pages = [
+    ['Using the controller', [
+        ['wide-picker','All pages','Turn to browse, press to open'],
+        ['wide-tabs','Top tabs','Jog up, then turn'],
+        ['wide-choose-3d','Page actions','Turn on an instrument page'],
+        ['wide-held-guide','Control guide','Hold OPTION'],
+        ['wide-minimise','Return to iDrive','MENU from All pages'],
+        ['wide-music-off','Music hidden','Optional in Settings']
+    ]],
     ['Car and Drive', [
         ['vehicle-bridge','Vehicle','Range, charge and cabin'],
-        ['drive-full','Drive','Power and recovery peaks'],
+        ['wide-power-drive','Drive','Power and recovery peaks'],
         ['wheels-bridge','Tyres','Pressure and temperature'],
         ['cabin-bridge','Cabin','Seat heat and temperature'],
         ['doors-bridge','Doors and boot','Opening status'],
         ['wide-skate','Battery cutaway','Energy flow']
     ]],
     ['Navigation', [
-        ['lanes-i3','Journey','3D map and suggested lanes'],
+        ['wide-lane','Journey','3D map and suggested lanes'],
         ['overview','Overview','Route and arrival'],
         ['full-round-3','Roundabouts','Exit number and approach'],
         ['keyboard','Places','Rotary postcode entry'],
         ['nearby','Chargers','Nearby CCS sites'],
         ['route-preview','Route preview','From the phone']
     ]],
+    ['Finding a route', [
+        ['wide-free-gles','Free drive','BMW position without a route'],
+        ['wide-native-bmw-pin','BMW destination','Use the destination pin'],
+        ['wide-native-preview','Offline preview','Roads stored on the car'],
+        ['wide-native-guidance','Offline guidance','Direct to a charger'],
+        ['dial-traffic','Phone guidance','Simulated delay ahead'],
+        ['wide-native-pack','Map files','Map, roads and route source']
+    ]],
     ['Battery and energy', [
         ['battery','Battery','Pack power and cells'],
         ['charging','Charging','Charge rate and temperature'],
         ['plan','Energy plan','Reserve after charging'],
+        ['wide-cells','Pack temperature','Compare at the same speed'],
+        ['wide-curves','Curves','Compare outside conditions'],
+        ['wide-ambient-bars','Speed bands','Change air temperature']
+    ]],
+    ['Learning and diagnostics', [
         ['wide-contours','Efficiency','Speed and outside air'],
         ['wide-surface','3D surface','Efficiency by condition'],
-        ['wide-coverage','Training','Distance sampled']
+        ['wide-coverage','Training','Distance sampled'],
+        ['power-health','Power graph','Read interval and interruptions'],
+        ['data-status','Data status','Freshness and tyre coverage'],
+        ['diag-codes','Diagnostics','Read-only fault details']
     ]],
-    ['Connections and controls', [
-        ['wide-picker','All pages','Rotary menu'],
-        ['control-guide-full','Control guide','Contextual shortcuts'],
+    ['Connections and settings', [
         ['wide-phone','Phone link','Wayline Auto setup'],
         ['music-bridge','Music','YouTube Music controls'],
         ['map-marker','Settings','Arrow or BMW i3'],
-        ['diag-codes','Diagnostics','Read-only fault details']
-    ]],
-    ['Vehicle data', [
-        ['auto-on','Car readings','Automatic at each start'],
-        ['data-status','Data status','Freshness and tyre coverage'],
+        ['auto-on','Car readings','Automatic after permissions'],
+        ['learning-on','Learn and save','Store local measurements'],
         ['send-data','Send car data','Separate phone permission']
     ]]
 ]
@@ -161,7 +180,7 @@ async function contact(b){
         @media(max-width:1200px){body{padding:18px}main{grid-template-columns:1fr}h1{font-size:34px}h1 em{margin-left:8px}h2{font-size:24px}header p,footer{font-size:15px}header,footer{flex-wrap:wrap;gap:8px}header p{text-align:left}}
         @media(max-width:560px){span{display:none}b{font-size:17px}figcaption{height:38px}}
         @media print{section{break-after:page}body{padding:0}main{grid-template-columns:1fr 1fr}figcaption span{display:none}}
-        `+'</style><body><header><h1>Wayline<em>BMW i3</em></h1><p>NBT EVO &nbsp; / &nbsp; 0.5.6<br>'+no+' screens &nbsp; · &nbsp; 1440 × 540</p></header>'+
+        `+'</style><body><header><h1>Wayline<em>BMW i3</em></h1><p>NBT EVO &nbsp; / &nbsp; 0.5.7<br>'+no+' screens &nbsp; · &nbsp; 1440 × 540</p></header>'+
         sections+'<footer>Native desktop simulator &nbsp; · &nbsp; Example journeys and vehicle readings<span>Map data © OpenStreetMap contributors</span></footer></body></html>'
     fs.writeFileSync(file(target,'Wayline-NBT.html'),html)
     const p=await b.newPage({viewport:{width:2304,height:1100}})

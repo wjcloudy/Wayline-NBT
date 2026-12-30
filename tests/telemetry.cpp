@@ -5,6 +5,22 @@
 #include <cstdio>
 using namespace wayline;
 
+static void powerHealthTests(){
+    PowerHealth h;
+    h.paired(500);h.paired(6000);assert(!h.gaps);
+    h.report(6500,nbt::app::Diag::kTimeout,1);
+    h.paired(15500);
+    assert(h.gap==9500&&h.gaps==1&&!strcmp(h.reason(),"Timeout"));
+    h.paired(17000);assert(h.gaps==1&&h.gap==9500);
+    h.paired(24000);
+    assert(h.issue==PowerHealth::NoSample&&h.gaps==2&&h.gap==7000);
+    h.report(27000,PowerHealth::LostSpeed,0);
+    h.paired(66000);
+    assert(h.issue==PowerHealth::LostSpeed&&h.gaps==3&&h.gap==42000);
+    assert(h.valid(66000)&&!h.valid(65999));
+    puts("PASS power gaps, last interruption, speed loss and recovery");
+}
+
 static void peakTests(){
     PeakHistory h;
     h.step(1000,-85,60,1000);h.step(2000,31,70,2000);
@@ -51,6 +67,25 @@ static void thermalTests(){
     Climate restored;
     assert(h.save(dir)&&restored.load(dir));
     assert(restored.paired[1][2][0].net.kwh==cold.net.kwh);
+    assert(fabs(restored.fine.total()-miles)<1e-6);
+    assert(FineGrid::band(5)==0&&FineGrid::band(9.99)==0&&FineGrid::band(10)==1);
+    assert(FineGrid::band(29.9)==4&&FineGrid::band(30)==5&&FineGrid::band(100)==18);
+    assert(FineGrid::band(100.1)<0&&FineGrid::band(4.9)<0&&FineGrid::temp(-6.1)==0);
+    assert(FineGrid::temp(-6)==1&&FineGrid::temp(34)==21&&FineGrid::temp(16)==FineGrid::Reference);
+    // Do not fan coarse legacy miles out across unmeasured fine cells.
+    uint8_t v2[Climate::V2]={};
+    memcpy(v2,"WLCLIM02",8);
+    memcpy(v2+12,h.bins,sizeof h.bins);
+    memcpy(v2+Climate::V1,h.paired,sizeof h.paired);
+    uint32_t sum=crc(v2+12,sizeof v2-12);memcpy(v2+8,&sum,4);
+    assert(storeFile(dir,"climate.bin",v2,sizeof v2)&&restored.load(dir));
+    assert(restored.total()==miles&&restored.fine.total()==0);
+    assert(restored.paired[1][2][0].net.kwh==cold.net.kwh);
+    restored.step(16000000,1.609344*17,-12,7,18,.6);
+    restored.step(16003600,1.609344*17,-12,7,18,.6);
+    const double m=restored.fine.bins[7][2].miles;
+    assert(fabs(m-.017)<1e-7&&fabs(restored.total()-miles-m)<1e-6);
+    assert(restored.save(dir)&&restored.load(dir)&&fabs(restored.fine.total()-m)<1e-6);
     uint8_t old[12+sizeof h.bins]={};memcpy(old,"WLCLIM01",8);
     memcpy(old+12,h.bins,sizeof h.bins);
     uint32_t check=crc(old+12,sizeof h.bins);memcpy(old+8,&check,4);
@@ -90,7 +125,7 @@ static void bodyTests(){
     puts("PASS body door states, independent timeouts, duplicate odometer, auxiliary load and pedal fields");
 }
 int main(int argc,char** argv){
-    peakTests();thermalTests();bodyTests();
+    powerHealthTests();peakTests();thermalTests();bodyTests();
     {
         Car car;Sample sample;
         car.fields[Car::Reported].receive("{\"SOCBatteryHybrid\":44.2}","sensors.SOCBatteryHybrid",0,100,1,7000);
@@ -100,7 +135,6 @@ int main(int argc,char** argv){
         out.allow(8000);
         assert(out.update(8000,1800000000,car,sample));
         assert(strstr(out.energy,"Wayline EV1 1800000000 C 442 1 -9999 -35 "));
-    assert(strstr(out.lease,"Wayline LS1 1800000000 7200"));
         assert(!out.update(9000,1800000001,car,sample));
         sample.levelAt=sample.powerAt=10000;
         sample.pack.soc=0;sample.pack.volts=404.18;sample.pack.amps=-8.7;
@@ -111,9 +145,13 @@ int main(int argc,char** argv){
         assert(out.update(68000,1800000060,car,sample));
         assert(strstr(out.energy," X -9999 -1 -9999 -9999 "));
         assert(out.update(7208000,1800007200,car,sample));
-        assert(!out.until&&!out.energy[0]&&!out.wheels[0]&&!out.lease[0]);
-        out.allow(10000);assert(!out.update(9999,1800000002,car,sample)&&!out.until);
-        puts("PASS HU export consent, source, signed power and temperature, missing data, expiry, clock rollback");
+        assert(out.active(7208000)&&strstr(out.energy," X -9999 -1 -9999 -9999 "));
+        sample.powerAt=sample.levelAt=14408000;
+        assert(out.update(14408000,1800014400,car,sample));
+        assert(strstr(out.energy," S 0 0 -9999 -9999 40418 -87 0 14408000 "));
+        out.stop();assert(!out.active(14408000)&&!out.energy[0]&&!out.wheels[0]);
+        out.allow(10000);assert(!out.update(9999,1800000002,car,sample)&&!out.began);
+        puts("PASS HU opt-in, fresh signed power after four hours, stale masking, revocation and clock rollback");
     }
     using R=BusReadings;
     R r;

@@ -6,13 +6,13 @@ namespace wayline {
 // for a locally enabled session and never merges two power meters.
 struct BatteryRelay {
     Sample latest;
-    uint64_t end=0;
+    uint64_t began=0;
     int64_t start=0;
     uint32_t stamp=0;
-    bool active(uint64_t now)const{return end&&now<end;}
-    void stop(){end=0;latest=Sample();stamp=0;}
+    bool active(uint64_t now)const{return began&&now>=began;}
+    void stop(){began=0;latest=Sample();stamp=0;}
     void allow(uint64_t now,int64_t utc){
-        stop();start=utc;end=now+7200000;
+        stop();start=utc;began=now;
     }
     Sample sample(uint64_t now)const{
         if(!active(now)||!latest.powerAt||now<latest.powerAt||now-latest.powerAt>=6000)return Sample();

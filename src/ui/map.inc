@@ -152,9 +152,9 @@ struct View {
             if(done)break;
         }
     }
-    void car(Geo here,const Route* r,double distance,bool matched,bool arrow,bool sport){
+    void car(Geo here,const Route* r,double distance,bool matched,bool arrow,bool sport,double bearing){
         int cx=int(lround(u(here))),cy=int(lround(v(here)));
-        if(plane.active){
+        if(plane.active&&(matched||std::isfinite(bearing))){
             // The contact patch is the current matched position.
             if(arrow){
                 halo(cx,cy+4,65,17,0x010611,220);
@@ -164,9 +164,12 @@ struct View {
             }else projectedCar(roadCars[sport][0],cx,cy);
             return;
         }
-        if(r&&matched&&distance+8<r->length){
-            Geo next=r->point(distance+30);
-            double angle=atan2(v(next)-v(here),u(next)-u(here));
+        if((r&&matched&&distance+8<r->length)||std::isfinite(bearing)){
+            double angle=bearing-1.5707963267948966;
+            if(r&&matched){
+                Geo next=r->point(distance+30);
+                angle=atan2(v(next)-v(here),u(next)-u(here));
+            }
             if(arrow)arrowMarker(pen,cx,cy,cos(angle),sin(angle),.72);
             else overhead(pen,roadCars[sport][1].image,cx,cy,cos(angle),sin(angle));
             return;
@@ -202,6 +205,7 @@ void labels(const atlas::Backdrop& frame,int ox,int oy,bool guidance,bool compac
         for(int move:{0,-29,29,-46,46}){
             if(!town&&abs(move)>30)break;
             cy=origin+move;
+            if(!plane.active&&guidance&&abs(cx-415)<w/2+54&&abs(cy-302)<47)continue;
             if(plane.active&&(cy<216||(abs(cx-414)<w/2+73&&cy>323&&cy<467)))continue;
             // Keep the zoom-limit notice, source line, pin title and pin free.
             if(cy<121||cy>465||(guidance&&cy<266&&cx-w/2<551)||
@@ -241,7 +245,7 @@ Camera camera(const State& t,Geo here,bool valid){
     if(!valid)return Camera(Geo::degrees(-3.04,55.45),3250.);
     const double scales[]={1.50,3.,6.,15.,50.};
     const double follow[]={.9,1.8,3.25,7.,15.};
-    return Camera(here,t.chase&&t.page==Journey&&t.book.ready(t.now)?follow[t.zoom]:scales[t.zoom]);
+    return Camera(here,t.perspective()&&t.mapZoomable()?follow[t.zoom]:scales[t.zoom]);
 }
 void waitingMap(State& t){
     bool invalid=false;
@@ -276,6 +280,8 @@ void draw(State& t){
     bool valid=t.position(here);
     if(matched)here=route->point(book.progress);
     bool guide=matched&&t.page==Journey;
+    const bool freeDrive=!route&&!preview&&valid&&t.page==Journey;
+    const double bearing=freeDrive&&t.course.known()?motion.course.value(t.now):NAN;
     Camera desired=camera(t,here,valid);
     if(preview){
         const double scales[]={1.5,3.,6.,15.,50.};
@@ -283,7 +289,11 @@ void draw(State& t){
         valid=false;
     }
     plane=Chase();
-    if(guide&&t.chase&&plane.follow(*route,book.progress,desired)){
+    if(freeDrive&&t.freeChase){
+        plane.active=true;
+        if(std::isfinite(bearing)){plane.fx=sin(bearing);plane.fy=-cos(bearing);}
+    }
+    if(plane.active||(guide&&t.chase&&plane.follow(*route,book.progress,desired))){
         desired=Camera(desired.offset(plane.fx*178,plane.fy*178),desired.metres);
     }else if(guide){
         Geo p=route->point(book.progress+125*desired.metres);
@@ -347,8 +357,8 @@ void draw(State& t){
     }
     if(plane.active)for(int j=-52;j<74;j++)wash(0,149+j,880,1,0x143556,
         unsigned(244*ease(1.-fabs(j)/(j<0?52.:74.))));
-    if(valid)map.car(here,route,book.progress,matched,t.arrow,t.prefs.sport);
-    if(roads)labels(*frame,ox,oy,guide,t.compact(),preview);
+    if(valid)map.car(here,route,book.progress,matched,t.arrow,t.prefs.sport,bearing);
+    if(roads)labels(*frame,ox,oy,guide||freeDrive,t.compact(),preview);
     if(preview){
         marker(415,302,21,0x008ef8);screen.disc(415,302,5,white);
         glass(83,103,651,66);
@@ -386,7 +396,7 @@ void draw(State& t){
         if(issue)text(26,486,1,amber,"%s",issue);
         else if(guide&&(book.feedProblem||book.problem))text(26,486,1,amber,"Using cached route");
         else if(guide&&!t.demo&&book.phone)text(26,486,12,dim,"Phone position");
-        if(guide){
+        if(guide||freeDrive){
             cue(547,518,Control::Press,"View");
             centre(696,518,3,plane.active?white:dim,"3D");
             centre(768,518,3,plane.active?dim:white,"2D");

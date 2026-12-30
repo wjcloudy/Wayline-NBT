@@ -15,7 +15,7 @@ void sequence(int frameNo){
     case 214: trip.go(Drive);break;
     case 317: input(trip,'d');break;                      // Drive > energy flow
     case 425: trip.go(Cabin);break;
-    case 449: trip.tilt(-1);break;
+    case 449: trip.tilt(1);break;
     case 484: trip.tilt(1);break;
     case 521: trip.go(Efficiency);break;
     case 562: case 610: case 669: case 712: trip.press();break;

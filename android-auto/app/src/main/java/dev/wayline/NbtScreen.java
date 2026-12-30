@@ -65,6 +65,32 @@ public final class NbtScreen extends Activity {
     private String faceLabel(){
         return "Widget gauge  ·  "+BatteryFace.NAMES[BatteryFace.selected(this)];
     }
+    private void navigationLink(){
+        if(NbtNavigation.running()){NbtNavigation.stop();refresh();return;}
+        if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED){
+            requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},115);
+            return;
+        }
+        if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},116);
+            return;
+        }
+        if(!NbtNavigation.allowed(this)){
+            explain("Enable the Stop notification","Enable Wayline notifications and the iDrive navigation channel.",
+                    "Notification settings",()->startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName())));
+            return;
+        }
+        boolean traffic=TrafficKey.saved(this);
+        String info="Start while parked on trusted car Wi-Fi. The local link is unencrypted. Other paired Manager phones can read requests. Android needs precise location permission to identify the Wi-Fi. The car supplies GPS. Android searches for places. Public OSRM receives the start and destination. The car keeps the latest preview and up to five search results.\n\nChoose a charger for immediate guidance, or another place for a preview. You can lock the phone. Stop here or in the notification.";
+        if(traffic)info+="\n\nWith traffic, iDrive shares progress rounded to 100 m on the paired link. This phone checks TomTom for incidents ahead about every four minutes, using your saved key and shared request allowance. Requires Wayline NBT 0.5.7 or newer.";
+        else info+="\n\nFor optional incident updates, first save a TomTom key in Traffic & data.";
+        AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle("Navigate from iDrive?")
+            .setMessage(info).setNegativeButton("Cancel",null)
+            .setPositiveButton(traffic?"Route only":"Start navigation",(box,which)->{NbtNavigation.start(this);refresh();});
+        if(traffic)dialog.setNeutralButton("With traffic",(box,which)->{NbtNavigation.start(this,true);refresh();});
+        dialog.show();
+    }
     private void widgetLink(){
         if(NbtDashboard.running()){NbtDashboard.stop();refresh();return;}
         if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED){
@@ -82,7 +108,7 @@ public final class NbtScreen extends Activity {
             return;
         }
         explain("Keep the widget updated?",
-            "While parked, start a read-only connection for up to two hours. This keeps iDrive readings available when Maps takes over. Android requires precise location to identify your paired Wi-Fi. This link never requests GPS. Stop here or from the notification. The link ends when sharing expires or the car stays disconnected.",
+            "While parked, start the read-only link to keep iDrive readings available when Maps takes over. Android requires precise location to identify your paired Wi-Fi. This link never requests GPS. Stop here or from the notification. The link ends when sharing stops or the car stays disconnected.",
             "Keep connected",()->{NbtDashboard.start(this);refresh();});
     }
     private void musicLink(){
@@ -105,7 +131,7 @@ public final class NbtScreen extends Activity {
             return;
         }
         explain("Link YouTube Music to iDrive?",
-            "On trusted car Wi-Fi only. Share the track, artist, playback state and time with paired Wayline over the unencrypted local link. Manager retains a small recent event queue. The dial can control YouTube Music only. Play audio through BMW Bluetooth. The link works without a trip for up to two hours. Tap Stop here or in the notification to disconnect.",
+            "On trusted car Wi-Fi only. Share the track, artist, playback state and time with paired Wayline over the unencrypted local link. Manager retains a small recent event queue. The dial can control YouTube Music only. Play audio through BMW Bluetooth. The link stays active while connected. Tap Stop here or in the notification to disconnect.",
             "Link for this session",()->{NbtMusic.start(this);refresh();});
     }
     private void pair(){
@@ -132,7 +158,7 @@ public final class NbtScreen extends Activity {
         TextView back=label(col,"‹   Wayline settings",16,BLUE,0);
         back.setMinHeight(dp(44));back.setGravity(Gravity.CENTER_VERTICAL);back.setOnClickListener(v->finish());
         label(col,"BMW iDrive",32,WHITE,3);
-        label(col,"NBT EVO   /   Wayline 0.5.5   /   Parked setup",14,BLUE,0);
+        label(col,"NBT EVO   /   Wayline 0.5.7   /   Parked setup",14,BLUE,0);
         LinearLayout panel=box();panel.setPadding(dp(16),dp(14),dp(16),dp(14));
         GradientDrawable bg=new GradientDrawable();bg.setColor(AutoStyle.SURFACE);
         bg.setCornerRadius(dp(22));panel.setBackground(bg);
@@ -166,15 +192,15 @@ public final class NbtScreen extends Activity {
                 "Share the destination, route, progress, energy settings, traffic and charger reports with this car whenever phone guidance is active. Up to three routes remain in Wayline Files until replaced or removed. No VIN, traffic API key or trip log is sent.",
                 "Enable transfer",()->{NbtLink.enable(this,true);refresh();});
         });
-        controls=action(col,"Allow search and music controls",false,()->{
+        label(col,"Routes from the iDrive knob",19,WHITE,14);
+        label(col,"Keep mobile data on for directions. On iDrive, press a charger to navigate or choose a place to preview.",15,DIM,4);
+        previews=action(col,"Start iDrive navigation",true,this::navigationLink);
+        controls=action(col,"Phone review and music",false,()->{
             if(NbtControls.enabled()){NbtControls.stop();refresh();return;}
-            explain("Allow iDrive controls while parked?",
-                "Use only on trusted car Wi-Fi. The local link uses cleartext. While this page is open, iDrive can search via Android’s geocoder and send a place here for review. Up to five results remain in Wayline Files. The phone can receive previous, play or pause and next commands. Music controls can continue during an active trip for up to two hours. These buttons target the active phone player and share no titles. A separate YouTube Music link takes priority.",
-                "Allow this session",()->{NbtControls.start(this,false);refresh();});
+            explain("Review on this phone instead?",
+                "Only on trusted car Wi-Fi. This link uses cleartext. While this page is open, iDrive can search via Android’s geocoder and send a place here for review. Up to five results remain in Wayline Files. Use Start iDrive navigation for charger guidance. Previous, play, pause and next can control the active player during this session and an active phone trip. A separate YouTube Music link takes priority.",
+                "Allow this session",()->{NbtControls.start(this);refresh();});
         });
-        previews=action(col,"Allow dial route previews",false,()->explain("Allow parked route previews?",
-            "Includes search and music for this session. While this page is open with no phone trip, selecting a pin on iDrive sends the car position and destination over the local unencrypted link. Wayline requests directions from the public OSRM service and stores one preview on the car. Use only on your trusted car Wi-Fi. Review the route with the dial. No automatic trip, traffic updates or charging stops.",
-            "Allow this session",()->{NbtControls.start(this,true);refresh();}));
         controlsInfo=label(col,"",14,DIM,4);
         audio=box();col.addView(audio);
         label(audio,"YouTube Music",21,WHITE,16);
@@ -210,8 +236,8 @@ public final class NbtScreen extends Activity {
             "Choose the Wayline UK ZIP for detailed roads and charger updates, or a single uk.wlv, uk.wlc or gb.wlx file. This changes only Android Auto. The separate Send button updates iDrive.",
             "Choose file",()->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
                 .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),LOCAL)));
-        upload=action(col,"Send maps, chargers or postcodes",false,()->explain("Update the car’s offline map?",
-            "Choose the Wayline UK ZIP or uk.wlv, uk.wlc or gb.wlx. The optional postcode file covers Great Britain. The phone checks each file before replacing it. Keep this page open and the car powered while parked. For the full pack you can also use USB in NBT Manager.",
+        upload=action(col,"Send UK files to iDrive",false,()->explain("Update the car’s offline map?",
+            "Choose the UK ZIP for maps, chargers and postcodes, or a single file. For offline routing, send uk.wlg separately to NBT 0.5.7 or later. It adds about 905 MB. The phone verifies each file before sending. Keep this page open and the car powered while parked. NBT Manager can also import from USB.",
             "Choose file",()->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
                 .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),IMPORT)));
         label(col,"Without a direct link, import the ZIP using Wayline’s Files page in NBT Manager. Traffic needs a configured provider. Verify any lane or charger information before relying on it.",14,DIM,13);
@@ -259,12 +285,15 @@ public final class NbtScreen extends Activity {
         boolean verified=HeadUnitFeed.verified(this);
         cds.setVisibility(HeadUnitFeed.enabled(this)&&(verified||(h!=null&&h.source=='C'&&h.level(SystemClock.elapsedRealtime())))?View.VISIBLE:View.GONE);
         cds.setText(verified?"Stop using CDS percentage":"Verify BMW CDS percentage");
-        controls.setVisibility(paired?View.VISIBLE:View.GONE);
-        controlsInfo.setVisibility(paired?View.VISIBLE:View.GONE);
-        previews.setVisibility(paired&&!NbtControls.canPreview()&&Drive.active==null?View.VISIBLE:View.GONE);
-        previews.setEnabled(!busy);
-        controls.setText(NbtControls.enabled()?"Stop iDrive controls":"Allow search and music controls");
-        controlsInfo.setText(NbtControls.state());
+        boolean dial=NbtNavigation.running();
+        controls.setVisibility(paired&&!dial?View.VISIBLE:View.GONE);
+        controlsInfo.setVisibility(paired||dial?View.VISIBLE:View.GONE);
+        previews.setVisibility(paired||dial?View.VISIBLE:View.GONE);
+        previews.setEnabled(dial||(!busy&&Drive.active==null));
+        previews.setAlpha(previews.isEnabled()?1f:.5f);
+        previews.setText(dial?"Stop iDrive navigation":"Start iDrive navigation");
+        controls.setText(NbtControls.enabled()?"Stop phone controls":"Phone review and music");
+        controlsInfo.setText(!dial&&Drive.active!=null?"End phone guidance to start an iDrive route.":NbtControls.state());
         boolean allowed=NbtMusic.granted(this),musicActive=NbtMusic.running();
         audio.setVisibility(paired||allowed||musicActive?View.VISIBLE:View.GONE);
         music.setVisibility(paired||musicActive?View.VISIBLE:View.GONE);

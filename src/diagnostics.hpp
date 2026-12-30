@@ -123,8 +123,43 @@ struct BusReadings {
         return s;
     }
 };
-// Start only with explicit consent. One worker, one
-// pending request at a time. No session changes, keepalive or discovery.
+// Session-only evidence for a missed power sample. Keep the last reason
+// after recovery without writing sensor values or a trip log to storage.
+struct PowerHealth {
+    enum {LostSpeed=9,NoSample=10,NotReady=11};
+    uint64_t last=0,issueAt=0,gap=0;
+    uint32_t issue=0,gaps=0,via=0;
+    void report(uint64_t now,unsigned why,unsigned path){
+        issueAt=now;issue=why;via=path;
+    }
+    void paired(uint64_t now){
+        if(last&&now>last+5500){
+            gap=now-last;++gaps;
+            if(issueAt<last)report(now,NoSample,via);
+        }
+        last=now;
+    }
+    bool valid(uint64_t now)const{
+        return last<=now&&issueAt<=now&&issue<=NotReady&&via<=2&&gap<=now;
+    }
+    const char* reason()const{
+        using D=nbt::app::Diag;
+        switch(issue){
+        case D::kTimeout:return "Timeout";
+        case D::kBusy:return "Gateway busy";
+        case D::kNoRoute:return via==2?"No MOST route":"No gateway";
+        case D::kRefused:return "Read refused";
+        case D::kNoChannel:return "No channel";
+        case D::kMalformed:return "Invalid reply";
+        case LostSpeed:return "Speed lost";
+        case NoSample:return "No sample";
+        case NotReady:return "ECU waiting";
+        default:return issue?"Read stopped":"None";
+        }
+    }
+};
+// Manager grant and local preference required. One worker and at most
+// one pending request. No session changes, keepalive or discovery.
 class Monitor {
 public:
     Monitor(){pthread_mutex_init(&lock_,nullptr);}
@@ -138,7 +173,7 @@ public:
         rateUntil_=until;bodyView_=body;
         pthread_mutex_unlock(&lock_);
     }
-    void pause();
+    void pause(uint64_t lostSpeedAt=0);
     bool start();
     void stop();
     bool readFaults(unsigned ticket,int unit,uint64_t parkedUntil);
@@ -148,23 +183,25 @@ public:
     FaultResult faultSnapshot(){
         pthread_mutex_lock(&lock_);FaultResult r=lastScan_;pthread_mutex_unlock(&lock_);return r;
     }
-    Sample snapshot(uint64_t now,int* status){
+    Sample snapshot(uint64_t now,int* status,PowerHealth* health=nullptr){
         pthread_mutex_lock(&lock_);
         Sample s=enabled_?readings_.view(now):Sample();
-        *status=status_;
+        if(health)*health=health_;
+        *status=!s.powerAt&&powerStatus_!=Bus::kOk?powerStatus_:status_;
         pthread_mutex_unlock(&lock_);return s;
     }
 private:
     using Bus=nbt::app::Diag;
     Bus bus_;
     BusReadings readings_;
+    PowerHealth health_;
     pthread_t thread_{};
     pthread_mutex_t lock_;
     bool available_=false,running_=false,stop_=false,enabled_=false,bodyView_=false;
     uint64_t rateUntil_=0;
     unsigned rate_=0;
     unsigned generation_=0;
-    int status_=Bus::kNoChannel;
+    int status_=Bus::kNoChannel,powerStatus_=Bus::kOk;
     FaultResult lastScan_;
     unsigned codeTicket_=0;
     int codeUnit_=0;

@@ -44,7 +44,7 @@ def exercise(folder,age):
         first=dial.shot("saved-charge" if age else "unverified-route",2,1.4)
         if not age:
             dial.push(8)
-            dial.turn(3)
+            dial.turn(6)  # Map marker to Verify CDS
             car(2)
             time.sleep(.69)
             dial.push();dial.push();dial.push(4)

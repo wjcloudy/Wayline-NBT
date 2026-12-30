@@ -29,7 +29,7 @@ struct Radio {
         if(now<serviceAt||now-serviceAt>=60000){serviceAt=0;service[0]=0;}
         if(now<textAt||now-textAt>=30000){textAt=0;info[0]=0;}
     }
-    // Foundry names the four functions but does not specify their text
+    // Foundry names these functions but does not specify their text
     // encoding on this firmware. Only use an unambiguous printable run.
     static bool extract(const uint8_t* b,size_t len,char* out,size_t capacity){
         if(!b||!len||len>512||capacity<2)return false;
@@ -62,7 +62,7 @@ struct Radio {
         memcpy(out,result,best);out[best]=0;
         return true;
     }
-    void packet(const uint8_t* data,size_t bytes,uint64_t now){
+    void packet(const uint8_t* data,size_t bytes,uint64_t now,bool music=true){
         int kind=nbt_most_wire_type(data,bytes);
         if(kind==NBT_MOST_WIRE_STATE){
             nbt_most_wire_state state{};
@@ -80,14 +80,18 @@ struct Radio {
             if(m.fkt==0xc4c&&pad4c<99999)pad4c++;
             return;
         }
+        if(!music)return;
         bool digital=m.fblock==0x43;
         if(!digital&&m.fblock!=0x40)return;
         bool name=m.fkt==(digital?0xc13:0xc0f);
-        if(!name&&m.fkt!=(digital?0x420:0xc2d))return;
+        if(!name&&m.fkt!=0xc2b&&m.fkt!=(digital?0x420:0xc2d))return;
         up=true;
         if(reports<999999)reports++;
         char label[97]={};
         bool ok=extract(m.data,m.length,label,name?sizeof service:sizeof info);
+        // RadioText+ may be only content descriptors. Neither a binary
+        // record nor an empty tag should erase a usable station name.
+        if(!ok)return;
         if(dab!=digital||(name&&strcmp(service,label)))clear();
         dab=digital;
         if(name){
@@ -96,7 +100,7 @@ struct Radio {
             memcpy(info,label,sizeof info);textAt=ok?now:0;
         }
     }
-    void readUpdates(uint64_t now){
+    void readUpdates(uint64_t now,bool music=true){
         expire(now);
         if(fd<0)return;
         for(int k=0;k<16;k++){
@@ -106,7 +110,7 @@ struct Radio {
             uint8_t data[NBT_MOST_WIRE_RECORD_MAX];
             auto n=read(fd,data,sizeof data);
             if(n<=0){fd=-1;up=false;clear();return;}
-            packet(data,size_t(n),now);
+            packet(data,size_t(n),now,music);
         }
     }
 };

@@ -26,6 +26,11 @@ def build():
         require(stamp in notes, "Check the build, key and recorded SHA-256 in INSTALL.txt")
     if Path(UK).exists():
         require(digest(Path(UK)) == UK_DIGEST, "Unexpected UK map revision")
+    graph = Path("build/pack/uk.wlg")
+    if graph.exists():
+        stamp = digest(graph) + "  uk.wlg"
+        require(stamp in notes and stamp in (ROOT / "results.txt").read_text(encoding="utf-8"),
+                "Check UK routing file, version and published checksums")
     if not staged.exists() or digest(staged) != digest(apk):
         shutil.copyfile(apk, staged)
     verify_native_build()

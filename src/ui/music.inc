@@ -67,7 +67,7 @@ void music(const State& t){
     const Player& p=t.player;
     const auto& song=p.track;
     const auto wall=t.book.utc;
-    const bool choose=p.panel==Player::Sources,connected=t.demo||t.remote.available(wall);
+    const bool choose=p.panel==Player::Sources,connected=t.demo||t.remote.musicReady(wall);
     const int focus=choose?p.pick:int(p.source);
     const bool phone=focus==Player::Phone,live=connected&&song.live(wall);
     const unsigned pos=live?song.position(wall):0;
@@ -159,9 +159,9 @@ void music(const State& t){
     }else{
         text(911,216,3,white,"DAB and FM");
         rule(246);
-        text(911,298,2,dim,"Press MENU to leave Wayline.");
+        text(911,298,2,dim,"MENU twice returns to iDrive.");
         text(911,343,2,dim,"Select Radio in BMW Media.");
-        text(911,403,1,dim,"Reopen Wayline to see the car.");
+        text(911,403,1,dim,"Radio text depends on the tuner.");
         rule(447);
         if(t.radio.reports)text(911,496,1,blue,"Tuner reports received   %u",t.radio.reports);
         else text(911,496,1,blue,t.radio.fd<0?"Radio text unavailable":t.radio.up?"Waiting for radio text":"Waiting for tuner link");

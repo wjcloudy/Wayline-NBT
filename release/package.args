@@ -7,15 +7,27 @@ nbt_6.5_armv7
 --bridge-uses
 show,controller,runner
 --bridge-optional
-status,files,car-data,diag,companion,service,number-keys,most
+status,files,car-data,diag,companion,service,number-keys,most,live-settings
 --bridge-most
-rx:40.*.C0F,rx:40.*.C2D,rx:43.*.420,rx:43.*.C13,rx:E5.*.C41,rx:E5.*.C4C
+rx:40.*.C0F,rx:40.*.C2B,rx:40.*.C2D,rx:43.*.420,rx:43.*.C13,rx:43.*.C2B,rx:E5.*.C41,rx:E5.*.C4C
 --bridge-files
-wlmap,wltraf,wlr,wlf,wlv,wlc,wlp,wlx|512|1024
+wlmap,wltraf,wlr,wlf,wlv,wlc,wlp,wlx,wlg|1536|2304
 --bridge-cds
 driving.displayRangeElectricVehicle,sensors.temperatureExterior,sensors.temperatureInterior,driving.speedActual,navigation.GPSPosition,climate.driverSettings,climate.seatHeatDriver,driving.acceleratorPedal,driving.brakeContact,navigation.finalDestination
 --bridge-diag
 07:read+codes,12:codes,14:codes,15:codes,1a:codes,29:read+codes,30:codes,40:codes,56:read,60:read,78:codes
+--setting
+start_page|Start page|app|app,car,drive,map,charge,menu
+--setting
+on_return|When reopened|resume|resume,start-page
+--setting
+background|Background car readings|on|on,off
+--setting
+auto_views|Auto Drive and Charging|app|app,on,off
+--setting
+music|Music tab|app|app,on,off
+--setting
+routing|Route source|auto|auto,phone,offline
 --name
 Wayline
 --icon
@@ -25,12 +37,12 @@ Vehicle|BMW i3 / NBT EVO
 --property
 Mode|Parked preview
 --text
-With Manager access, local i3 readings start when stationary. Turning them off is remembered.
+With Manager access, local readings start with fresh speed data. Turning them off is remembered.
 --text
 Parked testing only. Manual read-only fault scans. Keep other diagnostic tools disconnected.
 --text
-UK offline maps, paired phone routes and receive-only radio text and controller counts. No vehicle commands.
+UK maps, experimental offline or phone routing and read-only radio text. No vehicle commands.
 --text
-Opt in to share EV readings with paired Manager phones for up to two hours.
+Optional EV sharing with all paired Manager phones until stopped or the Wayline service exits.
 --text
 Includes OpenStreetMap data (ODbL), NBTFoundry SDK (MPL-2.0) and Lato (OFL).

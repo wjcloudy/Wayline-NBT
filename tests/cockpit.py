@@ -21,7 +21,7 @@ with tempfile.TemporaryDirectory() as temp:
             d.push(2048);d.turn(-3);d.shot(pre+'rear',0,.87)
             d.push();d.turn(4);d.shot(pre+'skate',0,.80)
             d.push(4);d.choose(0,2)
-            d.push(256);d.shot(pre+'top-seat',10,.75)
+            d.push(512);d.shot(pre+'top-seat',10,.75)
             d.push(512);d.shot(pre+'open-seat',10,.82)
             d.push(2);d.turn(2);d.push(256);d.shot(pre+'shortcut',delay=.55)
             d.push();d.shot(pre+'lane',2,.78)

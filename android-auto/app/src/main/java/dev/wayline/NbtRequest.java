@@ -8,7 +8,7 @@ import java.util.regex.*;
  * URL, arbitrary key event or automatic start of a trip is permitted. */
 final class NbtRequest {
     private static final Pattern COMMAND=Pattern.compile(
-        "text\\tWayline link ([0-9a-f]{8}) ([0-9a-f]{8}) ([FGBNTR]) ([A-Z0-9 ,.'-]{1,48})");
+        "text\\tWayline link ([0-9a-f]{8}) ([0-9a-f]{8}) ([FGBNTRI]) ([A-Z0-9 ,.'-]{1,48})");
     final int id;
     final long at;
     final char kind;
@@ -36,6 +36,10 @@ final class NbtRequest {
                 long lat=Long.parseLong(xy[0]),lon=Long.parseLong(xy[1]);
                 if(Math.abs(lat)>85000000||Math.abs(lon)>180000000||(lat==0&&lon==0))return null;
                 data=String.format(Locale.ROOT,"%.6f,%.6f",lat*1e-6,lon*1e-6);
+            }else if(kind=='I'){
+                if(!data.matches("[0-9A-F]{8},(?:0|[1-9][0-9]{0,6})"))return null;
+                int metres=Integer.parseInt(data.substring(9));
+                if(Long.parseLong(data.substring(0,8),16)==0||metres>5000000||metres%100!=0)return null;
             }else if(kind=='R'){
                 if(!data.matches("[0-9]{8},-?[0-9]{1,8},[0-9]{8},-?[0-9]{1,8}"))return null;
                 String[] fields=data.split(",");
@@ -76,7 +80,7 @@ final class NbtRequest {
         return data.packet("WLPLACE1",id,now,512);
     }
     static String event(long now,int id,int result,int mode){
-        if(result<0||result>5||mode<0||mode>3||now<1700000000L||now>0xffffffffL)throw new IllegalArgumentException();
+        if(result<0||result>5||mode<0||mode>6||now<1700000000L||now>0xffffffffL)throw new IllegalArgumentException();
         return String.format(Locale.ROOT,"%08x%08x%d%d",now,id,result,mode);
     }
 }

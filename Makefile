@@ -28,12 +28,21 @@ build/i3-test: tests/i3.cpp src/i3.cpp src/*.hpp | $(STUDIO)
 build/%-test: tests/%.cpp src/*.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
-.PHONY: test-core test-ui test-pack test-link test-arm test-worker test-transfer
-build/state-test: tests/state.cpp src/*.hpp src/*.cpp build/atlas.h $(CORE)
+.PHONY: test-core test-ui test-pack test-link test-arm test-worker test-transfer test-offline test-roads
+build/state-test build/offline-test: build/%-test: tests/%.cpp src/*.hpp src/*.cpp build/atlas.h $(CORE)
 	$(CXX) $(CXXFLAGS) $< $(filter-out src/main.cpp,$(wildcard src/*.cpp)) $(SDK)/ui/frame.cpp $(SDK)/ui/gl_presenter.cpp $(CORE) -lX11 -lEGL -lGLESv2 -lm -ldl -lpthread -o $@
 test-transfer: build/transfer-test
 	./build/transfer-test
-test-core: $(HOST_TESTS) build/state-test
+build/probe: tests/route_probe.cpp src/router.cpp src/*.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) $< src/router.cpp -o $@
+test-offline: build/offline-test
+	mkdir -p build/road-check
+	./build/offline-test
+test-roads: $(APP) build/probe test-offline
+	python3 tests/uk_roads.py
+	$(HOST_PY) tests/offline_ui.py
+test-core: $(HOST_TESTS) build/state-test test-offline
 	mkdir -p build/test-files-profile build/test-postcodes build/test-settings
 	./build/state-test
 	./build/model-test
@@ -47,6 +56,10 @@ test-ui: $(APP)
 	$(HOST_PY) tests/lane_views.py
 	$(HOST_PY) tests/studio.py
 	$(HOST_PY) tests/cockpit.py
+	$(HOST_PY) tests/topbar.py
+	$(HOST_PY) tests/actions.py
+	$(HOST_PY) tests/manager_options.py
+	$(HOST_PY) tests/free_drive.py
 	$(HOST_PY) tests/local_readings.py
 	$(HOST_PY) tests/service.py
 test: test-core test-ui
@@ -71,8 +84,8 @@ test-worker:
 	python3 tests/worker.py "$(JAVA)" "$(UK_ZIP)"
 
 MGR := $(abspath deps/manager)
-VER := 0.5.6
-SEQ := 17
+VER := 0.5.7
+SEQ := 18
 PACKAGE := release/wayline-$(VER).nbt
 NBT_MOD_ROOT := $(SDK)
 NBT_MOD_BUILD := $(SDK)/build

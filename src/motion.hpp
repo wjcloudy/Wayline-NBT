@@ -26,9 +26,11 @@ struct Glide {
 };
 
 struct Motion {
-    Glide group,column,row,letter;
+    Glide group,topMenu,column,row,letter,course,actionOpen,actionCursor;
+    bool haveCourse=false;
     Glide orbit,cutaway,wheels,thermal,speed;
-    Glide span,needle,reveal;
+    Glide span,needle,reveal,columns[FineGrid::Speeds];
+    bool barsMoving=false;
     uint64_t lastPoint=0;
     bool joinedBody=false;
     // Only the display animates. All decisions, numbers and peak holds
@@ -65,12 +67,12 @@ struct Motion {
         if(t.carView.open)return 800;
         if(t.page==Faults)return 820+t.faults.unit;
         return t.page*16+(t.page==Places?int(t.remote.mode):t.page==Vehicle?0:
-            t.page==Cabin?int(t.doorView):t.page==Drive?int(t.tripView):t.page==Charge?int(t.chargeSummary):t.page==Journey?int(t.chase):
+            t.page==Cabin?int(t.doorView):t.page==Drive?int(t.tripView):t.page==Charge?int(t.chargeSummary):t.page==Journey?int(t.perspective()):
             t.page==Efficiency?int(t.plot):t.page==Media?int(t.player.panel)*3+int(t.player.source):0);
     }
     static int focusOf(const State& t){
         if(t.controlsVisible)return t.controlFocus;
-        if(t.directory)return t.cursorPage;
+        if(t.directory)return t.toIndex(t.cursorPage);
         if(t.page==Options)return t.menu;
         if(t.page==Faults)return t.faults.focus();
         if(t.page==Media)return t.player.panel==Player::Sources?t.player.pick:t.player.key;
@@ -81,6 +83,7 @@ struct Motion {
     bool begin(const State& t){
         now=t.now;
         const int next=sceneOf(t),at=focusOf(t);
+        barsMoving=false;
         const bool reset=scene<0||t.compact()!=compact;
         const bool changed=reset||scene!=next;
         const bool first=changed&&!reset;
@@ -91,8 +94,14 @@ struct Motion {
             duration=first?(t.directory?199:214):0;
             direction=t.direction<0?-1:1;
         }
+        bool tracking=t.page==Journey&&!t.book.active()&&t.course.known();
+        if(tracking)course.target(t.course.radians,now,!haveCourse||changed,410);
+        haveCourse=tracking;
         if(next==Drive*16||next==Battery*16||next==Charge*16)plot(t,changed);
-        group.target(State::quickIndex(t.highlighted()),now,reset,168);
+        group.target(t.quickIndex(t.highlighted()),now,reset,t.inShortcuts()?125:168);
+        topMenu.target(t.inShortcuts()&&!t.controlsVisible,now,reset||changed,138);
+        actionCursor.target(std::max(t.choice,0),now,reset||changed||actionOpen.to<.5,138);
+        actionOpen.target(t.choosingAction(),now,reset||changed,135);
         if(t.controlsVisible){
             row.target(t.controlFocus,now,jump);
         }else
@@ -114,6 +123,11 @@ struct Motion {
         }else if(t.page==Efficiency){
             thermal.target(t.graphTemp(),now,changed||fabs(thermal.to-t.graphTemp())>1,148);
             speed.target(t.graphSpeed(),now,changed||fabs(speed.to-t.graphSpeed())>1,151);
+            if(t.plot==State::Bars)for(int j=0;j<FineGrid::Speeds;j++){
+                const double value=t.climate.fine.bins[t.graphTemp()][j].efficiency();
+                columns[j].target(std::isfinite(value)?value:0.,now,changed,190);
+                barsMoving|=columns[j].moving(now);
+            }
         }else if(t.page==Cabin){
             // A detent moves nine degrees. Enter the cutaway from above.
             if(reset||scene/16!=Cabin)orbit.target(12,now,true);
@@ -153,7 +167,7 @@ struct Motion {
     }
     bool changing()const{return duration&&now>=start&&now-start<duration;}
     bool movingCar()const{return (scene==800||scene==Vehicle*16||scene==Drive*16||scene/16==Cabin)&&(orbit.moving(now)||cutaway.moving(now)||wheels.moving(now));}
-    bool animating()const{return changing()||span.moving(now)||needle.moving(now)||reveal.moving(now)||movingCar()||group.moving(now)||column.moving(now)||row.moving(now)||letter.moving(now)||thermal.moving(now)||speed.moving(now);}
+    bool animating()const{return changing()||(haveCourse&&course.moving(now))||barsMoving||span.moving(now)||needle.moving(now)||reveal.moving(now)||movingCar()||group.moving(now)||topMenu.moving(now)||actionCursor.moving(now)||actionOpen.moving(now)||column.moving(now)||row.moving(now)||letter.moving(now)||thermal.moving(now)||speed.moving(now);}
     int dy(int step)const{return int(lround(step*row.value(now)));}
     int dx(int step)const{return int(lround(step*column.value(now)));}
 };

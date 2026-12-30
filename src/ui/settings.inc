@@ -1,8 +1,8 @@
 const char* const names[]={"Car readings","Arrival reserve","Charge target","Stored routes",
-    "Pressure units","Speed band","Display","Map marker","Map files","Clear learning","BMW battery %","Send car data","Phone battery",
+    "Pressure units","Speed band","Display","Map marker","Map files","Music","Auto views","Learn and save","Clear learning","BMW battery %","Send car data","Phone battery",
     "Vehicle model","Start page","Power graph","Charge tariff","Selection","Control markers","How to use"};
 const char* const modes[]={"Route","Arrival reserve","Playback speed","Scenario","Map marker","Restart demo","How to use","Vehicle model"};
-const int settingsIcons[]={CarIcon,Flag,Plug,RouteIcon,CarIcon,Graph,Tiles,Nav,Pin,Sliders,Cell,CarIcon,Cell,CarIcon,Tiles,Graph,Plug,Tiles,Sliders,Tiles};
+const int settingsIcons[]={CarIcon,Flag,Plug,RouteIcon,CarIcon,Graph,Tiles,Nav,Pin,Music,Graph,Graph,Sliders,Cell,CarIcon,Cell,CarIcon,Tiles,Graph,Plug,Tiles,Sliders,Tiles};
 const int demoIcons[]={RouteIcon,Cell,Clock,CarIcon,Nav,Flag,Tiles,CarIcon};
 static_assert(sizeof(names)/sizeof(*names)==SettingCount&&sizeof(settingsIcons)/sizeof(int)==SettingCount,"Settings rows");
 const char* const focusNames[]={"Glacier","Prism","Halo","Clear"};
@@ -22,7 +22,7 @@ void settingLabel(const State& t,int i,char* dst,size_t size){
         return;
     }
     switch(i){
-        case StartPage:snprintf(dst,size,"%s",t.prefs.startLabel());break;
+        case StartPage:snprintf(dst,size,"%s",t.startLabel());break;
         case FocusFinish:snprintf(dst,size,"%s",focusNames[t.prefs.focus]);break;
         case ButtonFinish:snprintf(dst,size,"%s",buttonNames[t.prefs.markers]);break;
         case PowerRate:snprintf(dst,size,"%s",rates[t.prefs.rate]);break;
@@ -43,12 +43,16 @@ void settingLabel(const State& t,int i,char* dst,size_t size){
             break;
         case Reserve:snprintf(dst,size,"%d%%",t.reserve);break;
         case Target:snprintf(dst,size,"%d%%",t.targetPct);break;
-        case RouteSlot:snprintf(dst,size,"%s",t.book.preview&&!t.editing?"Dial route":t.slot<0?"Latest":t.book.entries[t.slot].name);break;
+        case RouteSlot:snprintf(dst,size,"%s",t.book.preview&&!t.editing?(t.book.onboard?"Offline route":"Dial route"):t.book.dismissedThrough&&!t.editing?"Free drive":t.slot<0?"Latest":t.book.entries[t.slot].name);break;
         case TyreUnits:snprintf(dst,size,"%s",t.psi?"psi":"bar");break;
         case Ambient:snprintf(dst,size,"%s",bands[t.band]);break;
         case Layout:snprintf(dst,size,t.layout?"Left 2/3":"Automatic");break;
         case MapMarker:snprintf(dst,size,"%s",t.showArrow()?"Arrow":t.prefs.carName());break;
+        case MusicSetting:snprintf(dst,size,"%s",t.musicShown()?"On":"Off");break;
+        case AutoViews:snprintf(dst,size,"%s",t.autoViews()?"On":"Off");break;
         case MapFiles:snprintf(dst,size,"Reload");break;
+        case Learn:snprintf(dst,size,"%s",t.service.attached&&!t.service.alive?"Connecting":
+            t.service.awaiting?"Updating":t.learning().settingError?"Check storage":t.learning().enabled?"On":"Off");break;
         case Forget:snprintf(dst,size,t.menu==Forget&&t.resetArmed?"Confirm":"%.0f mi",t.climate.total());break;
     }
 }
@@ -74,8 +78,8 @@ void settings(State& t){
                 cue(460,522,Control::Left,"Cancel");
             }else{
                 cue(55,522,Control::Turn,"Browse");
-                cue(248,522,Control::Vertical,"Groups");
-                text(410,522,12,dim,"Hold OPTION for controls");
+                cue(248,522,Control::Down,"Next group");
+                text(421,522,12,dim,"Hold OPTION for controls");
             }
             text(-760,522,1,dim,"%d  /  %d",t.menu+1,t.rows());
         }
@@ -86,14 +90,14 @@ void settings(State& t){
     const char* hintLine=t.editing?"Turn to adjust. Press to save.":"Press to edit. Back to return.";
     if(t.guideMenu()){
         static const char* const help[State::HelpPages][6]={
-            {"All pages","MENU opens all pages.","Turn to choose. Press to open.","Tilt up from row one for shortcuts.","BACK returns. MENU minimises.","Use only while parked."},
-            {"Journey","MAP opens Journey.","Press for 3D or north up.","Turn to zoom. Right for Places.","Tilt left to see all pages.","OPTION changes the map marker."},
-            {"Destinations","NAV opens Places.","Turn and press to type.","Tilt up for ABC or 123.","Left deletes. Right finds matches.","Right again previews the pin."},
-            {"Vehicle","Tilt to change the view.","Press to see the four tyres.","Tilt to switch bar and psi.","Press Battery for Charging.","Turn on Car readings in Settings."},
-            {"Phone link","Use NBT Manager to install files.","Pair Wayline Auto for routes.","See More  /  Phone link for help.","Sharing lasts up to two hours.","Stop sharing after your test."},
+            {"Top menu","Jog up from any page.","Turn to choose. Press to open.","Turn past Car for All pages.","Jog down or BACK to return.","MENU twice minimises."},
+            {"Journey","MAP opens Journey.","Press for 3D or north up.","Turn to zoom. Right for Places.","MENU opens All pages.","OPTION changes the map marker."},
+            {"Destinations","NAV opens Places.","Turn and press to type.","Jog down for ABC or 123.","Delete is before A or 0.","Right finds or previews a pin."},
+            {"Vehicle","Jog down to change the view.","Press to see the four tyres.","Jog down to switch bar and psi.","Press Battery for Charging.","Turn on Car readings in Settings."},
+            {"Phone link","Use NBT Manager to install files.","Pair Wayline Auto for routes.","See More  /  Phone link for help.","Shares until Stop or shutdown.","Local learning needs no phone."},
             {"Drive","Turn to change history length.","Blue is power out of the pack.","Green is energy returning.","Tilt right for battery flow.","Press for moving trip totals."},
-            {"Efficiency","Press to change chart.","Turn for outside temperature.","Tilt up or down to change speed.","5 mi per point. 20 mi to compare.","A mint dot marks current conditions."},
-            {"Controller","Hold OPTION for the Control guide.","Tap OPTION for Settings.","In All pages, tap it for the guide.","Turn or tilt to test a movement.","Press to close the guide."},
+            {"Efficiency","Press to change chart.","Bars show speed. Turn for air.","Down switches the dial axis.","Mint tracks you. White selects.","OPTION opens Learn and save."},
+            {"Controller","Turn to select. Press to open.","Turn on a reading for its actions.","Left or BACK returns a level.","OPTION opens page settings.","Hold OPTION for Control guide."},
             {"Drive","Blue is power out, mint is recovery.","The peaks hold for ten seconds.","Turn for 30, 60 or 120 seconds.","Right shows the battery flow.","Brake shows the contact signal."},
             {"Knob touchpad test","While parked, trace on the knob.","Watch the two activity counts.","No touch gestures are assigned.","Counts alone do not prove touch.","No strokes are saved."},
             {"Map data","~ OpenStreetMap contributors","openstreetmap.org/copyright","GB postcodes contain OS, Royal Mail","and National Statistics data ~ 2026.","See Maps.md for full credits."}
@@ -108,7 +112,7 @@ void settings(State& t){
                 hintLine="";
             }
         }else hintLine="Press for the next page.";
-        text(910,498,12,blue,"Wayline   /   0.5.5   /   %d of %d",t.guide+1,int(State::HelpPages));
+        text(910,498,12,blue,"NBT   /   0.5.7   /   %d of %d",t.guide+1,int(State::HelpPages));
     }else if(t.modelMenu()){
         halo(1125,270,217,100,0x2369bf,135);
         if(!bodyModel.preview(screen,931,167))centre(1123,267,3,dim,"Preview unavailable");
@@ -158,17 +162,31 @@ void settings(State& t){
             break;
         }
         case StartPage:
-            text(910,240,7,white,"%s",t.prefs.startLabel());
+            text(910,240,7,white,"%s",t.startLabel());
             text(910,300,2,dim,"Open this page at launch.");
-            text(910,345,2,dim,t.editing?"Tilt left to cancel.":"Tilt left for all pages.");
+            text(910,345,2,dim,t.editing?"Tilt left to cancel.":"MENU for all pages.");
             break;
-        case PowerRate:
-            text(910,220,7,white,"%s",rates[t.prefs.rate]);
-            text(910,268,2,blue,"Target   /   %.1f s per reading",2./(1<<t.prefs.rate));
-            text(910,314,2,dim,"Drive, Battery and 3D pack.");
-            text(910,352,2,dim,"Actual timing depends on the car.");
-            text(910,498,12,dim,"Requires native pack monitoring");
+        case PowerRate:{
+            const auto& h=t.health;
+            const bool active=t.nativeActive(),live=active&&t.sample.powerAt&&t.now>=t.sample.powerAt;
+            const bool waiting=active&&h.last&&t.now>h.last+5500;
+            text(910,211,6,white,"%s",rates[t.prefs.rate]);
+            text(-1342,210,2,blue,"%.1f s target",2./(1<<t.prefs.rate));
+            text(910,258,2,dim,"Last power");
+            if(live)text(-1342,258,3,mint,"%.1f s ago",(t.now-t.sample.powerAt)*.001);
+            else text(-1342,258,2,active?amber:white,"%s",t.diagText());
+            text(910,299,2,dim,"Last issue");
+            text(-1342,299,2,h.issueAt?amber:white,"%s",h.reason());
+            text(910,340,2,dim,"Gaps over 5.5 s");
+            text(-1342,340,2,white,"%u",h.gaps+waiting);
+            text(910,378,2,dim,waiting?"Current gap":"Last gap");
+            if(waiting||h.gap)text(-1342,378,2,waiting?amber:white,"%.1f s",.001*(waiting?t.now-h.last:h.gap));
+            else text(-1342,378,2,dim,"--");
+            if(!t.editing)hintLine="Press to change graph speed.";
+            fit(910,498,12,blue,428,t.fromPhone()?"Applies to native readings only":
+                t.service.attached?"Since Manager service started":"Since Wayline opened");
             break;
+        }
         case Tariff:
             if(t.prefs.tariff)metric(t.prefs.tariff,"p/kWh",0,9);
             else text(910,250,8,white,"Off");
@@ -211,9 +229,9 @@ void settings(State& t){
         case ShareEV:
             text(910,217,6,t.sharing()?blue:white,t.sharing()?"Sharing with phone":"Wayline Auto");
             text(910,265,2,dim,"All paired Manager phones can");
-            text(910,300,2,dim,t.sharing()?"read EV and tyre data.":"read EV and tyre data for 2 hours.");
-            if(t.sharing())text(910,335,2,t.shareMinutes()<=10?amber:mint,"%u min left   /   Stops automatically",t.shareMinutes());
-        else text(910,335,2,dim,"No location or vehicle ID.");
+            text(910,300,2,dim,"read EV and tyre data until");
+            text(910,335,2,t.sharing()?mint:dim,"you stop or the service exits.");
+            text(910,371,1,dim,"No location or vehicle ID in this feed.");
             hintLine=!t.relayAvailable()?"Manager Companion unavailable.":t.fromPhone()?"Turn off Phone battery first.":
                 t.sharing()?"Press to stop sharing.":!t.parkedEntry()?"Park and wait for speed data.":"Press to share car readings.";
             text(910,496,12,blue,t.nativeActive()?"Includes diagnostics":"Enable Car readings for pack data");
@@ -224,7 +242,7 @@ void settings(State& t){
             text(910,307,2,dim,"and open the battery monitor.");
             text(910,346,2,dim,"Use one reader at a time.");
             hintLine=!t.relayAvailable()?"Manager Companion unavailable.":t.sharing()?"Stop sending car data first.":(t.nativeActive()||t.automatic())?"Stop car readings first.":
-                t.fromPhone()?"Press to stop reception.":!t.parkedEntry()?"Park and wait for speed data.":"Press to allow for up to two hours.";
+                t.fromPhone()?"Press to stop reception.":!t.parkedEntry()?"Park and wait for speed data.":"Press to allow this session.";
             text(910,498,12,blue,"Read-only   /   No tyre readings");
             break;
         case Diagnostics:
@@ -242,11 +260,11 @@ void settings(State& t){
                     text(910,349,2,dim,"Check it again after restart.");
                 }else{
                     text(910,270,2,dim,!t.granted()||!t.car.connected?"Check Manager access.":t.automatic()?"Automatic on every trip.":t.enabled()?"Reading this session.":"Automatic start is off.");
-                    text(910,312,2,dim,t.automatic()?"Starts when stationary.":"Stop other diagnostic tools.");
+                    text(910,312,2,dim,t.automatic()?"Needs a live speed signal.":"Stop other diagnostic tools.");
                     text(910,349,2,dim,t.sharing()?"Phone sharing is active.":"Phone sharing is off.");
                 }
                 hintLine=t.fromPhone()?"Turn off Phone battery first.":!t.granted()||!t.car.connected?"Press for setup instructions.":
-                    t.readingSwitch()?"Press to turn off for all trips.":!t.freshStop()?"Park and wait for speed data.":"Press to enable for all trips.";
+                    t.readingSwitch()?"Press to turn off for all trips.":"Press to enable for all trips.";
             }
             break;
         case Reserve:case Target:
@@ -257,7 +275,7 @@ void settings(State& t){
                 text(911,232+59*i,3,blue,"%d",i+1);
                 fit(958,232+59*i,3,i==t.book.selected?white:dim,370,t.book.entries[i].valid?t.book.entries[i].name:"Empty");
             }
-            hintLine=t.editing?"Turn to choose. Press to load.":"Latest follows the Android route.";break;
+            hintLine=t.editing?"Turn to choose. Press to load.":t.book.dismissedThrough?"Select Latest to resume guidance.":"Latest follows the Android route.";break;
         case TyreUnits:text(910,246,13,white,t.psi?"psi":"bar");
             text(910,313,2,dim,"Applies to all four wheels.");break;
         case Ambient:text(910,245,7,white,"%s",bands[t.band]);
@@ -271,10 +289,51 @@ void settings(State& t){
             unsigned date=t.painter.date(invalid);
             if(date)text(910,230,5,white,"UK   %02u / %02u / %04u",date%100,date/100%100,date/10000);
             else text(910,230,5,dim,"No UK pack");
-            text(910,279,2,dim,"%u charger locations",t.sites.count);
+            text(910,279,2,dim,"%u charger location%s",t.sites.count,t.sites.count==1?"":"s");
             text(910,319,2,dim,"%u GB postcodes",t.postcodes.count);
             if(invalid||t.sites.rejected||t.postcodes.rejected)text(910,364,2,amber,"Pack rejected");
+            else if(t.hasGraph()){
+                unsigned d=t.planner.info.date;
+                text(910,364,2,mint,"Offline roads   %02u / %02u / %04u",d%100,d/100%100,d/10000);
+            }else text(910,364,2,t.planner.installed==offline::Bad?amber:blue,
+                 t.planner.installed==offline::Bad?"Check uk.wlg":"Add uk.wlg for offline routes");
+            text(910,496,1,blue,"Manager   /   %s",t.manager.source==State::Manager::Offline?"Offline only":
+                t.manager.source==State::Manager::Phone?"Phone only":"Phone first");
             hintLine="Auto refresh   /   Press to reload.";break;
+        }
+        case AutoViews:
+            text(910,218,6,white,"Drive and Charging");
+            text(910,269,2,dim,"Switch after sustained charging");
+            text(910,309,2,dim,"and when you drive away.");
+            text(910,349,2,dim,"Other pages stay in place.");
+            hintLine=t.autoViews()?"Press to keep your chosen page.":"Press to switch automatically.";
+            text(910,498,1,t.saveFailed?amber:blue,t.saveFailed?"Unable to save settings":"No change at traffic lights");
+            break;
+        case MusicSetting:
+            text(910,218,6,white,"Music on iDrive");
+            text(910,269,2,dim,"Show the Music page, top tab");
+            text(910,309,2,dim,"and MEDIA shortcut in Wayline.");
+            text(910,349,2,dim,"BMW sound stays on.");
+            hintLine=t.musicShown()?"Press to hide music and controls.":"Press to enable music controls.";
+            text(910,498,1,t.saveFailed?amber:blue,t.saveFailed?"Unable to save settings":"Phone music sharing is separate");
+            break;
+        case Learn:{
+            const auto& l=t.learning();
+            const bool waiting=t.service.attached&&(!t.service.alive||t.service.awaiting);
+            const bool problem=l.settingError||l.saveError;
+            const char* desc=waiting?"Connecting":problem?"Check storage":!l.enabled?"Paused":
+                !t.enabled()?t.automatic()?"Waiting for speed":"No readings":
+                !std::isfinite(t.kph())?"Waiting for speed":!std::isfinite(t.air())?"Waiting for air":
+                !std::isfinite(t.sample.pack.kw())?"Waiting for power":
+                FineGrid::band(t.kph()/1.609344)<0?"Outside speed band":"Recording";
+            fit(908,219,6,problem?amber:l.enabled&&!waiting?mint:white,428,desc);
+            text(910,270,2,dim,"5 mph   /   2\177C outside");
+            text(910,312,2,dim,"%.1f mi in detailed cells",t.climate.fine.total());
+            fit(910,355,2,dim,427,problem?"Check the saved setting on restart.":!l.enabled?"History stays available.":
+                !t.enabled()&&!t.automatic()?"Enable Car readings for new data.":"Saves locally as you drive.");
+            hintLine=waiting?"Waiting for the service.":l.enabled?"Press to pause learning.":"Press to learn and save.";
+            text(910,498,12,blue,t.service.attached&&t.manager.background?"Background service":"While Wayline is open");
+            break;
         }
         case Forget:
             text(910,231,6,white,"%.1f miles",t.climate.total());
@@ -283,8 +342,9 @@ void settings(State& t){
             hintLine=t.resetArmed?"Press again to clear. Back cancels.":"Press to review.";break;
     }
     rule(394);
+    if(t.managed(t.menu))hintLine="Choose app in Manager to edit here.";
     if(t.parkedSetting()&&!t.parkedEntry())hintLine="Park and wait for speed data.";
     fit(908,451,1,white,438,hintLine);
     if(!t.demo&&t.menu==Diagnostics)fit(908,496,12,blue,437,!t.granted()?"Check Manager grants and bridge 1.26":
-        t.automatic()&&t.service.attached?"For boot, enable Start with the car":t.service.attached&&t.service.alive?"Manager service connected":"Monitoring stops on exit");
+        t.service.attached&&!t.manager.background?"Manager background readings off":t.automatic()&&t.service.attached?"For boot, enable Start with the car":t.service.attached&&t.service.alive?"Manager service connected":"Monitoring stops on exit");
 }

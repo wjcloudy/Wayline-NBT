@@ -144,7 +144,7 @@ void history(const State& t){
     }
     if(!endX){
         screen.span(221,653,zero,0x051930,235);
-        centre(437,zero+7,2,dim,t.demo||t.enabled()?"Waiting for pack power":"OPTION to set up car readings");
+        centre(437,zero+7,2,dim,t.demo||t.enabled()?"Waiting for paired power":"OPTION to set up car readings");
     }
     cue(48,509,Control::Turn,"History");
     for(int i=0;i<3;++i){
@@ -234,6 +234,10 @@ void drive(const State& t){
     if(!t.demo&&std::isfinite(kw)){
         const double period=t.sessions.period(t.now);
         if(std::isfinite(period))text(-1344,163,12,blue,"%.2f s",period);
+    }else if(!t.demo){
+        const char* hint=t.diagText();
+        if(!strcmp(hint,"Reading"))hint="Waiting for power";
+        text(-1344,166,12,amber,"%s",hint);
     }
     const Moving m=t.tripTotals();
     if(charging){

@@ -1,24 +1,26 @@
-# Parked check for NBT 0.5.6 and Android 0.81
+# Parked check for NBT 0.5.7 and Android 0.82
 
 Start with [Drive.md](Drive.md). Fit the car package through Manager. Leave the OBD port empty. Keep the car parked. The desktop tests used simulated signals. Record only pass, fail and approximate timings. Do not publish pairing codes, vehicle identifiers or private routes.
 
 ## Native display
 
-1. Check Wayline is sequence 17 and Manager grants Car data, Diagnostics and Service on bridge 1.26. Remove competing diagnostic tools. Leave Phone battery off.
-2. On a new install wait for a fresh stationary speed signal. **OPTION → Car readings** should show On. A saved Off stays off. Changing the switch applies to later trips. The adjacent live state may still say Waiting while data arrives.
+1. Check Wayline is sequence 18 and Manager grants Car data, Diagnostics and Service on bridge 1.26. Remove competing diagnostic tools. Leave Phone battery off.
+2. On a new install wait for a fresh BMW speed signal. **OPTION → Car readings** should show On. A saved Off stays off. Changing the switch applies to later trips. The adjacent live state may still say Waiting while data arrives.
 3. Compare **Vehicle** with the BMW range and available charge. Press for tyres. In **OPTION → Data status** check ages for charge, power, cell temperatures and cell voltage. Missing tyres can be asleep. Do not treat missing readings as zeros.
 4. Check **Battery** for voltage, current, net power, cell spread and temperature. With the car already charging, compare a steady interval with **Charging**. Pack power and charger output differ. Confirm a lost reading leaves a gap. Do not expect an immediate target prediction.
-5. Turn, press, tilt and use BACK through MENU, the six shortcut groups, the Control guide and the current page. Test Minimise. If the actual drawing area becomes narrow, check the layout. When the host does not resize the surface use the Display option.
+5. Try Up from a chart, an edit and a postcode. Turn to each top tab. Down returns focus. Go left past Car to open All pages. Confirm Left and BACK each return one level, MENU opens All pages, and MENU there minimises. Hold OPTION for the guide. Check the Display option if Manager doesn't resize the drawing surface.
 6. Check **Diagnostics** separately while stationary. Read only. Avoid other readers. No automatic fault scan is part of local startup.
-7. In Manager enable **Start with the car**. At the next normal wake, check for the service before opening the app. Minimise and return. The service can keep collecting while Manager permits it. It can end when the car sleeps. A stale speed feed pauses collection until the next fresh stop.
+7. In Manager enable **Start with the car** and **Background car readings**. At the next normal wake, check for the service before opening the app. Minimise and return. The service can keep collecting while Manager permits it. It can end when the car sleeps. A stale speed feed pauses collection until a fresh heartbeat.
 8. To test persistence, switch Car readings Off, restart the app and service, and check Off remains. Set On again while stopped and repeat. With no Service grant expect foreground operation only. If the preference cannot be saved, check available storage before relying on it.
+9. Under Manager Settings try **drive**, **resume**, **auto** routing, Auto Drive and Charging on and Music off. Check the tab disappears. Set **app** to restore local choices. Inspect **Drive → OPTION → Power graph** for observed gaps and the reason. Note the page, rate and last sample age if it stalls.
+10. With [UK data](Maps.md) installed, check both dates under **Map files**. With a clear sky and no phone link, try **NAV → Nearby chargers → Navigate** at a nearby public site. Compare the route to the intended entrance, then **NAV → End guidance**. Check a BMW destination preview separately. Decline a preview and check that delayed replies do not change the page. No road test is required.
 
 ## Optional phone checks
 
-- Install **Wayline-Auto-0.81.apk** on the phone. Pair in **Settings → BMW iDrive** and check Files access. Confirm that no battery page is shared by default.
+- Install **Wayline-Auto-0.82.apk** on the phone. Pair in **Settings → BMW iDrive** and check Files access. Confirm that no battery page is shared by default.
 - Select **OPTION → Send car data** on the head unit and **Read from iDrive** on the phone. Verify battery and tyre readings agree. Disable sharing and confirm phone readings go away while native readings continue.
 - With sharing restored, choose **Keep battery widget live** on Android. Check the Stop notification. Choose each **Widget gauge** style and verify the updated panel on a host that offers a widget. It contains no wordmark, clock or car. Check a non-trip, a shared trip and a charging case independently.
-- Test **Send current route** with a public destination. Then try automatic transfer. Confirm the destination and route on **Journey**. New routing needs network access. [The UK map](Maps.md) is a separate import.
+- Start **iDrive navigation** on the phone and lock it. Test a charger again. Look for phone guidance. Check a preview, cancel, then accept. Stop the notification and retry with auto and the offline file. The separate **Send current route** and automatic transfer modes use phone guidance. Test with a public destination and verify the native route.
 - With BMW audio selected, check radio metadata and the optional YouTube Music link separately. Cancel the link when done. Revoke Android notification access if no longer needed.
 
 ## Optional Android Auto checks

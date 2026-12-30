@@ -35,10 +35,10 @@ with tempfile.TemporaryDirectory() as tmp:
         with bus,child,socket.socket(fileno=10) as channel,run(root,'--compact',demo=False,diag=channel) as d:
             assert not available(bus), "Cached speed snapshot cannot start a poll"
             report(root,launch*10+2,45)
-            assert not available(bus), "No initial reads until rest"
-            report(root,launch*10+3,0)
-            time.sleep(.7)
-            report(root,launch*10+4,0)
+            # A moving heartbeat is sufficient. Keep the speed nonzero
+            # across both switch presses, including an explicit re-enable.
+            time.sleep(.8)
+            report(root,launch*10+3,45)
             if launch:
                 assert not available(bus), "Explicit Off lost after foreground restart"
             else:
@@ -47,10 +47,12 @@ with tempfile.TemporaryDirectory() as tmp:
                 assert q[0]==1 and q[6]==0x22, q
             d.key('o')
             d.shot('compact-readings-'+str(launch))
-            report(root,launch*10+5,0)
+            report(root,launch*10+5,45)
             time.sleep(.65)
             d.push()
             preference(pref,launch==1)
-            if launch:assert available(bus,4)
+            if launch:
+                report(root,launch*10+6,45)
+                assert available(bus,4)
             d.key('o')
     print("PASS foreground-only Manager, first launch, cached speed, movement, persistent Off and re-enable")
