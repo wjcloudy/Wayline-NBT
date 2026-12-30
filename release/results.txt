@@ -1,92 +1,68 @@
-Wayline NBT 0.5.3 and Wayline Auto 0.78
-29 December 2026  |  Private parked-test builds  |  BMW i3 120 Ah
+Wayline for BMW i3   /   30 December 2026
+NBT 0.5.6, sequence 17, bridge 1.26   /   Android 0.81, versionCode 81
 
-Installation
-  For Manager bridge 1.26 use Full, sequence 12, with the built-in
-  service and optional read-only diagnostics. For bridge 1.23 use Core,
-  sequence 11, with standard iDrive data only. Choose one edition.
-  The phone reader is dev.wayline.autopreview, version code 78.
-  The separate dev.wayline.dhu replay cannot read the real car.
-  Use the checklist in docs/ParkedTest.md. Verify actual readings on BMW.
+This is a parked developer test. No live car, private phone pairing or
+Google Play submission was used in this verification.
 
-Regression checks
-  PASS  Parallel legs, confirmed pass-by, unknown speed at a stop,
-        location loss and recovery. Expired or out-of-order fixes
-        cannot advance guidance. Fresh stopped speed is required for
-        native text entry and starting data sharing. A stale signal
-        still permits shutting down sharing.
-  PASS  Direct pack values take priority over generic CDS. A conflicting
-        22% SME and 93% CDS case with no other trusted source loses its
-        forecast when SME drops out.
-        Separate verification, withdrawal, source recovery and a true
-        zero are covered. Verification is a user decision on each app.
-  PASS  Phone and NBT agreed on a 54.24-mile Android route with 67.3%
-        starting charge and a 34.11 kWh usable battery.
+Current artefacts and SHA-256
+5760e179744373c322a0e24710dda761d4300414b477c07f30d29bc4c8552257  wayline-0.5.6.nbt  65655401 bytes
+f1a93537ceacb25748c7e873a09d4b7d6fe695dcd18f752fa4a6e9aced78b03e  Wayline-Auto-0.81.apk  67958358 bytes
+14f00bf1ed03c694509233b15ab023a977bda66f55527784b0595b69232dc339  build/wayline.so
+3a716bf54f7f16bfcf7095ecf98b533b11b22c3dbee09845c753f55c4abbf318  APK signing certificate
+a1d73a8da1ea0186ea357f33c97a8be89c813b64030d3bd002bbeccd54cd6011  Wayline-UK-20261227.zip
 
-        Test input                         Energy           Arrival
-        8 C, trained, no forecast        16.636 kWh          18.53%
-        23 C, trained, no forecast       13.814 kWh          26.80%
-        23 C, trained, local forecast    15.210 kWh          22.71%
+NBT and service
+- PASS. The official verifier accepted the private NBT signature and
+  nbt_6.5_armv7 target. Module ABI 1.1. Manager 0.57.4 accepted the
+  requested grants and tolerated missing optional features. An absent
+  controller was refused. Manager 0.43.0 correctly rejected bridge 1.26.
+- PASS. GNU/Linux desktop simulator with Xvfb and software GL. Native
+  core, transfer, UI, local link and full UK index tests. Controller
+  transitions, BACK, minimisation, drive display, full and split screens,
+  24 junction examples at each width, i3 and i3s, arrow default, charge
+  history, temperature learning and permission changes were exercised.
+- PASS. Linux ARMv7 runner under QEMU submitted 84 frames and 25 extra
+  map draw calls on the national data set. The ARM service exchanged
+  data with the desktop viewer. This checks the ABI and draw submission,
+  not QNX graphics quality or actual vehicle performance.
+- PASS. Automatic startup at the first fresh stationary signal, no
+  automatic phone sharing, stale cached speed refused, local Off retained,
+  re-enable retained, a damaged setting left polling off. Desktop test
+  also checked foreground-only operation without the Service grant and
+  recovery from lost speed only after a new stationary reading.
+- PASS. Background distance and temperature learning with no active
+  viewer, charge history across viewer restart, 12 read-only diagnostic
+  identifiers, parked manual code scans, no ECU writes. The recorded
+  telemetry checks used 58 i3 cases, including nine unavailable pairs.
+- The latest emulated ECU run measured power pairs every 1.938 seconds
+  on Normal, 1.021 on Faster, 0.515 on Live and 1.927 away from Battery.
+  These are replay timings. Rendering frequency is independent.
 
-        The native comparison ran with and without a matching learned
-        history. Local climate estimates resume at profile expiry.
-        The 30.32 kWh and 3.1 mi/kWh example returned 9.60% for both
-        the dial and phone route without live energy sections.
-  PASS  The 44% start case shows a top-up to 80% and a low point below
-        reserve. With a day-old plan the stop stays visible. Its credit
-        and dwell expire at 15 minutes. The example shows 1% on arrival
-        with the top-up excluded.
-  PASS  Twelve simulated battery pages at a stationary position showed
-        41.1 kW and 15 mV on Android Auto without a running trip.
-        Motion, missing speed, power gaps and feed loss were exercised.
+Phone and local link
+- PASS. Android debug build, 88 tests in 7 suites. No errors, failures
+  or skips. Android lint had 0 errors and 7 warnings, comprising four
+  nested layout weights in RemoteViews and three dependency notices.
+- PASS. API 34 Robolectric and AndroidX test host. Six widget dimensions
+  across nine scenarios, three gauge designs, stale and missing data,
+  charge without target, controller actions, route handoff, parcel
+  transport, per-field expiry, service termination and revocation.
+- PASS. Dark phone layouts at 320x620, 360x740, 412x920 and 820x395,
+  search and voice fallback, BMW settings, pack details and charging.
+  These Playwright checks use simulated native responses.
+- PASS. Signature scheme v2, 4-byte alignment, application ID
+  dev.wayline.autopreview, same signing certificate as local 0.78.
+  An Android Auto host in a vehicle requires a trusted installation.
+- PASS. Local Manager test worker and Java client, unpaired refusal,
+  code match, seven signed test uploads and byte-exact map transfer,
+  reading expiry, revocation, Android to native trip and 300 energy
+  forecast comparisons. Local fixtures only.
+- PASS. 37,030 tiles, 8,013 charging sites and 1,748,497 GB postcodes.
+  Damaged map data and malformed transfer inputs were rejected.
 
-Builds, data and controls
-  PASS  68 Android JVM and Robolectric tests, zero skipped. Lint had no
-        findings. The separate SIM UI test and 8 mocked live launcher
-        tests passed. Both APKs verified. The debug app bundle passed
-        JAR verification with the same development signer as the live
-        APK and the previous 0.77 rotary APK.
-  PASS  300 Android energy-model comparisons, 4,004 native scenario
-        samples, 58 recorded 2021 i3 frames including unavailable data,
-        a one-hour constant outside temperature and heartbeat expiry.
-  PASS  Manager compatibility and signatures on Linux with 0.57.4,
-        0.57.2 and 0.43.0. The last accepted Core and declined Full.
-        ARM Linux runner via QEMU, 67 frames and 21 extra map draws in
-        this run. Fake GL and audio. ARM service with desktop viewer.
-  PASS  Linux UI and real controller message format. Two widths, saved
-        marker choice, side view, lane diagram, 3D and north up. Maximum
-        right-edge channel change excluding the divider was 0/255 at
-        1440 and 1/255 at 960. OpenGL ES and fallback samples differed
-        by at most 0.538/255 mean absolute error on the tested regions.
-  PASS  Offline gallery with 62 native images. Android Auto walkthrough
-        with 8 charger states and 8 map views at 6 browser widths. Phone
-        controls at 320, 360, 412 and 820 pixels. Physical controls and
-        the actual iDrive surface still need testing.
-  PASS  UK 20261227 data, 37,030 tiles, 5,681,012 road records across
-        zoom levels, 8,013 charger sites and 1,748,497 GB postcodes.
-        Rejected truncated, inconsistent or damaged imports.
-  PASS  Local Manager worker, six-digit pairing, 7 signed uploads and
-        byte comparisons including the national files. Companion expiry,
-        revocation, restart consent, 12 receiver keys and 6 wheel deltas.
-        With the viewer closed and a foreground receiver stand-in the
-        bench delivered 5 changing pages and 5 power samples. The optional
-        side-panel receiver test used synthetic inputs.
-
-Build fingerprints
-  Full NBT SHA-256
-  ed3d33c72fb2538c62b45c33c4d6dc7a448a07fb44271b242faf7d52ef849ee3
-  Core NBT SHA-256
-  6d27a8afb41f1f1d342f7d4f023ff167e5690a5426fb420270b1da75d79f8b16
-  Live APK SHA-256
-  6b5db01387a73893cce5195e7b50d8972df7138feaad85ff284f7d403ffa19b7
-  Android development certificate SHA-256
-  3a716bf54f7f16bfcf7095ecf98b533b11b22c3dbee09845c753f55c4abbf318
-
-Remaining car checks
-  The tests used simulation, recorded input and a loopback Manager.
-  No BMW, QNX firmware session, new handset projection, Play install,
-  wireless coexistence or live operator service was tested in this run.
-  The earlier Pixel DHU gallery is historical. Current 0.78 samples are
-  application renders. The host adds its own navigation panels. A real
-  receiver needs a trusted navigation-app install. Use your i3's own
-  instruments for the parked comparison.
+Outstanding hardware checks
+Verify boot after the BMW sleeps, actual speed cadence, ECU availability,
+wheel readings, sensor units, media source text and whether Manager keeps
+the service alive with the Android Auto receiver. The physical BMW panel,
+QNX, GPU performance, wireless coexistence, host widget placement and the
+current app's trusted projection have not been established by these tests.
+No safety or road-use approval is implied.

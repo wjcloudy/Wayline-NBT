@@ -24,10 +24,10 @@ DESKTOP = f"Wayline-{NATIVE}-Desktop-Source.zip"
 SCREENS = f"Wayline-{NATIVE}-Screens.zip"
 UK = "Wayline-UK-20261227.zip"
 PHONE = f"Wayline-{ANDROID}-Auto-debug"
+PHONE_DRIVE = f"phone/Wayline-Auto-{ANDROID}.apk"
 HTML = ROOT / f"Wayline-Auto-{ANDROID}.html"
 NATIVE_KITS = {
     f"Wayline-EVO-{NATIVE}.zip": f"wayline-{NATIVE}.nbt",
-    f"Wayline-EVO-{NATIVE}-Core.zip": f"wayline-{NATIVE}-core.nbt",
 }
 
 
@@ -63,40 +63,57 @@ def relative_links(archive, member, names):
         require(target in names, f"{archive.filename} has a broken link from {member} to {target}")
 
 
+STUDIO = ("i3-NOTICE.txt", "i3.wl3", "i3s.wl3", "cabin.wl3", "cabins.wl3")
+
+
+def native_assets_digest():
+    """Recreate Manager's USTAR order and permissions from the installed resources."""
+    base = Path("build/resources")
+    names = sorted((*STUDIO, "wayline.bin"))
+    require(sorted(p.name for p in base.iterdir()) == names, "Unexpected native resources")
+    for name in STUDIO:
+        require(sha_file(base / name) == sha_file(Path("assets") / name), "Stale studio file " + name)
+    icon = Path("build/icon.png").read_bytes()
+    digest = sha256()
+    class Sink:
+        def write(self, block):
+            digest.update(block)
+            return len(block)
+    # Stream all four model files instead of allocating an entire tar in memory.
+    with tarfile.open(fileobj=Sink(), mode="w|", format=tarfile.USTAR_FORMAT) as tar:
+        for path, data in (("nbt/icon.png", icon), ("nbt/name.txt", b"Wayline\n")):
+            info = tarfile.TarInfo(path)
+            info.mode, info.size = 0o644, len(data)
+            tar.addfile(info, BytesIO(data))
+        for name in names:
+            path = base / name
+            info = tarfile.TarInfo(name)
+            info.size = path.stat().st_size
+            info.mode = 0o755 if path.stat().st_mode & 0o100 else 0o644
+            with path.open("rb") as resource:
+                tar.addfile(info, resource)
+    return digest.hexdigest().encode()
+
+
 def verify_native_build():
     """Cross-check Manager's already verified manifests against this compilation."""
     makefile = Path("Makefile").read_text()
     binary = sha_file(Path("build/wayline.so"))
-    art = Path("build/resources/wayline.bin").read_bytes()
-    icon = Path("build/icon.png").read_bytes()
-    assets = set()
-    # Manager stores a canonical USTAR archive. WSL's mounted Windows tree
-    # can supply the owner execute bit even for a non-executable data file.
-    for mode in (0o644, 0o755):
-        archive = BytesIO()
-        with tarfile.open(fileobj=archive, mode="w", format=tarfile.USTAR_FORMAT) as tar:
-            for path, data, perm in (("nbt/icon.png", icon, 0o644), ("nbt/name.txt", b"Wayline\n", 0o644),
-                                     ("wayline.bin", art, mode)):
-                info = tarfile.TarInfo(path)
-                info.mode, info.size = perm, len(data)
-                tar.addfile(info, BytesIO(data))
-        assets.add(sha256(archive.getbuffer()).hexdigest())
+    assets = native_assets_digest()
     record = (ROOT / "results.txt").read_text(encoding="utf-8")
     require(sha_file(ROOT / (PHONE + ".apk")) in record, "Stale phone digest in test record")
     for file in NATIVE_KITS.values():
-        core = file.endswith("-core.nbt")
-        var = "CORE_SEQ" if core else "SEQ"
-        sequence = re.search(r"^" + var + r" := (\d+)$", makefile, re.MULTILINE)[1]
+        sequence = re.search(r"^SEQ := (\d+)$", makefile, re.MULTILINE)[1]
         raw = (ROOT / file).read_bytes()
         require(raw.startswith(b"NBTMGR2\n"), file)
         length = int.from_bytes(raw[8:12], "big")
         require(0 < length <= len(raw) - 24, "Bad manifest length " + file)
         header = raw[24:24 + length].splitlines()
         fields = dict(line.split(b"=", 1) for line in header if b"=" in line)
-        for k, v in {"app": "wayline", "version": NATIVE + ("-core" if core else ""), "sequence": sequence,
-                     "bridge": "1.23" if core else "1.26", "sha256": binary}.items():
+        for k, v in {"app": "wayline", "version": NATIVE, "sequence": sequence,
+                     "bridge": "1.26", "sha256": binary}.items():
             require(fields.get(k.encode()) == v.encode(), f"{file} does not match build {k}")
-        require(fields.get(b"assets_sha256") in {a.encode() for a in assets}, file + " artwork mismatch")
+        require(fields.get(b"assets_sha256") == assets, file + " artwork mismatch")
         require(sha256(raw).hexdigest() in record, "Stale native digest in test record")
     print("PASS native module, UI assets, versions and test record fingerprints", flush=True)
 
@@ -144,16 +161,17 @@ def verify_kit(name):
         if name == PARKED:
             full = f"wayline-{NATIVE}.nbt"
             install = {p for p in names if p.lower().endswith((".apk", ".aab", ".nbt", ".exe", ".pem"))}
-            require(install == {ROTARY, full, "wayline-public.pem"}, "Wrong installer in parked kit")
-            require(z.read(ROTARY) == (ROOT / (PHONE + ".apk")).read_bytes(), "Parked APK mismatch")
-            guide = Path("release/PARKED.html").read_text(encoding="utf-8")
-            guide = guide.replace('href="START.html"', 'href="NBT.html"').replace('href="../', 'href="')
-            guide = guide.replace('src="../', 'src="').replace('href="dhu/', 'href="')
-            require(guide == z.read("START.html").decode(), "Stale parked test guide")
-            with ZipFile(f"Wayline-EVO-{NATIVE}.zip") as native:
-                for member in native.namelist():
-                    parked = "NBT.html" if member == "START.html" else member
-                    require(native.read(member) == z.read(parked), "Inconsistent NBT kit " + member)
+            from archives import payload
+            require(install == {PHONE_DRIVE, full, "wayline-public.pem"}, "Wrong installers in parked kit")
+            inputs = [(ROOT / "PARKED.html", "START.html"), (ROOT / "START.html", "NBT.html"),
+                      (ROOT / (PHONE + ".apk"), PHONE_DRIVE), (ROOT / full, full),
+                      (ROOT / "wayline-public.pem", "wayline-public.pem"),
+                      (ROOT / "INSTALL.txt", "INSTALL.txt"), (ROOT / "results.txt", "results.txt"),
+                      (Path("docs/Drive.md"), "docs/Drive.md"), (Path("docs/Maps.md"), "docs/Maps.md")]
+            for source, member in inputs:
+                require(z.read(member) == payload(source, member), f"Stale parked kit file {member}")
+            for member in (PHONE_DRIVE, full):
+                require(sha256(z.read(member)).hexdigest() in z.read("INSTALL.txt").decode(), member)
         if name in (KIT, LIVE, PARKED):
             lines = z.read("SHA256SUMS.txt").decode().splitlines()
             require(len(lines) == len(names) - 1, name)
@@ -173,6 +191,10 @@ def verify_kit(name):
                 require(data.read_bytes() == z.read(f), f"Source mismatch {f}")
         if name == DESKTOP:
             for path in [Path("Makefile"), Path("build/resources/wayline.bin"), Path("build/wayline"),
+                         *(Path(p) / f for p in ("assets", "build/resources") for f in STUDIO),
+                         *Path("tools/studio").glob("*.py"), *Path("tools/studio").glob("*.cjs"),
+                         Path("assets/i3-markers.zip"), Path("assets/i3s-markers.zip"),
+                         Path("tools/studio/README.md"),
                          *Path("src").rglob("*")]:
                 if path.is_file():
                     require(z.read("Wayline-i3/" + path.as_posix()) == path.read_bytes(), "Stale " + str(path))

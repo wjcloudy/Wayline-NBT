@@ -38,7 +38,12 @@ void compact(const State& t){
         text(31,510,2,blue,t.remote.postal?(t.remote.suggestions.count?"Tilt right to choose a match.":"Keep typing. Spaces are automatic."):"Tilt up for numbers. Tilt down for a space.");return;
     }
     if(t.page==Options){
-        text(32,470,3,white,t.parkedSetting()&&!t.parkedEntry()?"Park to change this setting.":t.guideMenu()?"Press for the next page. Back to return.":t.editing?"Turn to adjust. Press to save.":"Turn to browse. Press to select.");
+        const char* action=t.parkedSetting()&&!t.parkedEntry()?"Park to change this setting.":t.guideMenu()?"Press for the next page. Back to return.":t.editing?"Turn to adjust. Press to save.":"Turn to browse. Press to select.";
+        if(t.roadSensors()&&t.menu==Diagnostics)action=t.fromPhone()?"Turn off Phone battery first.":
+            t.inputHelp?"Press or BACK to return.":!t.granted()||!t.car.connected?"Press for setup instructions.":
+            t.readingSwitch()?"Press to turn off for all trips.":!t.freshStop()?"Park and wait for speed data.":"Press to enable for all trips.";
+        if(t.roadSensors()&&t.menu==VerifyCDS)action="Press to go to Car readings.";
+        text(32,470,3,white,action);
         text(32,509,1,dim,!t.demo&&t.menu==ShareEV?(t.sharing()?"Sharing with all paired phones":"All paired phones   /   2 hours"):t.editing?"Tilt left to cancel.":"Tilt up or down for groups. BACK returns.");
         text(-915,497,2,blue,"%d / %d",t.menu+1,t.rows());return;
     }

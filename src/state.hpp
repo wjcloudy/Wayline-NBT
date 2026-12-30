@@ -325,6 +325,8 @@ struct State:Trip {
     uint32_t routeId=0;
     bool demo=false,editing=false,psi=false,side=false,offline=false,ccs=true;
     bool saveFailed=false,resetArmed=false,diagFailed=false;
+    bool localAuto=false,localWriteError=false;
+    uint64_t localSignal=0,localRetry=0;
     State(){station.scenario=Charging;station.seconds=station.duration()*.80;}
     bool separate()const{return page==Charge && scenario!=Charging && scenario!=Dropped;}
     Trip& active(){return separate()?station:*static_cast<Trip*>(this);}
@@ -404,7 +406,28 @@ struct State:Trip {
         return i;
     }
     bool granted()const{return service.attached?service.alive&&service.state.available:monitor.available();}
-    bool automatic()const{return service.attached&&service.alive&&service.state.automatic;}
+    bool automatic()const{return service.attached?service.alive&&service.state.automatic:localAuto;}
+    bool readSettingError()const{return service.attached?service.alive&&service.state.consentError:localWriteError;}
+    bool readingSwitch()const{return automatic()||nativeActive();}
+    bool freshStop()const{
+        return parkedEntry()&&car.heartbeat&&now>=car.heartbeat&&now-car.heartbeat<4000;
+    }
+    void pauseLocal(){
+        monitor.pause();sessions.pause();sessions.peaks.clear();moving.pause();climate.resetStep();
+        sample=Sample();diagFailed=false;localRetry=0;
+    }
+    void followLocalSignal(bool stopped){
+        // No Manager service. The viewer is the only poller. Do not join an
+        // ongoing phone session or restart on a stale stationary snapshot.
+        if(!localAuto||fromPhone())return;
+        if(std::isfinite(car.speed(now)))localSignal=now;
+        if(monitor.active()){
+            if(localSignal&&now-localSignal>15000)pauseLocal();
+        }else if(stopped&&car.speed(now)==0&&car.heartbeat==now&&now>=localRetry){
+            diagFailed=!monitor.start();
+            localRetry=diagFailed?now+5000:0;
+        }
+    }
     bool nativeActive()const{return service.attached?service.alive&&service.state.enabled:monitor.active();}
     bool fromPhone()const{return service.attached?service.alive&&service.state.phoneMode==2:relay.active(now);}
     unsigned shareMinutes()const{
@@ -419,7 +442,8 @@ struct State:Trip {
         if(service.awaiting)return "Updating";
         using D=nbt::app::Diag;
         if(fromPhone())return sample.any?"Phone OBD":"Waiting for phone";
-        if(!granted())return "Setup needed";
+        if(!granted()||!car.connected)return "Setup needed";
+        if(readSettingError())return "Check settings";
         if(diagFailed)return "Cannot start";
         if(!enabled())return automatic()?"Waiting for stop":"Off";
         if(status==D::kBusy)return "Gateway busy";
@@ -477,7 +501,11 @@ struct State:Trip {
                 service.init(storage);
                 if(bridge::read(storage,"resume.wlb",resume))bridge::clear(storage,"resume.wlb");
             }
-            else monitor.init();
+            else {
+                monitor.init();
+                localAuto=monitor.available()&&car.connected&&roadSensors()&&
+                    bridge::localReadDefault(storage,localWriteError);
+            }
             if(!background&&phone.init())board.show(phone,Request());
             climate.load(storage);
             uint8_t prefs[12]={};
@@ -586,7 +614,11 @@ struct State:Trip {
         }else{
             book.utc=utcNow();
             if(now>=nextScan)scan();
-            if(car.connected&&now>=nextRead){car.poll(cds,now);nextRead=now+500;}
+            if(car.connected&&now>=nextRead){
+                bool stopped=car.speed(now)==0;
+                car.poll(cds,now);nextRead=now+500;
+                if(!service.attached)followLocalSignal(stopped);
+            }
             if(car.connected&&roadSensors()&&now>=nextInputs){
                 car.inputs.read(cds,now);
                 nextInputs=now+((page==Drive||carView.open)&&!directory?185:500);
@@ -1149,11 +1181,8 @@ struct State:Trip {
                 else beginEdit();
             }else if(menu==VerifyCDS){
                 if(roadSensors()){
-                    if(!service.attached||!service.alive||service.awaiting)return;
-                    if(automatic()){resetArmed=false;service.send(bridge::Disable);return;}
-                    if(!parkedEntry()||!granted()||fromPhone()){resetArmed=false;return;}
-                    if(!resetArmed){resetArmed=true;return;}
-                    resetArmed=false;service.send(bridge::LearnOnStart);return;
+                    // Data status is informational. Opening it must not change consent.
+                    resetArmed=false;menu=Diagnostics;return;
                 }
                 if(verifiedCDS){verifiedCDS=false;resetArmed=false;persist();return;}
                 if(!parkedEntry()||!std::isfinite(car.value(Car::Reported,now))){resetArmed=false;return;}
@@ -1173,17 +1202,24 @@ struct State:Trip {
                     relay.stop();sessions.pause();sessions.peaks.clear();moving.pause();climate.resetStep();sample=Sample();
                 }else relay.allow(now,book.utc);
             }else if(menu==Diagnostics){
-                if(automatic()){
-                    if(!service.awaiting)service.send(bridge::Disable);
-                    return;
-                }
-                if(!granted()&&!fromPhone()){inputHelp=!inputHelp;return;}
-                if(fromPhone()||(!enabled()&&!parkedEntry()))return;
+                if(fromPhone()||service.awaiting)return;
+                bool stop=readingSwitch();
+                if(!stop&&(!granted()||!car.connected)){inputHelp=!inputHelp;return;}
+                if(!stop&&!(roadSensors()?freshStop():parkedEntry()))return;
                 if(service.attached){
-                    if(granted()&&!service.awaiting)service.send(enabled()?bridge::Disable:bridge::Enable);
-                }else if(monitor.active()){
-                    monitor.pause();sessions.pause();sessions.peaks.clear();moving.pause();climate.resetStep();diagFailed=false;
-                }else if(monitor.available())diagFailed=!monitor.start();
+                    service.send(stop?bridge::Disable:bridge::Enable);
+                }else if(stop){
+                    localAuto=false;pauseLocal();
+                    if(roadSensors())localWriteError=!bridge::saveLocalReads(storage,false);
+                }else{
+                    if(roadSensors()){
+                        localWriteError=!bridge::saveLocalReads(storage,true);
+                        if(localWriteError)return;
+                        localAuto=true;localSignal=now;
+                    }
+                    diagFailed=!monitor.start();
+                    localRetry=diagFailed?now+5000:0;
+                }
             }else if(menu==MapFiles){
                 packs(true);nextScan=0;
             }else if(menu==Forget){

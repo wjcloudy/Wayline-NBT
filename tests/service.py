@@ -138,10 +138,12 @@ with tempfile.TemporaryDirectory() as d:
         time.sleep(.65)
         assert 'Wayline EV1' not in latest() and not enabled() and not packets
         moving=False
-        time.sleep(1.1)
-        for _ in range(9):key('Right')
-        key('Return')
+        # No press on Car readings. Start on a fresh stationary heartbeat.
         wait_for(enabled)
+        assert not (store/'learn-local.wlb').exists() and 'Wayline EV1' not in latest()
+        print('PASS first launch starts local BMW reads at rest, no phone sharing')
+        for _ in range(9):key('Right')
+        time.sleep(.3)
         moving=True
         wait_for(lambda:len(set(packets))>=11)
         wait_for(lambda:packets.count(0xdd69)>=2)
@@ -331,22 +333,19 @@ with tempfile.TemporaryDirectory() as d:
         n=len(packets)
         server=start_server()
         app=viewer()
-        time.sleep(1)
-        assert not enabled() and len(packets)==n and "Wayline EV1" not in latest()
-        print("PASS default restart needs consent. Only explicit i3 reads and manual fault scans accepted")
-        # Auto learning is a separate opt-in on the head unit. The first
-        # press is a review. Restart with no viewer and an old speed file.
-        def auto_row():
+        wait_for(enabled)
+        wait_for(lambda:len(packets)>n)
+        assert 'Wayline EV1' not in latest()
+        print("PASS On persisted across a Manager restart without enabling phone sharing")
+        def status_row():
             for k in ('o','Down','Down','Down'):key(k)
             time.sleep(.35)
-        auto_row()
-        key('Return');capture('auto-review')
-        assert not enabled() and not (store/'learn-local.wlb').exists()
-        key('BackSpace');key('Return')
-        time.sleep(.3)
-        assert not enabled()
+        status_row()
+        wait_for(lambda:len(packets)>n+10,10)
+        capture('data-status')
         key('Return')
-        wait_for(enabled)
+        time.sleep(.5)
+        assert enabled()
         capture('auto-on')
         assert (store/'learn-local.wlb').exists()
         close(app)
@@ -374,14 +373,22 @@ with tempfile.TemporaryDirectory() as d:
             n=len(packets)
             time.sleep(3)
             assert len(packets)==n
+            moving=True
             freeze_speed=False
+            time.sleep(2.5)
+            assert len(packets)==n, 'do not re-start after speed loss while moving'
+            moving=False
             wait_for(lambda:len(packets)>n)
-            print("PASS automatic monitoring pauses after losing the BMW speed feed")
+            print("PASS speed loss pauses automatic reads until a fresh stationary signal")
         app=viewer()
         wait_for(enabled)
-        auto_row()
+        status_row()
+        key('Return')  # Data status jumps to the single Car readings switch
+        time.sleep(.4)
+        assert enabled()
         key('Return')
         wait_for(lambda:not enabled())
+        capture('readings-off')
         close(app)
         server.terminate()
         assert server.wait(4)==0
@@ -389,10 +396,18 @@ with tempfile.TemporaryDirectory() as d:
         server=start_server()
         time.sleep(3)
         assert len(packets)==n and 'Wayline EV1' not in latest()
+        server.terminate()
+        assert server.wait(4)==0
+        # A malformed saved Off must not fall back to the missing-file default.
+        (store/'learn-local.wlb').write_bytes(b'WLB2')
+        server=start_server()
+        time.sleep(2.5)
+        assert server.poll() is None and len(packets)==n and 'Wayline EV1' not in latest()
+        print("PASS saved Off and damaged preference both prevent background reads")
         assert not problems,problems
         assert set(packets)=={0xd111,0xd10d,0xdcdd,0xddbc,0xdd68,0xdd69,0xddc0,0xddbf,0xdc98,0xdc99,0xdc9a,0xdc9b}
         if arm:print("PASS ARM service and x86 desktop viewer")
-        print("PASS consent revoked across restart, 12 read-only identifiers, no writes")
+        print("PASS 12 read-only identifiers, manual diagnostic scans only, no writes")
     finally:
         stop.set()
         for p in (app,server):

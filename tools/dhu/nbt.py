@@ -154,12 +154,12 @@ def run(root):
         sp.check_call(["xdotool", "windowfocus", wid])
         wait_until(lambda: (root/"data/readings.wlb").exists())
         time.sleep(1.05)
-        # Only the synthetic, parked SDK screen receives these keys.
-        key("o")
-        key("Return")
+        # New native installs start polling when stopped. Pressing the first
+        # row here would switch that off. Explicitly opt in to SIM sharing only.
         wait_until(lambda: len(requested) >= 11)
-        for _ in range(3):
-            key("Up")
+        key("o")
+        for _ in range(9):
+            key("Left")
         key("Return")
         wait_until(lambda: " S 250 " in data() and "Wayline TY1 " in data())
         print("Wayline service active. Simulated battery data is available.", flush=True)

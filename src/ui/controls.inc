@@ -110,8 +110,8 @@ struct Actions {
                 m==Reserve||m==Target||m==RouteSlot||m==Ambient||m==Layout||m==TyreUnits);
             turn=t.editing?"Adjust value":"Choose setting";
             push=t.guideMenu()?"Next help page":t.editing?"Save":t.resetArmed?"Confirm":editable?"Edit":
-                t.demo?"Select":m==Diagnostics?t.enabled()?"Stop readings":t.granted()?"Start readings":"Setup help":
-                m==VerifyCDS?t.automatic()?"Turn off":"Review start":
+                t.demo?"Select":m==Diagnostics?t.fromPhone()?"Phone active":t.readingSwitch()?"Turn off":t.granted()&&t.car.connected?"Turn on":"Setup help":
+                m==VerifyCDS?t.roadSensors()?"Car readings":"Verify level":
                 m==ShareEV?t.sharing()?"Stop sharing":"Share EV data":
                 m==PhoneBattery?t.fromPhone()?"Stop receiving":"Allow phone":
                 m==Forget?"Review reset":"Reload";

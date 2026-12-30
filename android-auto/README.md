@@ -1,8 +1,8 @@
-# Wayline Auto 0.78
+# Wayline Auto 0.81
 
 Private parked developer build for a UK BMW i3 120 Ah. Includes the phone planner, Android Auto navigation, charger search, a battery widget and an optional NBT Manager Companion link. Package `dev.wayline.autopreview` installs separately from the earlier Wayline phone app. Map storage, paired key and favourites are separate too.
 
-The native Wayline 0.5.3 app runs on the head unit. Select **Send car data** there. In the phone app, pair in **Settings → BMW iDrive** and enable **Read from iDrive**. The Android build contains no Bluetooth diagnostic reader. See docs/AndroidAuto.md in the kit or the complete checkout for permissions, clocks and receiver setup.
+This is also the companion for native Wayline 0.5.6. On the head unit check **OPTION → Car readings** (automatic unless switched off), then choose **Send car data**. In the phone app, pair in **Settings → BMW iDrive** and enable **Read from iDrive**. The APK can show car readings and send destinations or updates without projection. See [the guide](../docs/Drive.md) and [network boundaries](NETWORKS.md).
 
 ## Build locally
 
@@ -34,6 +34,7 @@ A real receiver needs [a trusted install for this app category](https://develope
 - HeadUnitFeed shares the poller between the phone, navigation service and projected session. HuReading checks provenance tags, format, units, field ages and page timestamps. A generic CDS percentage requires manual verification. Losing the feed removes battery forecasts.
 - Drive handles navigation, energy use and charging decisions. AutoStops exposes CCS lists, reserve checks and explicit edits. Destination changes, traffic and operator reports depend on the phone network. Unknown availability remains distinct from a reported zero.
 - AutoPack and AutoTiles read the bundled UK overview, sample corridor detail and GB postcodes. A verified national update can replace these locally. Keep wlv, wlc and wlx files uncompressed inside APKs. Map credits are in app/src/main/assets/offline/credits.txt. The companion native source kit contains the processing tools.
-- The optional Android widget is a separate time-stamped view. It needs a compatible widget host. Opening Google Maps hands off a destination. There is no projected overlay or injection of vehicle data into Maps.
+- The Android widget shares the same read-only feed. The phone controls its gauge style. The host chooses placement. A two-hour, user-started foreground service can maintain the link when Maps is visible. Google Maps does not return an active route. Arrival predictions use a matched, deliberately shared stop and Wayline's route. A stale or unmatched leg clears the estimate.
+- On a real Android Auto host this navigation app needs a [trusted install](https://developer.android.com/training/cars/testing). For local tests use the normal debug APK with a desktop head unit. The privately signed NBT package uses a separate key.
 
 Keep tests parked. Neither the car's data channels nor simultaneous wireless projection and local phone access have been proven on this i3.

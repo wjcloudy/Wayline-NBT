@@ -10,7 +10,7 @@ def reference_files():
     from capture_auto import DATA, IMAGES, NATIVE
     release = Path("release")
     guides = [Path("docs") / f"{name}.md"
-              for name in ("Setup", "Maps", "Compatibility", "Testing", "Artwork", "AndroidAuto",
+              for name in ("Drive", "Setup", "Maps", "Compatibility", "Testing", "Artwork", "AndroidAuto",
                            "ParkedTest", "DesktopHeadUnit", "Receiver", "Hybrid", "NavigationMarker")]
     guides += [Path(f"docs/architecture/wayline-{n}.png") for n in range(1, 8)]
     guides += [Path("output/pdf/Wayline-i3-architecture.pdf")]

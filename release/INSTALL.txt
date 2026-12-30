@@ -1,149 +1,59 @@
-Wayline 0.5.3  |  BMW i3  |  NBT EVO  |  Private developer build
-Parked testing only
+Wayline 0.5.6   /   BMW i3 NBT EVO   /   Wayline Auto 0.81
+Private parked test. No firmware is included.
 
-Start here
+If NBT Manager is installed
+1. On the parked i3 open Media/Radio > App Manager. Check that the Manager
+   accepts bridge 1.26. Version 0.57.4 accepted the package in local tests.
+   Version 0.43.0 cannot grant it. Never override a refusal.
+2. Use the paired NBT Manager phone app. More > Downloads > Add file,
+   select wayline-0.5.6.nbt, check version and permissions and install.
+   This is one signed package including the optional background service.
+   The version sequence is 17. The private signing key stays off the phone.
+3. A new developer key, if needed, is added under Car > Developer keys.
+   Only import wayline-public.pem. Compare both devices with the expected
+   fingerprint aac9 9184 8083 eb97. Stop on a mismatch.
+4. Grant Car data and Diagnostics for the i3 battery and tyres. Stop other
+   diagnostic tools first. Service allows background operation. Enable
+   Start with the car in Manager for automatic startup on later trips.
+   Files allows route and map transfer. Companion enables the phone link.
+   MOST receive is optional for available radio information.
+5. OPTION > Car readings is On by default. Do not press when already On.
+   An earlier saved Off is retained. Wait for a fresh, stationary speed
+   signal. Check OPTION > Data status and compare the values with BMW.
+   Press Car readings to change the saved preference for all trips.
+   Local collection has no two-hour timeout. Phone sharing stays off.
+6. To return to Manager choose MENU > Minimise. To troubleshoot, stop
+   phone sharing, turn Car readings Off and disable automatic startup.
+   Preserve local files before uninstalling. Do not force a downgrade.
+   No developer build is a substitute for the vehicle instruments.
 
-With Foundry installed, open START.html or docs/ParkedTest.md. Full
-includes the background service. No other service package is needed.
-Open Wayline > OPTION > Diagnostics. Compare battery readings with BMW.
-Keep Phone battery off. Check for Background / Until service stops.
-MENU leaves the service running if granted. Check the App Manager row.
-To verify the phone link use Send car data on trusted car Wi-Fi, then
-NBT Manager > Car > Wayline > Phone page. The timestamp after Wayline EV1
-should advance. S is direct pack charge, C is generic and X is unknown.
-All approved Manager phones with Companion access can read these values.
-Stop sharing and Diagnostics when finished. See the checklist for details.
+Phone companion
+Install phone/Wayline-Auto-0.81.apk on the phone only. It includes the
+planner, dashboard widget, charger finder and Android Auto navigation.
+On the phone open Settings > BMW iDrive, pair with the car and check
+Files access. Plan a destination and choose Send current route.
+To view the car on the phone choose Send car data in native Wayline and
+Read from iDrive on the phone. This permits paired Manager phones with
+Companion access to see data for up to two hours on the local network.
+Keep Phone battery off. Use trusted car Wi-Fi only. The link is not
+encrypted. Disable sharing when finished. No plug-in reader is needed.
 
-Park the i3 and open Media/Radio in iDrive. If App Manager is in the
-list and already paired, skip to Choose your package below. These
-instructions are for NBT EVO on iDrive 6. The desktop demo and the
-Android app cannot install a .nbt on a stock head unit.
+A local APK is sufficient for the phone or desktop tests. Projection of
+this navigation app on a real receiver requires a trusted installation.
+See https://developer.android.com/training/cars/testing
+A host decides whether to support a battery widget alongside navigation.
 
-First installation of NBT Manager
+Keep the separate Wayline-UK-20261227.zip intact. Use Files in Manager
+or BMW iDrive > Send maps, chargers or postcodes on the paired phone.
+OPTION > Map files reloads the local map. Read docs/Drive.md for details.
 
-1. Read https://nbtfoundry.github.io/install.html and check your car at
-   https://nbtfoundry.github.io/compatibility.html
-   This changes head unit software and may require professional recovery.
-   Use a stable 12 V supply as recommended by the project. Keep the car
-   parked and out of drive-ready mode. Do not run an update if power,
-   compatibility or your ability to recover the unit is uncertain.
-2. Use an ENET cable from the car's OBD port to Ethernet on your laptop.
-   A Bluetooth OBD reader is unsuitable for this. Use the current
-   Windows x64 installer and compare its SHA-256 with the release list.
-   https://github.com/NBTFoundry/installer/releases
-   Follow current release notes and avoid obsolete offline methods.
-3. With iDrive started, choose Connect. Leave Beta releases off for
-   stable Manager. Review the compatibility, coding and access checks.
-   Stop on a failed check. Do not use the old Code for apps button.
-   If supported and you accept the risks, follow the official installer
-   prompts and allow the requested iDrive restart.
-4. On the phone install the NBT Manager app from Google Play.
-   https://play.google.com/store/apps/details?id=org.nbtfoundry.manager
-   In iDrive open Media/Radio > App Manager > Settings > Pairing >
-   Add Phone > Wi-Fi. On the phone use Pair a car, scan the displayed
-   code and compare both six-digit numbers before approving. If Wi-Fi
-   is unavailable, the official guide also covers USB pairing for
-   Manager. The separate Wayline Android link requires Wi-Fi.
+If Foundry is absent, check the installation and recovery prerequisites
+at https://nbtfoundry.github.io/compatibility.html before taking action.
+Changing head unit software carries risk. Do not alter car firmware for
+a phone or desktop test.
 
-Choose your package
-
-Check the NBT Manager version on the phone's Car tab. Both editions
-target nbt_6.5_armv7 and include the same map, arrow setting and
-controller interface. Install one edition.
-
-* Core, wayline-0.5.3-core.nbt, sequence 11, uses bridge 1.23. Choose it
-  for Manager 0.43.0. It can use standard iDrive data with the
-  temporary phone feed. It requests no native diagnostic access.
-* Full, wayline-0.5.3.nbt, sequence 12, uses bridge 1.26. Choose it only
-  on a compatible Manager such as the stable 0.57.4 release.
-  It can request read-only native diagnostics and leave favourites with BMW.
-
-Check the Manager compatibility result on your own unit. Map release
-and car model year alone do not establish compatibility. Core and Full
-share an application identity. Core to Full is an update. After Full,
-Manager may refuse Core as a downgrade. Never bypass that check.
-
-Read the enclosed docs/Compatibility.md before proceeding. Do not
-override signature checks or compatibility refusals. The package has
-passed desktop and Linux ARM tests. The BMW QNX firmware, real display,
-vehicle signals and phone have yet to be tested together.
-
-Install while parked
-
-1. Keep App Manager open in iDrive. Extract the EVO ZIP and copy its
-   .nbt file and wayline-public.pem to your phone's Downloads folder.
-   The separate Wayline Android app is optional for maps and routes.
-2. In NBT Manager on the phone, open Car > Developer keys. Look in
-   Tools or Manage, depending on the version. Read keys from the car.
-   If absent, choose Pick a key file > wayline-public.pem > Send to
-   the car. Trust allows the key holder to sign other developer apps.
-   Approve only if both devices show the fingerprint below.
-
-       aac9 9184 8083 eb97
-
-   Cancel on any mismatch. Never import a private signing key.
-3. Open More > Downloads > Add file and pick the extracted .nbt file.
-   Choose Install for Wayline. Check the app name, version, developer
-   and permissions before confirming on iDrive. Wait for success.
-4. Open Media/Radio > App Manager > Wayline. It starts on Vehicle.
-   Missing signals show dashes. No demo data is generated by the module.
-   Compare the range, charge and temperature with the BMW instruments.
-5. For offline maps, import the separate Wayline-UK-20261227.zip into
-   Wayline's Files via NBT Manager, USB or the companion. See docs/Maps.md.
-   Use Settings > Map files to check the counts or reload.
-6. Open docs/Setup.md for the Android link, destinations and sensor tests.
-   The optional Wayline Android APK runs on your phone. Do not put it
-   in the car or select it as an NBT package. Keep native diagnostics
-   off if another diagnostic reader is connected.
-   Never test text entry or experimental guidance while driving.
-
-Wayline Auto on the phone
-
-Read docs/AndroidAuto.md for setup and Google Play test requirements.
-The debug APK runs on the phone. Android Auto also needs a compatible
-receiver. Pair this phone app separately. In native Wayline leave Phone
-battery off. With Full, allow Diagnostics if supported. Select Send car
-data. On the phone select BMW iDrive > Read from iDrive. Keep the setup
-parked. All authorised Manager phones with Companion access can see
-available readings for up to two hours. Use only trusted car Wi-Fi.
-Requests are signed. Responses travel over unencrypted HTTP.
-
-Park first. New sharing, diagnostic consent and typing need a current
-zero speed. A missing or expired reading blocks those actions. You can
-still turn off sharing. Check the countdown in Settings.
-
-Prefer SME. If only CDS appears, check against the dashboard at several
-charge levels. Only if the percentage matches, confirm BMW CDS level
-twice in native Settings. On Android verify the percentage separately.
-Press again on iDrive to withdraw the NBT setting.
-
-Map marker
-
-The arrow is the default on a new install. Both apps also offer the same
-high-angle i3. Open Journey or Overview and press OPTION. Map marker
-is preselected.
-Press, turn to Arrow or BMW i3 and press to save. BACK cancels an
-unconfirmed edit. Press BACK again to return. Settings > How to use
-includes the other controls. MENU leaves the display. The Manager
-service may continue until explicitly stopped.
-
-Stop and remove
-
-Stop Send car data and Diagnostics in Settings. Stop transfers and controls
-on Android. Use the paired Manager to stop Wayline, review logs, delete
-personal route and search files, then uninstall if required. Remove the
-phone pairing named Wayline Auto separately and use Forget this car
-on the phone. If no other apps use the developer key, remove trust when
-finished. Uninstalling the app and removing personal files are separate
-actions. Keep a backup before changing versions.
-
-Integrity
-
-SHA-256 of wayline-0.5.3-core.nbt
-6d27a8afb41f1f1d342f7d4f023ff167e5690a5426fb420270b1da75d79f8b16
-SHA-256 of wayline-0.5.3.nbt
-ed3d33c72fb2538c62b45c33c4d6dc7a448a07fb44271b242faf7d52ef849ee3
-SHA-256 of the DER public key
-aac991848083eb978e957c8964a44aea0a13569039e07f48cea303796c622595
-
-See docs/Maps.md and licences/ for credits and redistribution terms.
+SHA-256
+5760e179744373c322a0e24710dda761d4300414b477c07f30d29bc4c8552257  wayline-0.5.6.nbt
+f1a93537ceacb25748c7e873a09d4b7d6fe695dcd18f752fa4a6e9aced78b03e  phone/Wayline-Auto-0.81.apk
+aac991848083eb978e957c8964a44aea0a13569039e07f48cea303796c622595  NBT public key DER
+54565e4171bea0d565a6395970ce6091d4d59f00dcd5174b0ebfb29fa4305f63  wayline-public.pem

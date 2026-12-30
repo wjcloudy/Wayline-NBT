@@ -25,7 +25,9 @@ Vehicle|BMW i3 / NBT EVO
 --property
 Mode|Parked preview
 --text
-Optional i3 trip learning, pack, tyre, cluster and door readings. Read-only fault scans. Parked testing only.
+With Manager access, local i3 readings start when stationary. Turning them off is remembered.
+--text
+Parked testing only. Manual read-only fault scans. Keep other diagnostic tools disconnected.
 --text
 UK offline maps, paired phone routes and receive-only radio text and controller counts. No vehicle commands.
 --text

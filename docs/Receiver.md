@@ -41,11 +41,11 @@ Checked the [0.12.1 release](https://github.com/NBTFoundry/nf-android-auto/relea
 
 ## Sharing BMW data without an OBD adapter
 
-1. Follow the [parked test](ParkedTest.md). Full 0.5.3 uses Manager bridge 1.26 for its optional read-only battery and tyre channels. Core 0.5.3 uses 1.23 and lacks these channels. BMW may supply basic range and outside air on both. Availability depends on the car.
-2. In native Wayline, choose **OPTION → Diagnostics** on Full, then **OPTION → Send car data**. Leave **Phone battery** off. It sends data the other way. Check the displayed charge against BMW. Use the generic CDS percentage only after independently verifying it. The temporary sharing grant applies to all approved Manager phones that can read this page and lasts up to two hours.
-3. Leave the viewer with MENU and keep the [Manager service](https://github.com/NBTFoundry/manager/blob/v0.57.4/docs/service-bridge.md) running. Open Foundry Android Auto. Connect the phone to the same car network as projection. In Wayline Auto settings, open **BMW iDrive**, pair using the matching code in Manager and select **Read from iDrive**. Phone precise location and an accurate clock are required.
+1. Follow the [parked test](ParkedTest.md). Wayline 0.5.6 uses Manager bridge 1.26 for the service and read-only diagnostics. No dongle is required.
+2. In native Wayline check **OPTION → Car readings**. With the grants in place it starts automatically at a fresh stop. Choose **OPTION → Send car data** separately. Leave **Phone battery** off.
+3. Use **MENU → Minimise**. Keep the [Manager service](https://github.com/NBTFoundry/manager/blob/v0.57.4/docs/service-bridge.md) running. Select the receiver in Manager, then open **Wayline Auto** in the Android Auto launcher on a trusted installation. For the widget session use **Keep battery widget live** on the paired phone.
 4. Check the live source and timestamps, then reopen the battery page during projection. With consent off or a lost link, live predictions must disappear. The phone discards expired Companion readings within seven seconds of the car timestamp. It can still browse charger locations and give directions.
-5. Stop sharing and diagnostics in native Wayline when finished. Consent is required again after a service restart. No part of this test writes to an ECU.
+5. Stop phone sharing when finished. It always ends on a service restart or after two hours. Local readings have a separate switch. Off persists between trips.
 
 The paired phone reads [Manager Companion](https://github.com/NBTFoundry/manager/blob/v0.57.4/docs/companion-bridge.md) via signed requests to the selected car endpoint, `172.16.222.1:8080` on Wi-Fi Direct or `172.16.224.1:8080` on the car hotspot. Wayline checks the paired Wi-Fi identity and network before each local request. It does not switch the projection network or bind general phone traffic to the car. USB projection alone does not deliver the feed. Keep the local connection on a trusted private car network. See [Manager's Wi-Fi notes and open car test](https://github.com/NBTFoundry/manager/blob/v0.57.4/docs/android-auto-wifi.md).
 

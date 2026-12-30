@@ -1,36 +1,25 @@
-# The i3 head unit and the surrounding projects
+# NBT EVO compatibility and vehicle data
 
-Checked on 29 December 2026. The photograph shows Europe EVO map data and an NBTevo_P software line. That identifies an EVO family unit. A navigation database marked 2018-3 does not tell us which individual bridge features are supported, the exact firmware backup needed or whether every data field is present. The display target of 1440 × 540 is a design assumption until verified on the car.
+For **Wayline 0.5.6** use a Manager that grants bridge **1.26**. Package sequence 17 is a single update with the same Wayline identity. The [0.57.4 verifier](https://github.com/NBTFoundry/manager/releases/tag/v0.57.4) accepted the signed app and capability requests locally. Manager [0.43.0](https://github.com/NBTFoundry/manager/releases/tag/v0.43.0) only provides bridge 1.23 and correctly refused this build. Prior Core and Full choices belong to [0.5.3](https://github.com/wjcloudy/Wayline-NBT/tree/v0.5.3). The map release, NBTevo_P software line and model year do not by themselves establish compatibility.
 
-## Choose the Manager build first
-
-[Manager 0.57.4](https://github.com/NBTFoundry/manager/releases/tag/v0.57.4) is now the stable release. We also checked the package grants in [0.43.0](https://github.com/NBTFoundry/manager/releases/tag/v0.43.0) and [0.57.2](https://github.com/NBTFoundry/manager/releases/tag/v0.57.2). The Manager version, app bridge number, runner ABI and BMW software line are independent.
-
-| Wayline kit | Required bridge | 0.43.0 | 0.57.2 and 0.57.4 |
-| --- | --- | --- | --- |
-| Core · sequence 11 | 1.23 | Manager grant checks passed | Manager grant checks passed |
-| Full · sequence 12 | 1.26 | Correctly refused | Manager grant checks passed |
-
-Both use the same signed application identity and ARM module. The Core manifest excludes diagnostic access. Full also declares the optional number-keys capability to let iDrive keep its favourites. Both require the controller, show and runner capabilities. Manager grants the rest according to the unit and installation. The build checks the signature, app identity, processor and Manager grant rules separately. These checks cannot establish hardware support.
-
-**Why two packages?** The [0.43 runner's SDK](https://github.com/NBTFoundry/sdk/blob/1f5d80e9dbb338fc4f04b935178fa97714adef05/module/sdk/diag_module.cpp) lacks a working diagnostic transport for this kind of application. The [diagnostic bridge](https://github.com/NBTFoundry/manager/blob/v0.57.2/docs/diag-bridge.md#wire) and [newer SDK](https://github.com/NBTFoundry/sdk/blob/cc79fbdf0afd2ec16b7bcc3ea38d1556feef0e24/docs/native-apps.md) document runner support with 1.26. Use Core if limited to the older bridge. The earlier Android 0.76 [phone OBD option](Setup.md#use-a-phone-obd-reader-with-either-edition) can supply battery data to either package. Full is the route to testing direct head unit reads without a phone adapter. A newer Manager is unnecessary for the arrow or offline map.
+Open [Drive.md](Drive.md) for the current installation and defaults. Show, controller and runner are mandatory. The signed manifest requests optional status, files, car-data, diag, companion, service, number-keys and receive-only MOST. Missing access limits the affected features. The app asks for no diagnostic writes, ECU control or fault clearing.
 
 ## What the car may supply
 
-The [car-data catalogue](https://github.com/NBTFoundry/manager/blob/main/docs/car-data-properties.tsv) lists possible signals. Wayline subscribes to ten. Its reader rejects invalid ranges and stale values. Some signals only change when the physical reading changes.
+The [Manager signal catalogue](https://github.com/NBTFoundry/manager/blob/main/docs/car-data-properties.tsv) is a list of possibilities. This package subscribes to ten signals. The presence of a name does not prove that this particular head unit exposes a working value.
 
-| Source | Where it appears | What to validate on the car |
-| --- | --- | --- |
-| sensors.temperatureExterior | Header, Cabin, Efficiency | Compare with the i3's outside display. Temperature observations can persist while an independent fresh speed heartbeat and the subscription are present |
-| driving.speedActual | Stationary charge checks, travel totals, efficiency bands and entry guard | Speed availability and updates, especially at rest |
-| sensors.SOCBatteryHybrid and driving.displayRangeElectricVehicle | Vehicle, journey estimates | The reported range is independent. Both apps exclude the CDS percentage until separately verified and prefer direct SME readings. Compare several dashboard levels before opting in |
-| driving.odometer | Vehicle | Conversion from kilometres to miles |
-| sensors.temperatureInterior, climate.driverSettings, climate.seatHeatDriver | Cabin | Actual and requested temperature and reported seat heat where supported |
-| navigation.GPSPosition, navigation.finalDestination | Position matching and reuse of a BMW destination | A stationary point can be held only with current supporting car data. Check coordinates and freshness when BMW navigation is inactive |
+| BMW signals | Purpose |
+| --- | --- |
+| driving.displayRangeElectricVehicle | BMW's available range, kept separate from route and reserve estimates |
+| sensors.temperatureExterior and sensors.temperatureInterior | Outside conditions, efficiency model and Cabin |
+| driving.speedActual | Fresh stop at startup, session detection, observed speed bands, parked entry checks |
+| navigation.GPSPosition and navigation.finalDestination | Vehicle location and destination if supplied by BMW. This is independent of Google Maps on the phone |
+| climate.driverSettings and climate.seatHeatDriver | Climate target and driver seat heating in the cabin view |
+| driving.acceleratorPedal and driving.brakeContact | Drive inputs and brake indication when fresh |
 
-### Full edition and direct readings
+### Direct readings
 
-**Diagnostics** is off at the start of each service or standalone app lifetime. The bridge policy permits reads at two ECU addresses. Wayline's implementation requests only nine identifiers with the UDS read-by-identifier service. It never writes a control value, clears faults, changes coding or starts a charging operation. The car's gateway, diagnostic transport and ECU software must all agree to the read. Use a single diagnostic reader.
+With Manager grants, local monitoring starts at the first fresh stationary heartbeat unless switched off. The old generic hybrid percentage and odometer subscriptions are absent from this signed profile. Direct readings take precedence over earlier imported values. The door query requires a relevant screen. Manual diagnostic scans require a separate parked action.
 
 | ECU | Identifier | Native use |
 | --- | --- | --- |
@@ -39,6 +28,8 @@ The [car-data catalogue](https://github.com/NBTFoundry/manager/blob/main/docs/ca
 | 07 · SME | DDC0 | Minimum, maximum and average pack cell temperatures |
 | 07 · SME | DDBF | Minimum and maximum cell voltage. The difference is displayed in mV |
 | 29 · DSC | DC98, DC99, DC9A, DC9B | Front left, front right, rear left and rear right pressures and temperatures |
+| 60 · KOMBI | D111 and D10D | Auxiliary load, range and distance readings where supported |
+| 56 · Body | DCDD | Opening status when a relevant vehicle view requests it |
 
 The decoder was checked against [recorded 2021 BMW i3 cases](https://github.com/OBDb/BMW-i3/tree/f66b9ba173501dc2b8848ceb20def162463bbee2/tests/test_cases/2021/commands), including [cell temperatures](https://github.com/OBDb/BMW-i3/blob/f66b9ba173501dc2b8848ceb20def162463bbee2/tests/test_cases/2021/commands/6F1.607.22DDC0%7Ce%3D07%2Cfc%3D1.yaml) and [front-left tyre data](https://github.com/OBDb/BMW-i3/blob/f66b9ba173501dc2b8848ceb20def162463bbee2/tests/test_cases/2021/commands/6F1.629.22DC98%7Ce%3D29%2Cfc%3D1.yaml). Unavailable tyre values such as 6.30 bar and 127 °C are rejected. The app does not know which pressure BMW recommends for a specific tyre or load and never labels a reading safe.
 
@@ -55,6 +46,9 @@ The app bins matched power and speed by outside temperature and by 5–29, 30–
 The perspective camera follows the route on a projected ground plane. OpenGL ES 2 projects the ground texture when available. CPU workers prepare the road tiles and the interface. A software perspective path covers unsupported shader paths. This is an angled road map without building geometry. The lane panel uses route-provided indications near a junction. It cannot see which lane the car actually occupies. Road markings and signs take precedence.
 
 The app adapts when its render surface becomes narrow. The [documented host interface](https://github.com/NBTFoundry/manager/blob/main/docs/head-unit-interfaces.md) does not give this module a dependable global iDrive split-screen state. **Left 2/3** leaves the right side blank on a full surface. Coexistence with an actual BMW widget needs verification. The controller path follows the [i3 manual](https://firstev.de/wp-content/uploads/2024/10/i3-2021-betriebsanleitung.pdf#page=42) and [Manager controller API](https://github.com/NBTFoundry/manager/blob/main/docs/app-bridge.md#4-controller-input). The touch surface on some knobs is separate from rotation, tilt and press. Handwriting and steering-wheel voice input have not been implemented.
+
+
+A conditional cell-temperature view uses matched speed and outside-temperature observations. The auxiliary channel cannot isolate battery heating or cooling. Pack energy already includes auxiliary loads. Check the coverage view before drawing conclusions from sparse or seasonal data.
 
 ## Other projects and Android Auto
 

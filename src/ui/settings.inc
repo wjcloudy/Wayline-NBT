@@ -30,14 +30,17 @@ void settingLabel(const State& t,int i,char* dst,size_t size){
             if(t.prefs.tariff)snprintf(dst,size,"%dp / kWh",t.prefs.tariff);
             else snprintf(dst,size,"Off");
             break;
-        case VerifyCDS:snprintf(dst,size,"%s",t.roadSensors()?
-            t.automatic()?"On":t.menu==VerifyCDS&&t.resetArmed?"Confirm":"Off":t.verifiedCDS?"Verified":t.menu==VerifyCDS&&t.resetArmed?"Confirm":"Off");break;
+        case VerifyCDS:snprintf(dst,size,"%s",t.roadSensors()?t.diagText():
+            t.verifiedCDS?"Verified":t.menu==VerifyCDS&&t.resetArmed?"Confirm":"Off");break;
         case ShareEV:
         if(t.sharing())snprintf(dst,size,"Sharing");
         else snprintf(dst,size,"%s",t.relayAvailable()?"Off":"No link");
         break;
         case PhoneBattery:snprintf(dst,size,"%s",!t.relayAvailable()?"No link":!t.fromPhone()?"Off":t.sample.any?"Receiving":"Waiting");break;
-        case Diagnostics:snprintf(dst,size,"%s",t.diagText());break;
+        case Diagnostics:
+            snprintf(dst,size,"%s",!t.roadSensors()||t.fromPhone()||!t.granted()||!t.car.connected||
+                     t.readSettingError()||t.service.awaiting?t.diagText():t.readingSwitch()?"On":"Off");
+            break;
         case Reserve:snprintf(dst,size,"%d%%",t.reserve);break;
         case Target:snprintf(dst,size,"%d%%",t.targetPct);break;
         case RouteSlot:snprintf(dst,size,"%s",t.book.preview&&!t.editing?"Dial route":t.slot<0?"Latest":t.book.entries[t.slot].name);break;
@@ -59,7 +62,7 @@ void settings(State& t){
         bool selected=t.menu==i;
         if(!selected)rect(65,y+72,714,1,0x2f4661);
         icon(syms[i],75,y+14,selected?blue:dim);
-        text(136,y+43,4,white,"%s",t.roadSensors()&&i==VerifyCDS?"Auto learning":labels[i]);
+        text(136,y+43,4,white,"%s",t.roadSensors()&&i==VerifyCDS?"Data status":labels[i]);
         char tmp[90]={},label[93]={};settingLabel(t,i,tmp,sizeof tmp);cut(label,sizeof label,tmp,3,261);
         text(-759,y+43,3,selected?blue:dim,selected&&t.editing?"<  %s  >":"%s",label);
     }
@@ -79,7 +82,7 @@ void settings(State& t){
         rect(810,106,2,387,0x213a56);
         rect(810,106+top*387/t.rows(),2,387*5/t.rows(),blue);
     }
-    title(syms[t.menu],t.roadSensors()&&t.menu==VerifyCDS?"Auto learning":labels[t.menu]);
+    title(syms[t.menu],t.roadSensors()&&t.menu==VerifyCDS?"Data status":labels[t.menu]);
     const char* hintLine=t.editing?"Turn to adjust. Press to save.":"Press to edit. Back to return.";
     if(t.guideMenu()){
         static const char* const help[State::HelpPages][6]={
@@ -175,19 +178,24 @@ void settings(State& t){
             break;
         case VerifyCDS:{
             if(t.roadSensors()){
-                bool start=t.service.attached&&t.granted();
-                bool active=t.automatic();
-                bool error=t.service.alive&&t.service.state.consentError;
-                text(910,211,6,error?amber:active?mint:white,error?"Check settings":active?t.diagText():
-                    t.resetArmed?"Start each trip?":"Manual start");
-                text(910,267,2,dim,"Read car data on service start");
-                text(910,306,2,dim,"after a fresh stationary signal.");
-                text(910,345,2,dim,"Phone sharing stays separate.");
-                hintLine=active?"Press to stop and turn off auto learning.":!start?"Needs Manager service and diagnostics.":
-                    t.fromPhone()?"Turn off Phone battery first.":!t.parkedEntry()?"Park and wait for speed data.":
-                    t.resetArmed?"Press again to allow. BACK cancels.":"Press to review automatic starts.";
-                text(910,498,12,error?amber:blue,error?"Could not save. Check the setting again.":
-                    "In Manager, enable Start with the car");
+                auto age=[&](int y,const char* name,uint64_t at){
+                    text(910,y,2,dim,"%s",name);
+                    if(!at||at>t.now)text(-1344,y,3,dim,"Waiting");
+                    else if(t.now-at<1000)text(-1344,y,3,mint,"Now");
+                    else text(-1344,y,3,white,"%u s ago",unsigned((t.now-at)/1000));
+                };
+                age(210,"Charge",t.sample.levelAt);
+                age(253,"Power",t.sample.powerAt);
+                age(296,"Cell temperature",t.sample.tempAt);
+                age(339,"Cell voltages",t.sample.cellAt);
+                unsigned wheels=0;
+                for(const auto& tyre:t.sample.tyres)
+                    if(std::isfinite(tyre.bar)||std::isfinite(tyre.degrees))++wheels;
+                text(910,378,2,dim,"Tyre readings");
+                text(-1344,378,3,wheels==4?mint:white,"%u / 4",wheels);
+                hintLine="Press to go to Car readings.";
+                fit(908,496,12,blue,437,t.fromPhone()?"Phone reader":t.service.attached&&t.service.alive?
+                    "Manager service connected":"This screen only");
                 break;
             }
             double v=t.car.value(Car::Reported,t.now);
@@ -220,19 +228,25 @@ void settings(State& t){
             text(910,498,12,blue,"Read-only   /   No tyre readings");
             break;
         case Diagnostics:
-            if(t.inputHelp&&!t.granted()){
+            if(t.inputHelp&&(!t.granted()||!t.car.connected)){
                 text(910,216,5,white,"In NBT Manager");
                 text(910,272,2,dim,"1   Check the Wayline service.");
-                text(910,313,2,dim,"2   Allow diagnostic access.");
+                fit(910,313,2,dim,433,"2   Allow Car data and Diagnostics.");
                 text(910,354,2,dim,"3   Reopen while parked.");
                 hintLine="Press or BACK to return.";
             }else{
-                text(910,216,6,t.enabled()?mint:white,"%s",t.diagText());
-                text(910,270,2,dim,"Read-only i3 monitoring.");
-                text(910,312,2,dim,"Park first and stop any other");
-                text(910,349,2,dim,"diagnostic tools.");
-                hintLine=t.fromPhone()?"Turn off Phone battery first.":!t.granted()?"Press for setup instructions.":
-                    t.automatic()?"Press to stop and cancel auto learning.":t.enabled()?"Press to stop monitoring.":!t.parkedEntry()?"Park and wait for speed data.":"Press to start monitoring.";
+                fit(908,219,6,t.readSettingError()?amber:t.enabled()?mint:white,433,t.diagText());
+                if(t.readSettingError()){
+                    text(910,270,2,amber,"Check storage in Manager.");
+                    text(910,312,2,dim,"The setting was not saved.");
+                    text(910,349,2,dim,"Check it again after restart.");
+                }else{
+                    text(910,270,2,dim,!t.granted()||!t.car.connected?"Check Manager access.":t.automatic()?"Automatic on every trip.":t.enabled()?"Reading this session.":"Automatic start is off.");
+                    text(910,312,2,dim,t.automatic()?"Starts when stationary.":"Stop other diagnostic tools.");
+                    text(910,349,2,dim,t.sharing()?"Phone sharing is active.":"Phone sharing is off.");
+                }
+                hintLine=t.fromPhone()?"Turn off Phone battery first.":!t.granted()||!t.car.connected?"Press for setup instructions.":
+                    t.readingSwitch()?"Press to turn off for all trips.":!t.freshStop()?"Park and wait for speed data.":"Press to enable for all trips.";
             }
             break;
         case Reserve:case Target:
@@ -272,5 +286,5 @@ void settings(State& t){
     if(t.parkedSetting()&&!t.parkedEntry())hintLine="Park and wait for speed data.";
     fit(908,451,1,white,438,hintLine);
     if(!t.demo&&t.menu==Diagnostics)fit(908,496,12,blue,437,!t.granted()?"Check Manager grants and bridge 1.26":
-        t.automatic()?"Auto learning is on":t.service.attached&&t.service.alive?"Background until the service stops":"Monitoring stops on exit");
+        t.automatic()&&t.service.attached?"For boot, enable Start with the car":t.service.attached&&t.service.alive?"Manager service connected":"Monitoring stops on exit");
 }

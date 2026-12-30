@@ -9,22 +9,10 @@ namespace bridge {
 using namespace nbt::app;
 namespace {
 constexpr const char *request="view.wlb",*snapshot="readings.wlb",*trace="session.wlb";
-// Separate, versioned and local. An old settings file, Companion event or
-// Files upload cannot grant persistent reads. Never persist sharing consent.
+// This override uses the existing private record so any explicit Off in
+// 0.5.5 survives an update. Companion and Files cannot write it.
 constexpr const char *permission="learn-local.wlb";
 constexpr uint32_t allowed=0x314c5752u;
-bool permitted(const char* dir){
-    uint32_t value=0;
-    return read(dir,permission,value)&&value==allowed;
-}
-bool setPermission(const char* dir,bool enabled){
-    const uint32_t value=enabled?allowed:0;
-    if(!write(dir,permission,value)){
-        if(enabled)return false;
-        clear(dir,permission);
-    }
-    return permitted(dir)==enabled;
-}
 // Only an identifier for a single local service or viewer lifetime, no key.
 uint64_t identity(){return ((monotonic_ms()+1)*0x9e3779b1ULL)^uint64_t(utcNow());}
 bool pointsOK(const ReadingPoint* p,unsigned count,uint64_t now,bool drive=false){
@@ -118,6 +106,31 @@ Sample visible(const Sample& s,uint64_t now){
     return out;
 }
 }
+bool localReadDefault(const char* dir,bool& error){
+    // Only a missing record represents a new installation. An unreadable
+    // or corrupt override must never be interpreted as permission to poll.
+    error=false;
+    errno=0;
+    int fd=openRead(dir,permission);
+    if(fd<0){
+        if(errno==ENOENT)return true;
+        error=true;
+        return false;
+    }
+    ::close(fd);
+    uint32_t value=0;
+    if(!read(dir,permission,value)||(value!=allowed&&value!=0)){
+        error=true;
+        return false;
+    }
+    return value==allowed;
+}
+bool saveLocalReads(const char* dir,bool enabled){
+    const uint32_t value=enabled?allowed:0;
+    uint32_t checked=0;
+    // Do not unlink a failed write. A missing record means first launch.
+    return write(dir,permission,value)&&read(dir,permission,checked)&&checked==value;
+}
 bool fresh(uint64_t now,uint64_t when,int64_t wall){
     return when&&now>=when&&now-when<5500&&wall>=utcNow()-6&&wall<=utcNow()+1;
 }
@@ -201,11 +214,12 @@ int serve(Lifecycle& life){
     reply.instance=identity();
     reply.available=monitor.init();
     car.connected=cds.init();
-    reply.automatic=permitted(dir);
-    // A persisted opt-in still needs a new stationary speed heartbeat.
-    // A cached speed file, a missing feed or movement cannot start a read.
-    bool armed=reply.automatic&&reply.available&&car.connected;
-    uint64_t lastRoadSignal=0;
+    bool preferenceError=false;
+    reply.automatic=reply.available&&car.connected&&localReadDefault(dir,preferenceError);
+    reply.consentError=preferenceError;
+    // Wait for a new stationary heartbeat even if Manager started this
+    // service before the UI. A stale snapshot from the last trip cannot start it.
+    uint64_t lastRoadSignal=0,retryStart=0;
     profile.load(dir);
     Companion phone;
     Board board;
@@ -258,21 +272,21 @@ int serve(Lifecycle& life){
                 }else if(c.action==StopRelay&&relay.active(now)){
                     relay.stop();log.peaks.clear();
                 }else if((c.action==Enable||c.action==LearnOnStart)&&reply.available&&!relay.active(now)){
-                    const bool parked=atRest();
-                    bool allowedStart=parked;
-                    if(c.action==LearnOnStart){
-                        reply.consentError=!parked||!setPermission(dir,true);
-                        reply.automatic=permitted(dir);
-                        allowedStart=parked&&!reply.consentError&&reply.automatic;
+                    // Both the original switch and the old startup action now
+                    // select the single saved preference. Never use a cached fix.
+                    bool ready=atRest()&&car.heartbeat&&now>=car.heartbeat&&now-car.heartbeat<4000;
+                    if(ready){
+                        reply.consentError=!saveLocalReads(dir,true);
+                        reply.automatic=!reply.consentError;
                     }
-                    reply.failed=!allowedStart||!monitor.start();
-                    if(!reply.failed){armed=false;lastRoadSignal=now;}
+                    reply.failed=!ready||!reply.automatic||!monitor.start();
+                    if(!reply.failed)lastRoadSignal=now;
+                    retryStart=reply.failed?now+5000:0;
                     nextCDS=0;
                 }else if(c.action==Disable){
-                    armed=false;reply.failed=false;
-                    reply.consentError=reply.automatic&&!setPermission(dir,false);
-                    reply.automatic=reply.consentError;
+                    reply.failed=false;reply.automatic=false;retryStart=0;
                     monitor.pause();log.pause();log.peaks.clear();reply.moving.pause();profile.resetStep();
+                    reply.consentError=!saveLocalReads(dir,false);
                     reply.profileError=!profile.save(dir);
                 }else if(c.action==Clear&&atRest()){
                     profile=Climate();profile.dirty=true;
@@ -329,19 +343,19 @@ int serve(Lifecycle& life){
         bool fromPhone=relay.active(now);
         reply.phoneMode=fromPhone?2:phone.available()?1:0;
         bool exporting=board.share.active(now);
-        if((armed||monitor.active()||fromPhone||exporting)&&car.connected&&now>=nextCDS){
+        if((reply.automatic||monitor.active()||fromPhone||exporting)&&car.connected&&now>=nextCDS){
             const bool wasAtRest=car.speed(now)==0;
             car.poll(cds,now,true,exporting);nextCDS=now+500;
             if(std::isfinite(car.speed(now)))lastRoadSignal=now;
-            if(armed&&reply.automatic&&!monitor.active()&&!fromPhone&&wasAtRest&&
+            if(reply.automatic&&now>=retryStart&&!monitor.active()&&!fromPhone&&wasAtRest&&
                car.speed(now)==0&&car.heartbeat==now){
-                armed=false;reply.failed=!monitor.start();pending=true;
+                reply.failed=!monitor.start();retryStart=reply.failed?now+5000:0;pending=true;
             }
             if(reply.automatic&&monitor.active()&&lastRoadSignal&&now-lastRoadSignal>15000){
                 // Back off if the car-data feed sleeps or disappears. The
                 // next start has the same fresh stationary handshake.
                 monitor.pause();log.pause();log.peaks.clear();reply.moving.pause();profile.resetStep();
-                reply.profileError=!profile.save(dir);armed=true;pending=true;
+                reply.profileError=!profile.save(dir);pending=true;
             }
         }
         if(reading){

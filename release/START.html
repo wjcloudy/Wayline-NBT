@@ -1,77 +1,40 @@
 <!doctype html>
-<html lang="en-GB">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="dark">
-<title>Install Wayline · BMW i3</title>
+<html lang="en-GB"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BMW i3 · NBT EVO setup</title>
 <style>
-*{box-sizing:border-box}
-:root{background:#050c15;color:#eaf5ff;font:17px/1.55 "Segoe UI",system-ui,sans-serif;--line:#264660;--blue:#7fd9ff;--soft:#b2c7db}
-body{margin:0;background:radial-gradient(ellipse at top right,#0d2c4a,transparent 58%) no-repeat;background-size:100% 840px}
-main{margin:auto;max-width:780px;padding:34px 26px 68px}
-.brand{display:flex;align-items:center;gap:10px;letter-spacing:2px;font-size:14px;font-weight:650}
-.brand span{margin-left:auto;color:var(--soft);letter-spacing:1px;font-weight:400}
-h1,h2,h3,p{margin:0}h1{font-size:clamp(2.05rem,6vw,3rem);font-weight:570;line-height:1.13;letter-spacing:-1.3px;margin:38px 0 12px}
-h2{font-size:1.38rem;font-weight:590;line-height:1.25;margin:24px 0 10px}
-h3{font-size:1.08rem;font-weight:590;line-height:1.35;margin:0 0 7px}
-p+p{margin-top:11px}p,li{color:var(--soft)}strong,b{color:#f5faff;font-weight:600}
-a{color:var(--blue);text-underline-offset:3px}
-a:focus-visible,summary:focus-visible{outline:2px solid #82daff;outline-offset:5px}
-.tip{border-left:3px solid #e9bb73;margin:20px 0 24px;padding:0 0 0 15px;font-size:.95rem}
-.tip b{color:#ffdaa0}
-details{border:1px solid var(--line);background-color:#0a1c2e;border-radius:13px;margin:12px 0}
-summary{color:#c0ebff;font-weight:550;padding:16px 18px;cursor:pointer}
-details>div{padding:1px 20px 18px}details p,details li{font-size:.95rem}
-section{position:relative;padding:23px 0 23px 47px;border-bottom:1px solid var(--line)}
-.no{display:grid;place-items:center;border:1px solid #2c6385;color:#92deff;background:#102940;border-radius:50%;height:32px;width:32px;position:absolute;top:23px;left:0;font-variant-numeric:tabular-nums}
-ol{margin:10px 0 2px;padding-left:22px}li+li{margin-top:12px}
-code{overflow-wrap:anywhere;font-size:.94em;color:#d7efff}
-.key{display:block;padding:10px 12px;border:1px solid #31536d;background:#102539;border-radius:9px;color:#71dbff;width:fit-content;margin:13px 0;font-size:clamp(.97rem,4.9vw,1.37rem);letter-spacing:1.1px;user-select:all;white-space:pre}
-small{display:block;font-size:.82rem;color:#8ea9c1;line-height:1.5;margin-top:20px}
-@media(max-width:520px){main{padding:23px 17px 46px}:root{font-size:16px}h1{margin-top:26px}.brand{font-size:12px;letter-spacing:1.5px}.brand span{letter-spacing:.3px}section{padding-left:37px}.no{height:26px;width:26px;font-size:14px;top:22px}summary{padding:14px}details>div{padding:0 14px 14px}}
-@media print{body,:root{background:white}*{color:black!important}main{padding:0}section{break-inside:avoid}details>div{display:block}}
-</style>
+:root{color-scheme:dark;font:17px/1.55 system-ui,sans-serif;background:#050e1b;color:#f1f7ff}
+body{margin:0 auto;padding:clamp(18px,5vw,70px);max-width:1020px;background:radial-gradient(ellipse at 18% 0,#10436c55,transparent 60%)}
+header{display:flex;gap:1em;justify-content:space-between;flex-wrap:wrap;border-bottom:1px solid #2a5475;padding-bottom:20px;font-weight:550}
+h1{font-size:clamp(32px,5vw,52px);line-height:1.1;letter-spacing:-.035em;margin:34px 0 12px}h2{font-size:1.25rem;margin:0}
+p,li{color:#bdcfe3}b{font-weight:600;color:#f0f7ff}li{padding:5px 0}ol{padding-left:1.3rem}
+header span,a{color:#81e5ff}a{text-underline-offset:4px;overflow-wrap:anywhere}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(350px,100%),1fr));gap:20px;margin:32px 0}
+section{padding:22px 24px;border:1px solid #31516e;border-radius:17px;background:linear-gradient(155deg,#17436b9c,#071a30af 65%)}
+footer{border-top:1px solid #2a5475;margin-top:28px;padding-top:20px}strong{color:#70ebce}
+nav{display:flex;gap:10px 24px;flex-wrap:wrap}small{font-size:.85rem;color:#a9c5dc}
+</style></head>
+<body>
+<header>BMW i3 &nbsp; / &nbsp; NBT EVO<span>0.5.6 &nbsp; · &nbsp; Bridge 1.26</span></header>
+<h1>Set up local car readings</h1>
+<p>Parked test build. Keep the vehicle awake, stop other diagnostic readers and read <a href="INSTALL.txt">installation and key checks</a> first. Use the vehicle instruments for driving.</p>
 <main>
-<div class="brand"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M13 1 24 24 13 19 2 24Z" fill="#3caefa" stroke="#b6ecff" stroke-linejoin="round" stroke-width="1.5"/><path d="M13 2 13 18 3.6 22Z" fill="#86e4ff"/></svg> WAYLINE <span>i3 &nbsp; / &nbsp; NBT EVO &nbsp; / &nbsp; 0.5.3</span></div>
-<h1>Test the i3 data service</h1>
-<p>With Foundry installed, <strong>Wayline Full</strong> runs both the viewer and the service. Start with the car parked, the OBD port empty and other diagnostic readers stopped.</p>
-<details open id="service"><summary>Wayline Full is installed</summary>
-<div><ol><li>Open Wayline. Leave <b>Phone battery</b> off. Check range and outside temperature against BMW.</li>
-<li>In <b>OPTION → Diagnostics</b>, look for <b>Background / Until service stops</b>. Press once if Off. Wait for <b>Reading</b>. Compare battery percentage and each available sensor.</li>
-<li>Press <b>MENU</b> and look for <b>Service running</b> in App Manager after the screen closes. A long press stops the service.</li>
-<li>For the phone test, use trusted car Wi-Fi. Wait for a fresh zero-speed reading. <b>OPTION → Send car data</b> shares readings with all approved Manager phones for up to two hours. Local HTTP is unencrypted.</li>
-<li>On the paired phone open <b>NBT Manager → Car → Wayline → Phone page</b>. Check that the number after <b>Wayline EV1</b> keeps changing after MENU and again with Android Auto open. <b>S</b> means direct pack percentage, <b>C</b> is BMW’s generic value and <b>X</b> means unavailable. The <b>TY1</b> line contains wheel data. Missing values use <b>−9999</b>.</li>
-<li>Turn off sharing and diagnostics. Stop Wayline in Manager when finished. Consent resets after a service restart.</li></ol>
-<p><a href="../docs/ParkedTest.md">Full parked checklist and troubleshooting</a></p></div></details>
-<p class="tip"><b>Parked developer preview.</b> Tested in Linux and ARM emulation. Your vehicle, display and phone still need to be checked. A head unit software change can require professional recovery.</p>
-<details id="first"><summary>I don’t have App Manager yet</summary>
-<div><p>First use the <a href="https://nbtfoundry.github.io/compatibility.html">compatibility guide</a> to check for NBT EVO with iDrive 6. A map version alone can’t confirm support.</p>
-<ol><li>Read the <a href="https://nbtfoundry.github.io/install.html">official first-install guide</a>. Use stable 12 V support as recommended. Keep the car parked, with iDrive on and the car out of drive-ready mode.</li>
-<li>Connect the car’s OBD port to your Windows laptop’s Ethernet port with a BMW <b>ENET cable</b>. A Bluetooth diagnostic reader can’t do this.</li>
-<li>Use the <a href="https://github.com/NBTFoundry/installer/releases">current Windows x64 installer</a>. Check the download against its published SHA-256. Choose <b>Connect</b> with <b>Beta releases</b> off. Stop if any compatibility, access or app coding check fails. Decline the old <b>Code for apps</b> option.</li>
-<li>Review the changes. If supported and you accept them, follow the official prompts to install Manager and let iDrive restart. Check <b>Media/Radio</b> again.</li></ol></div></details>
-<details id="pair"><summary>I need to pair my phone</summary>
-<div><p>Install <a href="https://play.google.com/store/apps/details?id=org.nbtfoundry.manager">NBT Manager on Android</a>. In iDrive choose <b>App Manager → Settings → Pairing → Add Phone → Wi-Fi</b>. Tap <b>Pair a car</b> on the phone, scan the code and check that both six-digit numbers match before confirming. The <a href="https://nbtfoundry.github.io/install.html">official guide</a> also covers USB pairing for Manager.</p></div></details>
-<section><span class="no">1</span><h3>Copy two files to your phone</h3>
-<p>Check the Manager version on the phone’s <b>Car</b> tab. Use <b>Core</b> for 0.43.0. Only use <b>Full</b> with bridge 1.26, as tested with stable <a href="https://github.com/NBTFoundry/manager/releases/tag/v0.57.4">Manager 0.57.4</a>, to test direct battery and tyre requests. Install just one.</p>
-<p>Extract the chosen EVO ZIP. Copy <code>wayline-public.pem</code> and its single <code>.nbt</code> file to Downloads on the phone.</p></section>
-<section><span class="no">2</span><h3>Compare the developer key</h3>
-<p>Keep App Manager open on the car. In NBT Manager on the phone, go to <b>Car → Tools → Developer keys</b>. Some versions call this <b>Manage</b>. Check the existing keys. If this one is missing choose <b>Pick a key file</b>, select the public PEM and choose <b>Send to the car</b>.</p>
-<code class="key">aac9 9184 8083 eb97</code>
-<p>Approve only if both screens show this fingerprint and you trust the developer. The key holder can also sign other apps. Cancel on any mismatch.</p></section>
-<section><span class="no">3</span><h3>Install the .nbt file</h3>
-<p>On the phone choose <b>More → Downloads → Add file</b>, select the extracted <code>.nbt</code> and choose <b>Install</b>. Review the name, version, permissions and developer in iDrive. Full uses Background, Car data, Engine data, Phone screen and Your files. Engine data covers the read-only EV diagnostics. Updates can show only new permissions. Confirm there and wait for completion.</p>
-<p>Open <b>Media/Radio → App Manager → Wayline</b>. It starts on Vehicle. Missing readings display as dashes. Leave diagnostics off for the first check.</p></section>
-<section><span class="no">4</span><h3>Optional maps and marker</h3>
-<p>Skip this step for a battery test. For offline maps, import <code>Wayline-UK-20261227.zip</code> into Wayline’s <b>Files</b> in Manager. Keep the map ZIP intact. Check <b>OPTION → Map files</b> for 8,013 charging locations and 1,748,497 GB postcodes.</p>
-<p>New installs use the arrow. Both apps offer the same high-angle blue i3. In Journey or Overview press <b>OPTION</b>. Press the dial on <b>Map marker</b>, turn to <b>Arrow</b>, press to save, then press <b>BACK</b>. You can change it back to BMW i3.</p></section>
-<section><span class="no">5</span><h3>Use iDrive as the battery source</h3>
-<p>Use the <a href="../docs/ParkedTest.md">parked test checklist</a>. Stop other diagnostic readers. With Full and a compatible car, press <b>OPTION → Diagnostics</b> and compare the battery level with BMW while parked. Leave <b>Phone battery</b> off. Choose <b>Send car data</b> to make readings available to authorised Manager phones for up to two hours.</p>
-<p>If only the generic <b>CDS</b> battery percentage appears, compare it with BMW at several charge levels. Only after it matches, confirm <b>OPTION → BMW CDS level</b> twice. The phone has a separate verification setting. Direct SME readings take priority.</p>
-<p>Pair the separate <b>Wayline Auto 0.78</b> phone app in its BMW iDrive settings and choose <b>Read from iDrive</b>. Only use trusted car Wi-Fi. The local HTTP link is unencrypted. Read <a href="../docs/AndroidAuto.md">the setup and privacy guide</a> first.</p>
-<p><a href="../previews/auto/index.html">Try the charger finder offline →</a> Compare a low battery, a busy site and a lost connection. All readings in the preview are simulated.</p></section>
-<details><summary>Where does the Android APK go?</summary><div><p>The APK is for phone and desktop testing. Android Auto needs a separate receiver and a <a href="https://developer.android.com/training/cars/testing">trusted app install</a> for projection in the vehicle. The phone app and its maps are independent of native Wayline. No Bluetooth OBD reader is required for the head unit feed.</p></div></details>
-<details><summary>I only want to try it on Windows</summary><div><p>Extract <b>Wayline-0.5.3-Desktop-Source.zip</b>. In Wayline-i3, double-click <b>Launch Wayline.cmd</b> with WSLg available. Press <b>L</b> for the exit example. Press <b>O → Enter → Right → Enter → Backspace</b> to change markers. Escape closes the app. The desktop demo doesn’t connect to the car.</p></div></details>
-<small><a href="INSTALL.txt">Checksums, removal and installation notes</a> &nbsp; · &nbsp; <a href="https://github.com/NBTFoundry/manager/blob/v0.43.0/docs/in-car-procedure.md#7b-developer-keys">Developer keys</a> &nbsp; · &nbsp; <a href="https://github.com/NBTFoundry/mobile-app/blob/main/docs/ui.md">Phone menus</a></small>
+<section><h2>01 &nbsp; Install in Manager</h2><ol>
+<li>Open <b>Media/Radio → App Manager</b> in the car. Check bridge 1.26 support.</li>
+<li>On the Manager phone choose <b>More → Downloads → Add file</b> and select <b>wayline-0.5.6.nbt</b>.</li>
+<li>Check the developer fingerprint <b>aac9 9184 8083 eb97</b>. The only key needed is the supplied public key. Stop on a mismatch.</li>
+<li>Allow <b>Car data</b> and <b>Diagnostics</b>. Add <b>Service</b> for background operation and <b>Files</b> for maps and routes.</li>
+</ol></section>
+<section><h2>02 &nbsp; Check the data</h2><ol>
+<li>Open <b>OPTION → Car readings</b>. It starts <strong>On</strong> by default. A saved Off stays off. Press only to change it.</li>
+<li>Wait for a fresh stationary signal. <b>Data status</b> shows how old the readings are and how many tyres reported.</li>
+<li>Leave <b>Phone battery</b> off. Compare charge, range and temperatures with BMW.</li>
+<li>In Manager enable <b>Start with the car</b> for startup. MENU twice minimises Wayline. Check the service remains active.</li>
+</ol></section>
+
 </main>
-</html>
+<h2>Offline map</h2>
+<p>Keep the <a href="https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.3/Wayline-UK-20261227.zip">UK map ZIP</a> intact. Import through Manager’s Files on USB or send from the paired phone. Check <b>OPTION → Map files</b> in the car. Offline sites cannot guarantee charger availability.</p>
+<footer><nav><a href="../docs/Drive.md">Setup and controller guide</a><a href="../docs/Maps.md">Map details</a><a href="results.txt">Test record</a></nav>
+<p><small>Independent developer build for parked testing. No BMW firmware is included. The service never starts phone sharing automatically.</small></p></footer>
+</body></html>

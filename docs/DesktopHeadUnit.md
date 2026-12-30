@@ -1,5 +1,7 @@
 # Wayline on Google’s Desktop Head Unit
 
+Use [Drive.md](Drive.md) for the current 0.81 phone and 0.5.6 car build. The bench replay below is a separate developer tool. The earlier captures and filenames refer to past USB tests. No SIM application is included in the parked kit. The current native fixture waits for automatic local readings before separately enabling sharing with the simulated receiver.
+
 This is the USB replay for the BMW i3 layout. The Pixel runs a separate Android Auto navigation app. It uses Wayline’s map, vehicle marker and charge planner. Android Auto supplies the turn card, ETA, controls, menus and multi-app layout. The phone overlay used with Google Maps stays on the phone. Native NBT remains a separate app.
 
 [Browse the earlier 0.77 host captures](../previews/dhu/index.html) or open `release/dhu/Wayline-i3-screens.html` offline. The gallery supports the left and right arrow keys. Each split-screen image is a crop of the Wayline pane. The final gallery page is from the Linux native build.
@@ -56,7 +58,7 @@ The DHU profile uses a 1920 × 1080 stream with 480 × 540 total margins. The ac
 
 The renderer consumes the host's [visible and stable map rectangles](https://developer.android.com/training/cars/apps/library/draw-maps). It reserves space for host UI and adapts to changes. The layout does not depend on a hard-coded fraction. Android Auto owns which apps appear side by side. A media app can share the dashboard with Wayline. A switch to another navigator hands over active guidance. Wayline cannot place this panel over Google Maps in Android Auto. BMW’s own iDrive split screen is separate.
 
-## Build boundaries
+## Historical USB build boundaries
 
 | Local file in release/dhu | Intended use |
 | --- | --- |

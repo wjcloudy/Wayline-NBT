@@ -50,7 +50,7 @@ class Driver:
 
 
 @contextmanager
-def run(folder,*flags,demo=True,check=False,cpu=False,files=None):
+def run(folder,*flags,demo=True,check=False,cpu=False,files=None,diag=None):
     a,b=socket.socketpair(socket.AF_UNIX,socket.SOCK_DGRAM)
     r,w=os.pipe()
     with tempfile.TemporaryFile() as lease:
@@ -60,8 +60,14 @@ def run(folder,*flags,demo=True,check=False,cpu=False,files=None):
         env.pop("NBT_FILES_DIR",None)
         if files is not None:env["NBT_FILES_DIR"]=str(files)
         if cpu:env["WAYLINE_CPU_MAP"]="1"
+        fds=(b.fileno(),w,lease.fileno())
+        env.pop("NBT_DIAG_FD",None)
+        if diag is not None:
+            fds+=(diag.fileno(),)
+            env["NBT_BRIDGE_CAPS"]+=",diag"
+            env["NBT_DIAG_FD"]=str(diag.fileno())
         proc=sp.Popen(["./build/wayline","--ready-fd",str(w),"--lease-fd",str(lease.fileno()),*flags],
-                      pass_fds=(b.fileno(),w,lease.fileno()),env=env)
+                      pass_fds=fds,env=env)
     os.close(w);b.close()
     try:
         assert select.select([r],[],[],10)[0] and os.read(r,1)==b"R"

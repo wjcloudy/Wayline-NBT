@@ -118,6 +118,11 @@ const pages = [
         ['music-bridge','Music','YouTube Music controls'],
         ['map-marker','Settings','Arrow or BMW i3'],
         ['diag-codes','Diagnostics','Read-only fault details']
+    ]],
+    ['Vehicle data', [
+        ['auto-on','Car readings','Automatic at each start'],
+        ['data-status','Data status','Freshness and tyre coverage'],
+        ['send-data','Send car data','Separate phone permission']
     ]]
 ]
 async function contact(b){
@@ -156,7 +161,7 @@ async function contact(b){
         @media(max-width:1200px){body{padding:18px}main{grid-template-columns:1fr}h1{font-size:34px}h1 em{margin-left:8px}h2{font-size:24px}header p,footer{font-size:15px}header,footer{flex-wrap:wrap;gap:8px}header p{text-align:left}}
         @media(max-width:560px){span{display:none}b{font-size:17px}figcaption{height:38px}}
         @media print{section{break-after:page}body{padding:0}main{grid-template-columns:1fr 1fr}figcaption span{display:none}}
-        `+'</style><body><header><h1>Wayline<em>BMW i3</em></h1><p>NBT EVO &nbsp; / &nbsp; 0.5.5<br>24 screens &nbsp; · &nbsp; 1440 × 540</p></header>'+
+        `+'</style><body><header><h1>Wayline<em>BMW i3</em></h1><p>NBT EVO &nbsp; / &nbsp; 0.5.6<br>'+no+' screens &nbsp; · &nbsp; 1440 × 540</p></header>'+
         sections+'<footer>Native desktop simulator &nbsp; · &nbsp; Example journeys and vehicle readings<span>Map data © OpenStreetMap contributors</span></footer></body></html>'
     fs.writeFileSync(file(target,'Wayline-NBT.html'),html)
     const p=await b.newPage({viewport:{width:2304,height:1100}})
@@ -170,7 +175,8 @@ async function contact(b){
         if(!await p.locator('figure:target .back').isVisible())throw Error('Missing large preview')
         await p.locator('figure:target .back').click()
         if(await p.evaluate(()=>document.documentElement.scrollWidth>390))throw Error('Contact sheet clips on phones')
-        console.log('PASS 24 native screens, 1440 × 540, desktop and mobile gallery')
+        if(await p.locator('figure').count()!==no)throw Error('Missing native screen')
+        console.log('PASS '+no+' native screens, 1440 × 540, desktop and mobile gallery')
     }finally{await p.close()}
 }
 async function widgets(b){

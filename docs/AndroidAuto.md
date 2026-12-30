@@ -1,47 +1,19 @@
-# Wayline Auto 0.78 and Wayline NBT 0.5.3
+# Wayline Auto 0.81 with Wayline NBT 0.5.6
 
-**Parked development build for the 120 Ah BMW i3.** Both versions work independently. For charger forecasts on Android Auto, leave the native Wayline service running and give Wayline Auto permission to read its battery feed. No Bluetooth OBD adapter is required. Actual readings and simultaneous projection still need a parked test in your car.
+The phone companion, projected navigation, Live i3 screen and widget are a single app. **Wayline-Auto-0.81.apk** (Android 8 or later) reads from the head unit through Manager. No plug-in reader is needed. Follow [the setup guide](Drive.md) for the exact order, permission grants and supported installation routes.
 
-## Desktop and rotary test
+## On the phone
 
-Use the [parked checklist](ParkedTest.md) for the car. See [controller and data paths](Receiver.md) and [Google Maps and the side-panel bench](Hybrid.md).
+1. Pair in **Settings → BMW iDrive**. The native service starts collecting locally when stationary unless previously switched off. Allow **Send car data** on the head unit for this session. Enable **Read from iDrive** on the phone. Verify the values with the vehicle while parked.
+2. Look up a destination or share a place to the phone. Select the trip and choose **Send current route** or automatic transfer. See [phone controls](Setup.md). The native map can show that route even without a projection session.
+3. Select **Widget gauge** for a horizontal bar, open arc or vertical bar. Range appears outside the progress track. Taller layouts include cell and outside temperatures, a power trace and a contextual trip or charging footer. Shorter layouts prioritise current charge, BMW range, power and the most useful readings for the current state. The smallest legacy layout retains a horizontal bar.
+4. If using Maps, **Keep battery widget live** can maintain the reader until the session expires. A persistent Stop notification is required. This is a separate opt-in from local car monitoring. See [Maps handoff and widget limits](Hybrid.md).
 
-The [USB replay guide](DesktopHeadUnit.md) covers the separate Wayline SIM app, controller keys, split views and the [projection gallery](../previews/dhu/index.html). The updated development APKs are in `release/dhu`. The regular and Live i3 0.78 archives contain the same live APK under different filenames. The Pixel gallery records the earlier 0.77 host test. New renders in the walkthrough use 0.78.
+## On the projected display
 
-During guidance the lightning bolt opens route chargers. The battery icon opens four fixed choices for range, efficiency, pack and tyres, and charging. On a compatible host with an active trip the choices appear beside the map. The menu opens Trip overview and navigation options. The cross requires confirmation. Turn the knob to focus, press to open and use Back to return. In a detail page the crosshair returns to the map.
+For desktop work, follow [the DHU guide](DesktopHeadUnit.md). The [Android test requirements](https://developer.android.com/training/cars/testing) for a real receiver require a trusted source. The debug APK distributed here is for the phone and desktop tests. A privately signed APK alone cannot make a Car App Library app eligible for real projection.
 
-## Start with the preview
-
-Open **START.html** in the extracted Wayline-Auto-0.78.zip. Try **Low battery → Add stop**, **Site full**, then **iDrive offline**. It works offline without a car. The sample uses a simulated seven-mile stop and a test operator. The handset and iDrive versions use separate install files.
-
-## Choose what to install
-
-| File | Destination | Purpose |
-| --- | --- | --- |
-| Wayline-EVO-0.5.3.zip | NBT Manager on a supported NBT EVO, bridge 1.26 | Full native app. Optional battery management (SME) and wheel (DSC) reads. Preferred for this setup. |
-| Wayline-EVO-0.5.3-Core.zip | NBT Manager with bridge 1.23 | Alternative for an older Manager. Can share standard BMW data. No direct SME or DSC access. |
-| Wayline-0.78-Auto-rotary-debug.apk | Android phone, Android 8 or later | Phone UI, head unit pairing, local map storage, Android Auto navigation service and battery widget. |
-| Wayline-0.78-SIM-debug.apk | Desktop replay only | Isolated synthetic feed for Google DHU. Cannot read the i3. |
-| Wayline-UK-20261227.zip | Import separately on phone and car | Full offline UK vector roads, charging locations and GB postcodes. |
-
-Install one native edition. Full and Core share the same signing identity and use sequences 12 and 11 respectively. A downgrade may be refused. Keep security and compatibility checks enabled. The Android app has its own package name, `dev.wayline.autopreview`, and its own phone pairing. It can coexist with the earlier `dev.wayline` app. Settings, reader permissions, saved routes, keys and favourites are separate.
-
-**Android Auto is a separate requirement.** The car needs a working, compatible Android Auto receiver. Neither Wayline package installs one. The [Foundry receiver](https://github.com/NBTFoundry/nf-android-auto) and [its underlying project](https://github.com/NBTFoundry/Supra-iDrive6-Android-Auto) have their own installation and support requirements.
-
-For a phone and desktop test, install the debug APK and use Google's [Desktop Head Unit](https://developer.android.com/training/cars/testing/dhu). For a real Android Auto receiver, [Google requires a trusted install](https://developer.android.com/training/cars/testing#test-real-vehicles) for navigation apps built with the Car App Library. Use Play Internal App Sharing or an internal test track with the appropriate signed artifact and tester access. The unknown-sources developer option does not enable a sideloaded navigation template app. Choose the distribution route before pairing. Android can refuse a change of signing certificate.
-
-## First parked connection
-
-1. Install Wayline NBT using the native kit's START.html and INSTALL.txt. A stock EVO needs the [Foundry installation](https://nbtfoundry.github.io/install.html) first. This changes head unit software and normally involves a one-time ENET connection. Confirm Manager compatibility on this specific car. Stop on a compatibility or signature failure.
-2. In iDrive, open **Media/Radio → App Manager → Wayline**. Check the ordinary Vehicle readings. Leave **Phone battery** off. It receives data in the opposite direction for the earlier phone edition.
-3. For Full, stop other diagnostic readers. In Wayline **OPTION → Diagnostics**, start monitoring only if Manager grants it. Compare the charge value with BMW and check units before relying on it. Service restarts require consent again. Core has no diagnostic grant.
-4. In Wayline **OPTION → Send car data**, wait for fresh zero-speed data, then press the controller. Check for **SHARING**. The remaining minutes appear in Settings and the header warns in the last ten minutes. This allows every authorised Manager phone with access to the app's Companion page to read the available EV and tyre values for up to two hours. Press again to stop. The setting is temporary and local to the head unit.
-5. On the phone open **Wayline Auto → Settings → BMW iDrive**. Allow precise location and enable location services. Join the car's Wi-Fi. For wireless Android Auto, start projection and use the same Wi-Fi connection. Choose **Wi-Fi Direct** or **Car hotspot** to match the car. Keep mobile data available for online routing.
-6. On the car open the Manager phone-pairing prompt. In Wayline Auto choose **Pair with iDrive** and request a code. Compare the six digits and approve on the car only if both match. Choose **Check confirmation** on the phone. This takes its own Manager phone slot. Check Files access if you plan to send route or map files.
-7. On the phone choose **Read from iDrive**. Watch for **Live iDrive · SME**. BMW's generic battery channel is labelled **CDS**. Compare it with the dashboard at several charge levels before selecting **Verify BMW CDS percentage**. NBT has its own **OPTION → BMW CDS level** check. The two approvals are separate. An unverified CDS percentage is excluded from planning. If the battery never appears, directions and charger browsing remain available.
-8. Leave native Wayline with MENU, keep the car awake and check that the timestamp and fresh values continue on the phone. This requires the Manager service and the local Companion connection to stay available. Return to Wayline to stop sharing. To reset both ends, stop reading on the phone, forget the car, then remove the Wayline Auto pairing in Manager.
-
-The [Manager Companion API](https://github.com/NBTFoundry/manager/blob/main/docs/companion-bridge.md) supports an app or a running service. The [Manager Wi-Fi notes](https://github.com/NBTFoundry/manager/blob/main/docs/android-auto-wifi.md) describe sharing an existing wireless Android Auto network. Support depends on the Manager build, receiver, phone and network. If the phone cannot see the current car network, Wayline leaves the Android Auto connection alone. Check the selected network, pairing, clock, location and service state while parked. A change of network identity may need fresh pairing.
+When a live feed is connected the root can open directly on **Live i3**. You can also choose it in the app. The larger page keeps the car artwork, battery, BMW range, power and route information. **Battery details**, **Find charger** and **Navigate** are rotary targets. The host controls styling, the size of the image and dashboard eligibility. There is no custom overlay over another navigator.
 
 ## Find a charger
 
@@ -63,13 +35,13 @@ The phone includes an overview of the UK, detailed coverage around the example M
 
 **Automatic trip transfer** is optional and separate from **Read from iDrive**. It can send a real trip, destination, route geometry, energy settings, traffic, charger reports and progress to native Wayline. The car retains up to three routes. Native estimates show **After planned charge** when they include energy from a stop. At 15 minutes without a fresh plan the saved stop remains visible, with its charging energy and dwell excluded. Android uses measurement timestamps for progress. Position expires at eight seconds and speed at four. Old and out-of-order fixes cannot advance the route. Keep it off if you only want the battery feed.
 
-Choosing **Google Maps + Wayline** offers the next stop or destination to Maps. Wayline releases guidance when the host switches navigators. Its charge estimate continues to refer to the Wayline route, which can differ from Maps. The optional phone overlay is confined to Android on the phone. A supported widget host can display the separate time-stamped battery card. Wayline cannot force a panel over Google Maps in Android Auto. Music remains with the phone's media app and receiver.
+Sending a stop to Google Maps hands over navigation. Wayline yields voice guidance and follows that stop on its own route. A different Maps destination must be shared again. The optional phone overlay is confined to the handset. A compatible dashboard may show the battery widget. For native iDrive music, keep the BMW source on radio or phone Bluetooth and use the optional YouTube Music link. See [Drive.md](Drive.md).
 
 ## Data boundaries and failure checks
 
 Wayline Auto reads the local Manager Companion page at the paired address, 172.16.222.1:8080 or 172.16.224.1:8080. The car and phone clocks must agree within a few seconds. Requests use the Android Keystore pairing key. Local HTTP is unencrypted and these responses do not carry a separate signature. Use a trusted car network. No internet vehicle service is required.
 
-The EV feed contains charge source, percentage, range, outside temperature and available pack voltage, current, cell temperature, voltage spread and wheel data. The feed omits VIN, tyre IDs, route and GPS. Phone location, routing, traffic, search and optional route transfer have separate data use. An app or Android Auto session or an active trip keeps the reader eligible. A widget alone never starts polling.
+The EV feed contains charge source, percentage, range, outside temperature and available pack voltage, current, cell temperature, voltage spread and wheel data. The feed omits VIN, tyre IDs, route and GPS. Phone location, routing, traffic, search and optional route transfer have separate data use. An app session, Android Auto session, active trip or explicit background widget session can keep the reader active. Adding a widget alone never starts polling.
 
 | Parked check | Expected result |
 | --- | --- |
@@ -77,7 +49,7 @@ The EV feed contains charge source, percentage, range, outside temperature and a
 | Leave the battery channel missing or unverified | Charger locations and directions still work. No invented percentage or graph samples. |
 | Lose a good location fix | Android Auto suppresses stale guidance and route charger claims. |
 | Switch navigators | Wayline stops voice guidance and turn notifications. Use Resume Wayline guidance to return. |
-| Stop and restart the native service | Re-enable diagnostics and sharing in the car. |
+| Stop and restart the native service | Local readings resume at the next fresh stationary signal if On. Start sharing again explicitly. |
 | Try a damaged replacement map | The last checked phone pack stays available. |
 
-**Limit of validation.** The earlier 0.77 USB SIM was projected from a Pixel 7 Pro into Google's Desktop Head Unit with a simulated NBT data source. Controller input, multiple map sizes, charge planning and stationary readouts were exercised. The current 0.78 checks use AndroidX host tests, JVM rendering, the SIM test and a Linux Manager worker. A fresh phone projection, a physical i3, QNX, a wireless receiver and a Play installation still need testing. Use BMW instruments and established navigation. Keep testing parked.
+**Evidence.** AndroidX and Robolectric covered the root, transitions, selections, widget reapplication and data expiry. The earlier USB projection used a replay build. Verify the current trusted install, live receiver and actual widget placement on the intended devices before drawing conclusions.

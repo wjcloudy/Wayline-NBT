@@ -56,6 +56,10 @@ template<class T> bool read(const char* dir,const char* file,T& p){
        le32(buf+4)!=crc(buf+8,sizeof p))return false;
     memcpy(&p,buf+8,sizeof p);return true;
 }
+// Local BMW readings follow the Manager grants on first launch. The
+// stored override never controls phone sharing or manual fault scans.
+bool localReadDefault(const char* dir,bool& error);
+bool saveLocalReads(const char* dir,bool enabled);
 bool fresh(uint64_t now,uint64_t when,int64_t wall);
 void clear(const char* dir,const char* name);
 struct Client {

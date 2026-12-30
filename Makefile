@@ -47,6 +47,7 @@ test-ui: $(APP)
 	$(HOST_PY) tests/lane_views.py
 	$(HOST_PY) tests/studio.py
 	$(HOST_PY) tests/cockpit.py
+	$(HOST_PY) tests/local_readings.py
 	$(HOST_PY) tests/service.py
 test: test-core test-ui
 
@@ -70,8 +71,8 @@ test-worker:
 	python3 tests/worker.py "$(JAVA)" "$(UK_ZIP)"
 
 MGR := $(abspath deps/manager)
-VER := 0.5.5
-SEQ := 16
+VER := 0.5.6
+SEQ := 17
 PACKAGE := release/wayline-$(VER).nbt
 NBT_MOD_ROOT := $(SDK)
 NBT_MOD_BUILD := $(SDK)/build
