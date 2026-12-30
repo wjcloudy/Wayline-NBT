@@ -4,7 +4,7 @@
 
 [Install both from one ZIP](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.7/Wayline-i3-0.5.7-Auto-0.82-Parked.zip) · [Car only](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.7/wayline-0.5.7.nbt) · [Phone APK](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.7/Wayline-Auto-0.82.apk) · [All release files](https://github.com/wjcloudy/Wayline-NBT/releases/tag/v0.5.7)
 
-[42 native screens](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.7/Wayline-NBT.png) · [Widget gauges](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.7/Widget-gauges.png) · [Motion preview](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.7/wayline-motion.mp4)
+[Controls](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.7/iDrive-controls.png) · [42 native screens](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.7/Wayline-NBT.png) · [Widget gauges](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.7/Widget-gauges.png) · [Motion preview](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.7/wayline-motion.mp4)
 
 ## Already have Foundry?
 
@@ -26,7 +26,7 @@ Install **wayline-0.5.7.nbt** in NBT Manager. Bridge 1.26 is required. Read [set
 
 Jog up for the tabs. Turn the controller to choose, press to open and jog down to return. Turn left past Car or use MENU for All pages. Left and BACK go up one level. MENU from All pages minimises to Manager. Hold OPTION to see the current actions. The arrow is the default map marker. In Manager, choose a start page, resume behaviour, background collection, automatic Drive and Charging, the Music tab and route source.
 
-For the car, pair the [UK map and search ZIP](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.7/Wayline-UK-20261227.zip) with the separate [offline road file](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.7/uk.wlg). The original ZIP remains valid. Use Manager Files or **Send UK files to iDrive**. See [coverage, storage and data licences](docs/Maps.md). The **auto** setting prefers the phone and can fall back to an experimental local road search. BMW supplies position and, when exposed, the destination pin. Wayline supplies the directions. Offline estimates exclude traffic, live availability, automatic charging stops and current restrictions. Use official guidance and signs for driving.
+For the car, pair the [UK map and search ZIP](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.7/Wayline-UK-20261227.zip) with the separate [offline road file](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.7/uk.wlg). The original ZIP remains valid. Use Manager Files or **Send UK files to iDrive**. See [coverage, storage and data licences](docs/Maps.md). The **auto** setting prefers the phone and can fall back to an experimental local road search. BMW supplies position and, when exposed, the destination pin. Wayline supplies the directions. Offline estimates exclude traffic, live availability, automatic charging stops and current restrictions. See [UK charger coverage](docs/Testing.md#uk-charger-coverage) for measured limitations. Use official guidance and signs for driving.
 
 ## Verification and development
 

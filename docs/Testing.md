@@ -33,6 +33,25 @@ With Node.js, Playwright and Chromium installed, run `node tests/gallery.cjs`. I
 
 For a silent video of the controller tour set FFMPEG to an executable supporting x11grab and run `xvfb-run -a -s "-screen 0 1440x600x24" python3 tools/cockpit_video.py`. The tour uses a simulated vehicle and the real desktop window.
 
+### UK charger coverage
+
+Run `make test-uk-chargers` from the root with the December UK pack and road file in build/pack. The optional `WAYLINE_CHARGERS` and `WAYLINE_GRAPH` environment variables accept alternate local file paths. Use the same date for both. When running in WSL, a Linux filesystem is considerably faster for the many small graph reads.
+
+The 27 December 2026 pack contains **8,013** charger records. The offline matcher found an eligible destination road within 120 m for **7,962**, including **987 of 992** tagged CCS. Of all points, 7,562 were within 25 m. This comparison uses the map coordinates only. It cannot prove access to a specific entrance.
+
+For a harder test, each of the 992 CCS pins is a destination. Its start is the nearest other CCS pin at least 2 km away in a straight line. The two coordinates are passed directly to the native route engine with no heading. The test includes car parks, private approaches and unmapped entrances. No coordinates are adjusted to obtain a successful calculation.
+
+| Result | Pairs |
+| --- | ---: |
+| Route returned | 852 |
+| No connecting path | 134 |
+| Destination outside 120 m limit | 5 |
+| Start outside 65 m limit | 1 |
+
+Each returned route passed endpoint bounds, non-empty shape, distance and time checks. Turn distances were nondecreasing and the final instruction matched the route length. This is a test of selected charger pairs, not an estimate of route success on the road. Duplicate pins, disconnected roads, one-way access, conditional restrictions and unsupported crossings can affect the result. The map directory says nothing about whether a charger is working.
+
+**If a route fails**, check the intended entrance and the BMW GPS fix. A private forecourt may have no usable exit in the data. Retry from a verified public access road when parked, try the phone or use approved navigation. The car will not invent an exit across an unmapped gap. The distance on the Nearby list is straight-line distance. A calculated drive can be much longer, especially where time-dependent roads are omitted.
+
 ## Build and verify NBT packages
 
 ```sh

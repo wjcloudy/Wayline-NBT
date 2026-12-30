@@ -28,7 +28,7 @@ build/i3-test: tests/i3.cpp src/i3.cpp src/*.hpp | $(STUDIO)
 build/%-test: tests/%.cpp src/*.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
-.PHONY: test-core test-ui test-pack test-link test-arm test-worker test-transfer test-offline test-roads
+.PHONY: test-core test-ui test-pack test-link test-arm test-worker test-transfer test-offline test-roads test-uk-chargers
 build/state-test build/offline-test: build/%-test: tests/%.cpp src/*.hpp src/*.cpp build/atlas.h $(CORE)
 	$(CXX) $(CXXFLAGS) $< $(filter-out src/main.cpp,$(wildcard src/*.cpp)) $(SDK)/ui/frame.cpp $(SDK)/ui/gl_presenter.cpp $(CORE) -lX11 -lEGL -lGLESv2 -lm -ldl -lpthread -o $@
 test-transfer: build/transfer-test
@@ -36,6 +36,11 @@ test-transfer: build/transfer-test
 build/probe: tests/route_probe.cpp src/router.cpp src/*.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< src/router.cpp -o $@
+build/endpoint-probe: tests/endpoint_probe.cpp src/router.cpp src/*.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) $< -o $@
+test-uk-chargers: build/endpoint-probe
+	python3 tests/uk_chargers.py
 test-offline: build/offline-test
 	mkdir -p build/road-check
 	./build/offline-test
