@@ -112,7 +112,7 @@ navigation. If Manager declines the package, check bridge 1.26 and
 permissions. Do not change the car firmware for a phone or desktop test.
 
 SHA-256
-f8ed321477f3f6dc1b05d0792ccc827da074c79fbbb1f81eb70e82415cbc8e97  wayline-0.5.14.nbt
+8371a861cfd1a3021391766141ed7432b9fd028b8e5264d9beca16e7c2b17258  wayline-0.5.14.nbt
 708dd5c22032e8f81596620c6b23b377e616915ab46064a715f828c37a66ee61  phone/Wayline-Auto-0.87.apk
 aac991848083eb978e957c8964a44aea0a13569039e07f48cea303796c622595  NBT public key DER
 54565e4171bea0d565a6395970ce6091d4d59f00dcd5174b0ebfb29fa4305f63  wayline-public.pem

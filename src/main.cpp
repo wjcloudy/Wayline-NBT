@@ -124,8 +124,18 @@ void input(State& t,int k){
     case kHostKeyReturn:t.press();break;
     }
 }
-void controller(void* ctx,const nbt_controller_wire_state& state,const nbt::controller::Event& ev){
-    State& t=*static_cast<State*>(ctx);
+// Manager can take the display while the SDK polls the controller. A batch
+// has no side effects until the viewer has checked for SHOW a second time.
+struct ControllerBatch {
+    struct Change {nbt_controller_wire_state state;nbt::controller::Event event;};
+    Change changes[64]; // The SDK drains up to 64 datagrams per poll.
+    unsigned count=0;
+    static void add(void* ctx,const nbt_controller_wire_state& state,const nbt::controller::Event& event){
+        auto& b=*static_cast<ControllerBatch*>(ctx);
+        if(b.count<sizeof b.changes/sizeof b.changes[0])b.changes[b.count++]={state,event};
+    }
+};
+void controller(State& t,const nbt_controller_wire_state& state,const nbt::controller::Event& ev){
     if(t.quit)return;
     if(!state.connected){t.heldOption=0;t.resetArmed=false;return;}
     if(ev.pressed||ev.rotation)t.cancelReturn();
@@ -186,6 +196,11 @@ int main(int argc,char** argv){
     Lifecycle life;
     if(life.init(argc,argv))return 1;
     if(life.is_user_mode()&&life.is_service())return wayline::bridge::serve(life);
+#ifndef WAYLINE_HEADUNIT
+    // A desktop Mesa worker per CPU can exhaust the Manager test host's
+    // data limit on many-core machines. Honour a developer's override.
+    setenv("LP_NUM_THREADS","2",0);
+#endif
     // Leave the viewer's page state, route cache and audio player
     // unconstructed in the independent background service.
     static State trip;
@@ -277,7 +292,7 @@ int main(int argc,char** argv){
         bool settingsChanged=false;
         life.tick(now,trip.demo?"Wayline demo":"Wayline",&settingsChanged);
         if(!life.is_check_mode()){
-            const bool shown=life.consume_show_requested()||interrupted||noSurface;
+            bool shown=life.consume_show_requested()||interrupted||noSurface;
             // Only pack reopen and foreground code open or close descriptors.
             // The module runner's descriptor allocator is not thread-safe.
             atlas::FileAccess access;
@@ -298,16 +313,33 @@ int main(int argc,char** argv){
                 dial.poll(life.controller_fd(),nullptr,nullptr);
                 poll(nullptr,0,40);continue;
             }
+            if(shown)dial.reset();
+            uint32_t seq=dial.state().sequence;
+            ControllerBatch batch;
+            dial.poll(life.controller_fd(),ControllerBatch::add,&batch);
+            if(batch.count){
+                if(life.stopping())break;
+                const uint64_t readAt=monotonic_ms();
+                if(life.consume_show_requested()||readAt<now||readAt-now>500){
+                    shown=true;now=last=readAt;
+                }
+            }
             if(shown){
-                // The SDK delivers SHOW after SIGCONT. Rebase the absolute
-                // knob counter and discard any input from behind iDrive.
-                dial.reset();dial.poll(life.controller_fd(),nullptr,nullptr);
+                // Rebase the absolute dial position at the end of queued
+                // input, even if the pause straddled the first poll.
+                for(int i=0;i<4;i++){
+                    const uint32_t previous=dial.state().sequence;
+                    dial.poll(life.controller_fd(),nullptr,nullptr);
+                    if(dial.state().sequence==previous)break;
+                }
+                if(dial.state().keys)dial.reset();
                 directions.stop();trip.shown();
                 transition.fallback();motion=Motion();
                 noSurface=false;refresh=nextTraffic=0;
+            }else{
+                for(unsigned i=0;i<batch.count&&!trip.quit;i++)
+                    controller(trip,batch.changes[i].state,batch.changes[i].event);
             }
-            uint32_t seq=dial.state().sequence;
-            dial.poll(life.controller_fd(),controller,&trip);
             if(trip.quit)break;
             if(seq!=dial.state().sequence)refresh=0;
             if(trip.demo && !trip.replay && files && (trip.page==Journey||trip.page==Overview) && now>=nextTraffic){

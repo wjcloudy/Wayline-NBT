@@ -129,7 +129,12 @@ def window_changes(folder,cycles=4):
         d.proc.send_signal(signal.SIGSTOP)
         try:
             time.sleep(.7)
-            d.turn(73)
+            # More than one SDK read. No action at the end of the queue
+            # should get through when the first batch is discarded.
+            for _ in range(73):
+                d.seq+=1
+                d.rotation+=1
+                d.dial.send(struct.pack("<4BIIi",67,1,1,0,d.seq,0,d.rotation))
             d.push(2)
             while select.select([d.ready],[],[],0)[0]:
                 assert os.read(d.ready,4096)
@@ -144,7 +149,8 @@ def window_changes(folder,cycles=4):
         sizes=[]
         for _ in range(cycles):
             for width in (960,1440):
-                sp.check_call(["xdotool","windowsize","--sync",wid,str(width),"540"],timeout=4)
+                sp.run(["xdotool","windowsize","--sync",wid,str(width),"540"],timeout=4,
+                       check=True,stderr=sp.PIPE)
                 d.w=width
                 frame=d.shot(page=2,delay=.30)
                 assert frame.crop((width-30,110,width-5,380)).getbbox()

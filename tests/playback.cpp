@@ -6,6 +6,7 @@
 #include <unistd.h>
 
 namespace {
+State trip;
 void sequence(int frameNo){
     using namespace view;
     switch(frameNo){

@@ -184,6 +184,18 @@ The temporary publisher replays a Linux service page with the current time on Ma
 
 `AutoSessionTest` checks that Android Auto can move the focus to another pane, hide a map, resume it and change the available map area. It checks that guidance for an existing trip can continue while hidden and that a different trip cannot take over in the background.
 
+For the full two-minute timeout, run the optional Linux host test below after building Wayline. It uses Manager 0.60.6's test worker and simulated controller. It checks four short handovers, waits for Manager to retire the paused viewer and opens a new one on the same service. Each pass takes about 135 seconds. This test uses no live diagnostic connection.
+
+```sh
+git -C deps/sdk -c url.https://github.com/.insteadOf=git@github.com: submodule update --init --depth 1 third_party/lvgl
+export NBT_SDK_DIR="$PWD/deps/sdk"
+export NBT_BUILD_DIR="$PWD/deps/manager/build"
+make -s -j4 -C deps/manager "$NBT_BUILD_DIR/managerd-test" "$NBT_BUILD_DIR/test-app-host" "$NBT_BUILD_DIR/libfake_dsi.so"
+xvfb-run -a -s "-screen 0 1440x600x24" python3 -B -u tests/manager_window.py
+```
+
+After the ARM setup below, use `python3 -B -u tests/manager_window.py --arm` for the same check with the built module. Under QEMU, use an absolute path to the emulator and a small translation cache, for example `WAYLINE_ARM_EXEC="/usr/bin/qemu-arm -tb-size 16 -L /path/to/armhf -E LD_LIBRARY_PATH=/path/to/arm-libs"`. The Linux test host limits the emulator and app together to 256 MiB of data. The desktop viewer defaults to two Mesa software rendering workers. Manager's limits are unchanged.
+
 ### Check the desktop replay and background feed
 
 Run `xvfb-run -a -s "-screen 0 1440x600x24" python3 -B tests/dhu_replay.py` from the project root. CI also runs this test. It opens an isolated viewer, uses COM twice to select **Send car data**, closes the viewer and checks fresh low, high, charging and driving readings. Nothing is installed on a phone.
