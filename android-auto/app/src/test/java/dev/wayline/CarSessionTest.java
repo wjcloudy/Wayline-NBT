@@ -187,6 +187,8 @@ public class CarSessionTest {
         assertEquals(37*60,g.arrival.getRemainingTimeSeconds());assertEquals("45% at arrival",g.summary);
         trip.getJSONObject("plan").put("rows",new JSONArray().put(new JSONObject().put("target",83)));
         assertEquals("45% arrival · Charge to 83%",new AutoGuidance(trip,null).summary);
+        trip.getJSONObject("plan").getJSONArray("rows").getJSONObject(0).put("arrival",85);
+        assertEquals("45% at arrival",new AutoGuidance(trip,null).summary);
         trip.put("plan",new JSONObject().put("possible",true).put("active",false).put("rows",new JSONArray().put(new JSONObject())));
         assertTrue(Double.isNaN(EnergyWidget.arrival(trip)));
         assertEquals("Charge stop needed",new AutoGuidance(trip,null).summary);
@@ -196,6 +198,49 @@ public class CarSessionTest {
         assertEquals("",g.summary);assertTrue(g.usable);assertTrue(Double.isNaN(EnergyWidget.arrival(trip)));
         trip.put("positionFresh",false);g=new AutoGuidance(trip,null);
         assertFalse(g.usable);assertTrue(g.info.isLoading());assertTrue(g.trip.isLoading());
+    }
+    @Test public void unearnedChargeIsNeverAnOnwardArrival()throws Exception{
+        JSONObject here=new JSONObject().put("name","First").put("target",75).put("arrival",18).put("distance",0);
+        JSONObject next=new JSONObject().put("name","Second").put("target",62).put("arrival",40)
+                .put("directPct",-17).put("reachable",false).put("minutes",15).put("distance",41);
+        JSONArray rows=new JSONArray().put(here).put(next);
+        JSONObject s=road().put("soc",18).put("chargingNow",true).put("external",true).put("legShared",true)
+                .put("plan",new JSONObject().put("possible",true).put("active",true).put("finalPct",22).put("rows",rows));
+        for(int i=0;i<2;i++){
+            assertTrue(Double.isNaN(EnergyWidget.arrival(s)));
+            assertEquals("",AutoCockpit.Snapshot.sharedTrip(s));
+            assertEquals("Charge to 75% first",AutoCockpit.Snapshot.routeStatus(s));
+            assertEquals("Charge to 75% first",AutoJourney.stops(s));
+            assertEquals("Charge to 75% first",AutoEnergy.destination(s));
+            assertNull(MapBattery.read(s,MapBattery.Mode.TRIP));
+            assertEquals("Charge to 75% first",MapBattery.read(s.put("external",false),MapBattery.Mode.TRIP).first);
+            s.put("external",true).put("soc",75);
+            assertEquals(22,EnergyWidget.arrival(s),0);
+            assertTrue(AutoJourney.stops(s).startsWith(i==0?"Second":"No further stop"));
+            s.put("soc",18);
+            rows.remove(1);
+        }
+    }
+    @Test public void greenMaxOnlyFollowsAFreshMatchedLeg()throws Exception{
+        JSONObject s=road().put("speed",80).put("gpsTime",1000).put("speedUntil",5100).put("limitUnit","mph")
+                .put("speedLimit",70).put("ceiling",96).put("metric",true).put("roadCeiling",60);
+        assertEquals(60,AutoRange.reserveCap(s,2000,2100));
+        assertEquals(60,AutoRange.sharedMax(s,2000,2100).value);
+        s.put("speedLimit",50);
+        assertEquals(50,AutoRange.sharedMax(s,2000,2100).value);
+        s.put("external",true);
+        assertNull(AutoRange.sharedMax(s,2000,2100));
+        s.put("legShared",true);
+        assertEquals(50,AutoRange.sharedMax(s,2000,2100).value);
+        assertNull(AutoRange.sharedMax(s,5000,2100));
+        assertNull(AutoRange.sharedMax(s,2000,5100));
+        for(String key:new String[]{"valid","live","positionFresh","speedFresh","batteryKnown","legShared","limitsEnabled"}){
+            s.put(key,false);assertNull(key,AutoRange.sharedMax(s,2000,2100));s.put(key,true);
+        }
+        for(String key:new String[]{"simulation","editing","mapsPending","review","motionBlocked","aboard","chargingNow"}){
+            s.put(key,true);assertNull(key,AutoRange.sharedMax(s,2000,2100));s.put(key,false);
+        }
+        for(int unavailable:new int[]{-1,0})assertNull(AutoRange.sharedMax(s.put("roadCeiling",unavailable),2000,2100));
     }
     @Test public void liveI3KeepsFocusWhileDrivingAndWhenAnotherNavigatorTakesOver()throws Exception{
         SystemClock.sleep(90000);
@@ -215,6 +260,8 @@ public class CarSessionTest {
             assertNull(opened.getHeaderAction());
             assertEquals("Navigate",opened.getActionStrip().getActions().get(0).getTitle().toString());
             assertNotNull(opened.getActionStrip().getActions().get(0).getOnClickDelegate());
+            assertEquals(1,opened.getActionStrip().getActions().size());
+            assertNull(opened.getPane().getImage());
             home.navigate();
             ListTemplate navigation=(ListTemplate)stack.getTop().onGetTemplate();
             assertEquals("Navigate",navigation.getTitle().toString());
@@ -251,6 +298,7 @@ public class CarSessionTest {
             }
             SystemClock.sleep(HuReading.LINK_MS);
             Pane gone=((PaneTemplate)home.onGetTemplate()).getPane();
+            assertNull(gone.getImage());
             for(int i=0;i<stable.size();i++){
                 Row r=gone.getRows().get(i);
                 assertEquals(stable.get(i),r.getTitle().toString());

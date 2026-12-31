@@ -165,8 +165,9 @@ function speedDisplay(s){
  if(!limit&&!speed){card.replaceChildren();return}
  // The reserve ceiling uses trip units. Match the sign's local units and
  // round down before displaying it, including when crossing the Channel.
- const converted=s.ceiling*(metric===!!s.metric?1:metric?1.609344:1/1.609344);
- const cap=limit&&!batteryPending()&&!chargeMode(s)&&!s.review&&Number.isFinite(converted)?
+ const converted=s.roadCeiling??s.ceiling*(metric===!!s.metric?1:metric?1.609344:1/1.609344);
+ const cap=limit&&!batteryPending()&&!chargeMode(s)&&!s.review&&!s.editing&&!s.motionBlocked&&
+   s.positionFresh&&s.speedFresh&&s.live&&s.batteryKnown&&s.limitsEnabled!==false&&Number.isFinite(converted)?
    Math.min(s.speedLimit,Math.floor(converted)):0;
  panelHTML(card,(speed?`<span aria-label="GPS speed ${value} ${unit}"><strong>${value}</strong>${unit}</span>`:'')+
    (limit?`<b class="speedSign" aria-label="Mapped limit ${s.speedLimit} ${unit}">${s.speedLimit}</b>`:'')+
@@ -244,7 +245,7 @@ function drivePanel(s,p,range,eta,minutes,cap,accepted,ecoClick=$('economy')?.on
  speedDisplay(s);
  $('traffic').hidden=!valid||!(s.trafficEnabled||s.traffic||s.faster);
  $('mode').classList.toggle('meterLive',!!meter());
- const action=s.review?'Battery and adapter':'Open route energy';
+ const action=s.review?'Battery settings':'Open route energy';
  $('car').setAttribute('aria-label',action+', '+$('car').textContent);
  $('mode').setAttribute('aria-label',action+', '+$('mode').textContent);
  $('focus').title=mapAction();

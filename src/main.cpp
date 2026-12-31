@@ -126,16 +126,27 @@ void input(State& t,int k){
 }
 void controller(void* ctx,const nbt_controller_wire_state& state,const nbt::controller::Event& ev){
     State& t=*static_cast<State*>(ctx);
-    const uint32_t keys=ev.pressed;
-    if(keys||ev.rotation)t.cancelReturn();
+    if(!state.connected){t.heldOption=0;t.resetArmed=false;return;}
+    if(ev.pressed||ev.rotation)t.cancelReturn();
     // Short OPTION acts on release. After a long press the release is
-    // consumed. A compound gesture cannot save or change a setting.
-    if(ev.released&NBT_CONTROLLER_OPTION)t.optionUp(monotonic_ms());
-    if(keys&NBT_CONTROLLER_OPTION){
-        if(t.controlsVisible)t.toggleControls();
-        else t.optionDown(monotonic_ms());
+    // consumed. Never apply a simultaneous PUSH to the newly opened row.
+    if(ev.released&NBT_CONTROLLER_OPTION){
+        if(state.keys||ev.rotation)t.heldOption=0;
+        else t.optionUp(monotonic_ms());
         return;
     }
+    if(state.keys&NBT_CONTROLLER_OPTION){
+        if(state.keys!=NBT_CONTROLLER_OPTION||ev.rotation)t.heldOption=0;
+        else if(ev.pressed&NBT_CONTROLLER_OPTION){
+            if(t.controlsVisible)t.toggleControls();
+            else t.optionDown(monotonic_ms());
+        }
+        return;
+    }
+    // A tilt or turn with the centre button depressed moves the cursor.
+    // Activating a command or saving an edit needs an unambiguous press.
+    const uint32_t keys=state.keys==NBT_CONTROLLER_PUSH&&!ev.rotation?
+        ev.pressed:ev.pressed&~NBT_CONTROLLER_PUSH;
     const bool diagonal=(state.keys&(NBT_CONTROLLER_TILT_UP|NBT_CONTROLLER_TILT_DOWN))&&
                         (state.keys&(NBT_CONTROLLER_TILT_LEFT|NBT_CONTROLLER_TILT_RIGHT));
     if(t.controlsVisible){
@@ -148,10 +159,6 @@ void controller(void* ctx,const nbt_controller_wire_state& state,const nbt::cont
         if(!(keys&(NBT_CONTROLLER_MENU|NBT_CONTROLLER_NAV|NBT_CONTROLLER_MAP|
                    NBT_CONTROLLER_MEDIA|NBT_CONTROLLER_COM)))return;
         t.toggleControls();
-    }
-    if(t.heldOption){
-        if(!keys&&!ev.rotation)return;
-        t.heldOption=0;
     }
     if(!keys)t.dial(ev.rotation);
     // A diagonal is a single gesture. Never go back or submit when
@@ -302,8 +309,8 @@ int main(int argc,char** argv){
                     (trip.page==Battery||(trip.page==Drive&&!trip.tripView));
                 // Redraw between GPS reports without increasing the CDS
                 // or worker request rates. Parked views can settle to idle.
-                const bool map=!trip.directory&&!trip.controlsVisible&&trip.page==Journey&&
-                    ((trip.demo&&trip.replay&&!trip.paused)||(!trip.demo&&trip.mapTrack.fix&&
+                const bool map=!trip.directory&&!trip.controlsVisible&&(trip.page==Journey||trip.driveMap())&&
+                    (trip.mapTrack.settling||(trip.demo&&trip.replay&&!trip.paused)||(!trip.demo&&trip.mapTrack.fix&&
                      now>=trip.mapTrack.fix&&now-trip.mapTrack.fix<2400));
                 refresh=now+(motion.animating()?16:(graph||map)?33:flow?50:trip.demo||trip.page==Options||trip.page==Cabin?100:160);
                 if(video.cpu_only()){

@@ -1,6 +1,6 @@
 # Building and testing Wayline
 
-**NBT 0.5.13 · Android 0.86**. Start in the repository root. Use a Linux workspace or WSL for native code. The Java build can also run from Windows with the SDK command-line tools. No BMW firmware is needed for these tests.
+**NBT 0.5.14 · Android 0.87**. Start in the repository root. Use a Linux workspace or WSL for native code. The Java build can also run from Windows with the SDK command-line tools. No BMW firmware is needed for these tests.
 
 ## Local pipeline
 
@@ -69,7 +69,7 @@ bash tools/sdk.sh
 make -s -j4 test
 ```
 
-The first setup downloads the pinned [SDK](https://github.com/NBTFoundry/sdk/tree/cc79fbdf0afd2ec16b7bcc3ea38d1556feef0e24). It must be available before invoking the Makefile directly. Keep source and resources together. The graphical tests launch private X servers, emulate the controller and write test captures in `previews/`. Set `WAYLINE_PREVIEWS=build/test-previews` to keep captures outside the gallery.
+The first setup downloads the pinned [SDK 0.29.2](https://github.com/NBTFoundry/sdk/tree/eacb0088501d7a9792f8f5a72b4c65ac287cda1c). It must be available before invoking the Makefile directly. Keep source and resources together. The graphical tests launch private X servers, emulate the controller and write test captures in `previews/`. Set `WAYLINE_PREVIEWS=build/test-previews` to keep captures outside the gallery.
 
 These additional tests use the pinned OBDb i3 cases and real UK data files. For the network test install uk.wlg in build/pack next to the unpacked ZIP. Allow at least 1.4 GB for those installed files. See [the graph builder](Maps.md) to rebuild both national and synthetic roads.
 
@@ -128,9 +128,9 @@ Each returned route passed endpoint bounds, non-empty shape, distance and time c
 bash tools/evo.sh
 ```
 
-This pins [Manager](https://github.com/NBTFoundry/manager/tree/107cb9595957fd72d36453b900face69227aedc1), checks out the required submodules, downloads the SDK's checksum-pinned 1.6.0 toolchain and builds the verifier and `build/wayline.so`. The [native module toolchain](https://github.com/NBTFoundry/sdk/blob/cc79fbdf0afd2ec16b7bcc3ea38d1556feef0e24/docs/native-apps.md) can build this payload without BMW firmware or a QNX installation.
+This pins [Manager](https://github.com/NBTFoundry/manager/tree/8bb8696bb7091321833f838ab0c44be06bc669d2), checks out the required submodules, downloads the SDK's checksum-pinned 1.6.0 toolchain and builds the verifier and `build/wayline.so`. The [native module toolchain](https://github.com/NBTFoundry/sdk/blob/eacb0088501d7a9792f8f5a72b4c65ac287cda1c/docs/native-apps.md) can build this payload without BMW firmware or a QNX installation.
 
-To verify the distributed builds, copy the original wayline-0.5.13.nbt file into `release/` alongside its public key. No private key is needed to verify them.
+To verify the distributed builds, copy the original wayline-0.5.14.nbt file into `release/` alongside its public key. No private key is needed to verify them.
 
 ```sh
 make verify
@@ -138,7 +138,7 @@ bash tests/manager.sh deps/manager release
 bash tests/manager-matrix.sh
 ```
 
-Manager 0.57.4 should accept bridge 1.26. The 0.43.0 check should report an incompatible bridge. The test also verifies a reduced grant and rejection without the required controller. The tests perform no calls to a car.
+Manager 0.60.6 and 0.57.4 should both accept Wayline's bridge 1.26 requirement. The 0.43.0 check should report an incompatible bridge. The test also verifies a reduced grant and rejection without the required controller. The tests perform no calls to a car.
 
 To sign a changed build use a fresh increasing VER and SEQ in the Makefile and the matching private key outside the checkout. `make package` uses KEY or the owner's configured local key. The verifier checks the result against release/wayline-public.pem. Never ship signing secrets. Update the test record and installation checksums for each new binary.
 
@@ -164,7 +164,7 @@ From the project root, verify the locally built live APK using the SDK's apksign
 python3 tools/package.py --parked
 ```
 
-This command uses the signed 0.5.13 file, matching build/wayline.so, build/resources, SDK notices and live Gradle APK. It checks Gradle metadata, rejects a replay APK, verifies Manager's manifest, checks SHA-256 against INSTALL.txt and results.txt, then reads back every ZIP member and link. It does not require a second test APK or an AAB. A new build signed by a different owner must use its own audited fingerprints. The optional private proof generator runs as `node tools/proofs.cjs contact` or `node tools/proofs.cjs auto` after the native captures and Android tests are available in their specified directories. Historical desktop galleries and the old replay package are separate developer resources.
+This command uses the signed 0.5.14 file, matching build/wayline.so, build/resources, SDK notices and live Gradle APK. It checks Gradle metadata, rejects a replay APK, verifies Manager's manifest, checks SHA-256 against INSTALL.txt and results.txt, then reads back every ZIP member and link. It does not require a second test APK or an AAB. A new build signed by a different owner must use its own audited fingerprints. The optional private proof generator runs as `node tools/proofs.cjs contact` or `node tools/proofs.cjs auto` after the native captures and Android tests are available in their specified directories. Historical desktop galleries and the old replay package are separate developer resources.
 
 ### Test the phone reader through Manager
 

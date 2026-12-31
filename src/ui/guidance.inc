@@ -9,7 +9,7 @@ void demoRoute(const State& t,const Estimate& e){
         rowLabel(Mark::Road,299,4,dim,"%.1f mi   /   Via M40",t.left());
         rule(330);
         stat(380,Mark::Range,"Range",e.energy.range(),0," mi");
-        stat(450,Mark::Charge,"Battery",e.energy.soc,0,"%",accent);
+        stat(450,Mark::Charge,"Battery",std::round(e.energy.soc),0,"%",accent);
     }else{
         metric(t.left(),"mi",1);
         if(e.arrival>=0)chargeRow("On arrival",e.arrival,e.arrival<e.energy.reserve);
@@ -142,12 +142,12 @@ void routePanel(const State& t,const Estimate& e){
         if(map){
             const char* compass[]={"North","North east","East","South east","South","South west","West","North west"};
             int k=t.course.known()?(8+int(lround(t.course.radians*4/3.14159265359))%8)%8:0;
-            rowLabel(Mark::Navigation,214,7,white,t.course.known()?compass[k]:"North up");
+            rowLabel(Mark::Navigation,214,7,white,t.course.known()?compass[k]:t.freeChase?"3D map":"North up");
             rowLabel(Mark::Location,255,2,dim,t.book.problem?"Route file could not be read":!t.course.known()?"Waiting for direction":
                  t.freeChase?"Following BMW GPS":"North-up map");
             rule(288);
             stat(341,Mark::Range,"Range",t.electricRange(),0," mi");
-            stat(393,Mark::Charge,t.shownSource(),t.shownLevel(),1,"%");
+            stat(393,Mark::Charge,t.shownSource(),t.shownLevel(),1,"%",t.unverifiedDisplay()?amber:white);
             cue(910,465,Control::Right,"Places",3);
             rowLabel(Mark::Search,508,1,dim,"NAV   /   Search or find a charger");
         }else{
@@ -196,7 +196,7 @@ void routePanel(const State& t,const Estimate& e){
         if(e.first){
             rowLabel(Mark::Station,362,1,e.cachedStops?amber:accent,e.cachedStops?"Saved stop":"Next charge");
             fit(-1336,363,3,white,238,e.first->name);
-        }else stat(364,Mark::Charge,t.sourceLabel(),t.routeLevel(),0,"%");
+        }else stat(364,Mark::Charge,t.sourceLabel(),std::round(t.routeLevel()),0,"%");
         stat(420,Mark::Arrival,e.arrivalLabel(),e.arrival,0,"%",e.surplus<0?amber:accent);
     }else{
         metric(e.left,"mi",e.left<100?1:0,e.left>=1000?9:10);
@@ -266,7 +266,11 @@ void chargers(const State& t){
     else text(52,135,6,white,"%s",source);
     if(n)text(-783,134,2,dim,"%d / %d",t.site+1,n);
     int start=std::max(0,std::min(n-4,t.site-1));
-    if(!n){
+    if(!n&&t.directRouting()){
+        glass(53,205,735,178);
+        fit(87,270,7,white,660,t.proposedName);
+        text(87,329,2,dim,"Waiting for a route. Press to cancel.");
+    }else if(!n){
         glass(53,205,735,178);
         text(87,270,7,white,!t.chargerCount()?"Charger pack needed":located?"No sites found":"Choose a location");
         text(87,329,2,dim,!t.chargerCount()?"Import uk.wlc in Wayline Files.":t.canPick()?"Press to search near a GB postcode.":"Use a fresh GPS fix or choose a place.");
@@ -291,16 +295,17 @@ void chargers(const State& t){
     }
     if(n)cue(55,479,Control::Turn,"Browse");
     if(n||t.chargerCount()||t.phoneSite(0))cue(n?220:55,479,Control::Down,t.chargerAction());
-    if(n&&t.canPick())cue(558,479,Control::Right,t.byPin?"Change postcode":"Postcode");
+    if(t.directRouting())cue(558,479,Control::Right,"Cancel route");
+    else if(n&&t.canPick())cue(558,479,Control::Right,t.byPin?"Change postcode":"Postcode");
     if(local&&n){
         const auto& entry=t.near[t.site%12];
         bool irve=entry.directory&&entry.source&&!strcmp(entry.source->code,"FR");
         text(56,518,0,dim,"%s   /   %02u.%02u.%04u",irve?"IRVE - Licence Ouverte 2.0":"~ OpenStreetMap contributors",
              entry.edition%100,entry.edition/100%100,entry.edition/10000);
     }else if(!local)text(56,518,0,dim,t.book.ready(t.now)?"Along-route distance":"Distance from route start");
-    if(n)cue(477,518,Control::Press,t.stationAction());
+    if(n||t.directRouting())cue(477,518,Control::Press,t.stationAction());
     else cue(478,518,Control::Press,!t.chargerCount()?"Map files":t.canPick()?"Search postcode":"Places");
-    if(!n){
+    if(!n&&!t.directRouting()){
         title(Plug,"Offline database");
         text(910,260,14,white,"%u",t.chargerCount());
         rowLabel(Mark::Station,312,3,dim,"Offline charger records");

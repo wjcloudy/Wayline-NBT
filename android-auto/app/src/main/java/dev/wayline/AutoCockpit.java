@@ -17,36 +17,51 @@ final class AutoCockpit extends Screen {
     AutoCockpit(AutoHome home){super(home.getCarContext());this.home=home;}
 
     static final class Snapshot {
-        final String level,range,air,pack,power,detail,source,summary,conditions,leg;
+        final String level,range,air,pack,power,detail,source,summary,conditions,leg,readings,flow;
         final boolean charging;
-        final double pct;
+        final double kw;
+        final HuReading sample;
+        final JSONObject stats;
+        final long at;
         Snapshot(Context c,HuReading reading,JSONObject s,long now){
             boolean sim=s!=null&&s.optBoolean("simulation");
             HuReading h=!sim&&reading!=null&&reading.live(now)?reading:null;
             boolean known=h!=null&&HeadUnitFeed.usable(c,h,now);
-            pct=known?h.soc:Double.NaN;
+            double pct=known?h.soc:Double.NaN;
             source=sim?"Simulation · no car data":HeadUnitFeed.status(c);
             level=known?HuReading.fmt(pct,"%.1f%%"):"";
             AutoRange units=new AutoRange(s);
             range=h!=null&&Double.isFinite(h.rangeKm)?units.miles(h.rangeKm/Guide.KM):"";
             air=h!=null&&Double.isFinite(h.outside)?HuReading.fmt(h.outside,"%.1f °C outside"):"";
-            pack=h!=null&&h.thermal(now)?HuReading.fmt(h.temp,"%.1f °C cells"):"";
-            double kw=h!=null&&h.power(now)?h.volts*h.amps/1000:Double.NaN;
+            pack=h!=null&&h.thermal(now)?HuReading.fmt(h.temp,"%.1f °C battery"):"";
+            kw=h!=null&&h.power(now)?h.volts*h.amps/1000:Double.NaN;
+            at=now;sample=Double.isFinite(kw)?h:null;
             String charge=AutoEnergy.charge(s);
             charging=kw>=.3&&!charge.isEmpty();
+            stats=charging?s.optJSONObject("chargeStats"):null;
             power=!Double.isFinite(kw)?"":Math.abs(kw)<.05?"Idle":
                     HuReading.fmt(Math.abs(kw),kw<0?"%.1f kW out":charging?"%.1f kW charging":"%.1f kW in");
+            boolean remote=s!=null&&(s.optBoolean("maps")||s.optBoolean("external"));
+            boolean parked=AutoJourney.stationary(s);
+            leg=known?(remote?sharedTrip(s):localTrip(s)):"";
+            String spread=h!=null&&parked&&h.spread(now)?HuReading.fmt(h.delta,"%.0f mV spread"):"";
+            readings=join(join(pack,spread),air);
+            String circuit=parked&&sample!=null?
+                join(HuReading.fmt(h.volts,"%.1f V"),HuReading.fmt(h.amps,"%+.1f A")):"";
+            flow=join(power,circuit);
             String line=pack;
-            if(charging&&charge.contains(" · "))line=join(pack,charge.substring(charge.indexOf(" · ")+3).trim());
-            leg=known?sharedTrip(s):"";
-            if(!leg.isEmpty()&&!charging){
+            if(charging){
+                line=charge.contains(" · ")?charge.substring(charge.indexOf(" · ")+3).trim():"";
+            }else if(!leg.isEmpty()){
                 String rolling=AutoJourney.recent(s);
                 String use=rolling.isEmpty()?AutoJourney.efficiency(s):rolling;
                 if(use.contains("/"))line=use.replace(" estimated"," est.").replace(" recently"," recent");
             }
-            detail=join(power,line);
-            boolean remote=s!=null&&(s.optBoolean("maps")||s.optBoolean("external"));
-            conditions=!leg.isEmpty()?leg:remote&&known?join(air,routeStatus(s)):join(air,known?"iDrive connected":source);
+            detail=!charging&&leg.isEmpty()&&parked&&!remote?flow:join(power,line);
+            if(!leg.isEmpty())conditions=leg;
+            else if(remote&&known)conditions=join(air,routeStatus(s));
+            else if(known&&(parked||charging)&&!readings.isEmpty())conditions=readings;
+            else conditions=join(air,known?"iDrive connected":source);
             summary=known?join(join(level,range.isEmpty()?"":range+" BMW"),power):source;
         }
         // Maps doesn't publish its chosen route to this app. Display only our
@@ -60,13 +75,17 @@ final class AutoCockpit extends Screen {
                 return s.optString("status").toLowerCase(java.util.Locale.ROOT).contains("unavailable")?
                     "Route unavailable":"Matching route";
             if(!s.optBoolean("live")||!s.optBoolean("batteryKnown"))return "Waiting for battery";
+            String first=AutoStops.departure(s);
+            if(!first.isEmpty())return first;
             if(s.has("plan"))return "Check charge plan";
             return "Estimate pending";
         }
         static String sharedTrip(JSONObject s){
-            if(s==null||!s.optBoolean("external")||!s.optBoolean("legShared")||
-                    s.optBoolean("simulation")||s.optBoolean("mapsPending")||s.optBoolean("review")||
-                    !AutoJourney.powered(s))return "";
+            return s!=null&&s.optBoolean("external")&&s.optBoolean("legShared")?localTrip(s):"";
+        }
+        private static String localTrip(JSONObject s){
+            if(!AutoJourney.powered(s)||s.optBoolean("simulation")||s.optBoolean("mapsPending")||
+               s.optBoolean("review"))return "";
             JSONObject stop=AutoStops.next(s);
             double arrival=EnergyWidget.arrival(s);
             if(!Double.isFinite(arrival))return "";
@@ -80,61 +99,30 @@ final class AutoCockpit extends Screen {
         static String join(String a,String b){
             return a.isEmpty()?b:b.isEmpty()?a:a+"  ·  "+b;
         }
-        String key(){return summary+"|"+conditions+"|"+detail+"|"+range+"|"+charging;}
+        String key(){
+            return summary+"|"+conditions+"|"+detail+"|"+range+"|"+charging+"|"+
+                    (sample==null?0:sample.powerAt)+"|"+(stats==null?0:stats.optString("points").hashCode());
+        }
+        WidgetTrace trace(){
+            return sample==null?null:new WidgetTrace(HeadUnitFeed.history,at,sample,charging,stats);
+        }
     }
 
     static Snapshot snapshot(AutoHome home){
         return new Snapshot(home.getCarContext(),HeadUnitFeed.current(),home.vehicle(),SystemClock.elapsedRealtime());
     }
 
-    // The host places a still illustration alongside its own text and controls.
-    // No hand-painted interaction targets or scrolling in a projected pane.
-    static Bitmap picture(Context c,double percent,boolean charging){
-        Bitmap b=Bitmap.createBitmap(384,384,Bitmap.Config.ARGB_8888);
-        Canvas canvas=new Canvas(b);
-        Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
-        int accent=charging?WidgetTrace.MINT:WidgetTrace.BLUE;
-        WidgetGlass.pool(canvas,p,192,177,190,157,0xd10b3561);
-        WidgetGlass.pool(canvas,p,192,178,189,99,0x9b185aa6);
-        p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
-        RectF arc=new RectF(36,40,348,352);
-        p.setStrokeWidth(4.5f);p.setColor(0xff305171);canvas.drawArc(arc,202,136,false,p);
-        for(int i=0;i<=40;i++){
-            canvas.save();canvas.rotate(202+136f*i/40,192,196);
-            p.setStrokeWidth(i%5==0?2.6f:1.5f);p.setColor(i%5==0?0xcebbdefe:0x887ab1de);
-            canvas.drawLine(356,196,i%5==0?365:360,196,p);
-            canvas.restore();
-        }
-        boolean known=percent>=0&&percent<=100;
-        if(known){
-            float sweep=(float)(136*percent/100.);
-            p.setColor(Color.WHITE);
-            p.setShader(new LinearGradient(36,0,348,0,charging?0xff00a795:0xff238bfd,accent,Shader.TileMode.CLAMP));
-            p.setStrokeWidth(6.5f);canvas.drawArc(arc,202,sweep,false,p);p.setShader(null);
-            double angle=Math.toRadians(202+sweep);
-            float x=192+156*(float)Math.cos(angle),y=196+156*(float)Math.sin(angle);
-            WidgetGlass.pool(canvas,p,x,y,26,26,accent);
-            WidgetGlass.pool(canvas,p,x,y,12,12,accent);
-            p.setColor(Color.WHITE);canvas.drawCircle(x,y,4.8f,p);
-        }
-        p.setColor(Color.WHITE);p.setStyle(Paint.Style.FILL);
-        canvas.drawBitmap(WidgetGlass.car(c),8,71,p);
-        String label=known?HuReading.fmt(percent,"%.1f"):"—";
-        p.setTypeface(c.getResources().getFont(R.font.lato_medium));
-        p.setTextSize(59);float w=p.measureText(label);
-        p.setTextSize(33);float left=192-(w+p.measureText("%")+3)/2;
-        p.setTextSize(59);canvas.drawText(label,left,346,p);
-        p.setColor(0xffc3def4);p.setTextSize(33);canvas.drawText("%",left+w+3,346,p);
-        return b;
-    }
     void refresh(){
-        Snapshot h=snapshot(home);
-        if(!rendered.equals(h.key()))invalidate();
+        if(!rendered.equals(snapshot(home).key()))invalidate();
     }
     @Override public Template onGetTemplate(){
         Snapshot h=snapshot(home);
         rendered=h.key();
         return pane(home,h,false);
+    }
+    private static Action action(AutoHome home,int icon,String title,boolean primary,Runnable fn){
+        return new Action.Builder().setIcon(new CarIcon.Builder(IconCompat.createWithResource(home.getCarContext(),icon)).build())
+            .setTitle(title).setFlags(primary?Action.FLAG_PRIMARY:0).setOnClickListener(fn::run).build();
     }
     static PaneTemplate pane(AutoHome home,Snapshot h,boolean launcher){
         Pane.Builder pane=new Pane.Builder();
@@ -146,17 +134,27 @@ final class AutoCockpit extends Screen {
         // Only subtitles and the illustration change between frames. Android
         // Auto treats renamed rows as new steps, eventually exhausting its task limit.
         String battery=Snapshot.join(h.level,h.range.isEmpty()?"":h.range+" BMW range");
-        if(!h.leg.isEmpty())battery=Snapshot.join(battery,h.air);
-        pane.addRow(AutoHome.row("Battery and range",battery.isEmpty()?(count>=3?"No current reading":h.source):battery,null));
-        if(count>=2)pane.addRow(AutoHome.row("Energy",
-                count==2&&!h.leg.isEmpty()?h.leg:h.detail.isEmpty()?"Waiting for battery data":h.detail,null));
-        if(count>=3)pane.addRow(AutoHome.row("Trip and conditions",h.conditions,null));
-        pane.setImage(new CarIcon.Builder(IconCompat.createWithBitmap(picture(home.getCarContext(),h.pct,h.charging))).build());
-        pane.addAction(AutoHome.title("Battery details",home::battery));
-        pane.addAction(AutoHome.title("Find charger",()->home.stops(true)));
+        if(!h.leg.isEmpty())battery=Snapshot.join(battery,h.charging?h.pack:h.air);
+        if(count==1)battery=Snapshot.join(battery,h.power);
+        pane.addRow(home.item(R.drawable.aa_battery,"Battery and range",
+            battery.isEmpty()?(count>=3?"No current reading":h.source):battery,null));
+        if(count>=2)pane.addRow(home.item(R.drawable.aa_usage,"Energy",
+                count==2&&!h.leg.isEmpty()&&!h.charging?h.leg:
+                h.detail.isEmpty()?"Waiting for battery data":h.detail,null));
+        if(count>=3)pane.addRow(home.item(R.drawable.aa_route,"Trip and conditions",h.conditions,null));
+        // Always keep the essential readings in host text. A narrow host
+        // may omit the illustration. Never fill a missing signal with art.
+        WidgetTrace trace=h.trace();
+        if(trace!=null){
+            Bitmap art=AutoDriveArt.picture(home.getCarContext(),trace,(float)h.kw);
+            pane.setImage(new CarIcon.Builder(IconCompat.createWithBitmap(art)).build());
+        }
+        pane.addAction(action(home,R.drawable.aa_battery,"Battery details",true,home::battery));
+        pane.addAction(action(home,R.drawable.aa_charge,"Find charger",false,()->home.stops(true)));
         PaneTemplate.Builder template=new PaneTemplate.Builder(pane.build()).setTitle("Live i3");
         if(!launcher)template.setHeaderAction(Action.BACK);
-        if(launcher)template.setActionStrip(new ActionStrip.Builder().addAction(AutoHome.title("Navigate",home::navigate)).build());
+        if(launcher)template.setActionStrip(new ActionStrip.Builder()
+            .addAction(action(home,R.drawable.aa_map,"Navigate",false,home::navigate)).build());
         return template.build();
     }
 }

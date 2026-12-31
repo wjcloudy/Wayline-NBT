@@ -29,7 +29,7 @@ void inspection(const State& t){
         title(Bolt,state);
         metric(measured?fabs(kw):NAN,"kW",1,10,kw>.15?mint:white);
         rule(308);
-        stat(355,Mark::Charge,t.shownSource(),t.shownLevel(),1,"%",t.unverified()?amber:accent);
+        stat(355,Mark::Charge,t.shownSource(),t.shownLevel(),1,"%",t.unverifiedDisplay()?amber:accent);
         stat(403,Mark::Heat,"Cell average",p.temp,1,"\177C");
         stat(452,Mark::Balance,"Cell delta",p.delta(),0," mV");
         rowLabel(Mark::Layers,509,1,dim,"8 modules   /   96 cells   /   Illustration");
@@ -48,7 +48,7 @@ void inspection(const State& t){
         title(CarIcon,t.prefs.carName());
         rowLabel(Mark::Charge,199,3,dim,"120 Ah   /   Electric");
         rule(233);
-        stat(286,Mark::Charge,t.shownSource(),t.shownLevel(),1,"%",t.unverified()?amber:accent);
+        stat(286,Mark::Charge,t.shownSource(),t.shownLevel(),1,"%",t.unverifiedDisplay()?amber:accent);
         stat(336,Mark::Power,"Power",p.kw(),1," kW");
         stat(386,Mark::Climate,"Cabin",t.demo?(std::isfinite(p.soc)?21.:NAN):t.car.value(Car::Cabin,t.now),1,"\177C");
         if(t.roadSensors())statusLine(436,Mark::Door,"Doors",t.doorsFresh()?t.car.inputs.summary():"No reading",

@@ -20,6 +20,7 @@ public final class NbtNavigation extends Service {
     private final Handler timer=new Handler(Looper.getMainLooper());
     private final Runnable poll=this::checkLink;
     private volatile long lastContact;
+    private final NbtLink.ContactTimeout contact=new NbtLink.ContactTimeout();
     long since;
     private boolean withTraffic;
     volatile NbtIncidents incidents=new NbtIncidents();
@@ -96,7 +97,7 @@ public final class NbtNavigation extends Service {
             finish(Drive.active!=null?"Phone guidance took over.":"Navigation link ended. Check pairing and permissions.");
             return;
         }
-        if(SystemClock.elapsedRealtime()-lastContact>=LOST_MS&&!NbtLink.busy()){
+        if(contact.expired(lastContact,LOST_MS)){
             finish("No reply from the car. Restart the link when connected.");return;
         }
         NbtControls.poll(this);

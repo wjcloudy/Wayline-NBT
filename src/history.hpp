@@ -15,13 +15,15 @@ struct Moving {
     double hours=0,miles=0,used=0,recovered=0;
     double speed=0,power=0;
     uint64_t at=0;
-    void pause(){at=0;}
+    // The same pack reply can be displayed through many speed updates.
+    // Keep its timestamp consumed even when the interval is interrupted.
+    void pause(){speed=power=0;}
     void step(uint64_t stamp,double kph,double kw){
         if(!stamp||!std::isfinite(kph)||kph<1||kph>250||!std::isfinite(kw)||fabs(kw)>180){
-            pause();return;
+            at=std::max(at,stamp);pause();return;
         }
-        if(stamp==at)return;
-        if(at&&stamp>at&&stamp-at<=5500){
+        if(stamp<=at)return;
+        if(at&&speed>=1&&stamp-at<=5500){
             const double interval=(stamp-at)/3600000.;
             hours+=interval;miles+=(speed+kph)*interval/(2*1.609344);
             // Split a sign change at its interpolated zero crossing.
@@ -442,17 +444,24 @@ struct Sessions {
     Series<16000> trace;
     uint64_t last=0,start=0,lastPositive=0,firstPositive=0;
     int positiveSamples=0;
-    double kwh=0,lastKw=NAN,startSoc=NAN;
+    double kwh=0,lastKw=NAN,startSoc=NAN,firstSoc=NAN;
     bool confirmed=false;
     bool charging(uint64_t now)const{
         return confirmed && now>=lastPositive && now-lastPositive<6000;
     }
     void pause(){
-        firstPositive=0;positiveSamples=0;confirmed=false;lastKw=NAN;
+        firstPositive=0;positiveSamples=0;confirmed=false;lastKw=firstSoc=NAN;
     }
     void clear(){
         start=last=lastPositive=0;pause();
         kwh=0;startSoc=NAN;trace.clear();recent.clear();peaks.clear();
+    }
+    void addCharge(uint64_t stamp,double kw,double deg){
+        if(stamp<=lastPositive)return;
+        if(std::isfinite(lastKw)&&stamp-lastPositive<6000)
+            kwh+=(lastKw+kw)*.5*(stamp-lastPositive)/3600000.;
+        lastPositive=stamp;lastKw=kw;
+        if(!trace.count || stamp-trace[trace.count-1].time>=5000)trace.add(stamp,kw,deg);
     }
     void step(const Sample& s,double kph,uint64_t now){
         const double kw=s.pack.kw();
@@ -470,17 +479,22 @@ struct Sessions {
             if(kph>=5)start=0;
             return;
         }
-        if(!firstPositive)firstPositive=last;
+        if(!firstPositive){firstPositive=last;firstSoc=s.pack.soc;}
         ++positiveSamples;
         if(positiveSamples<3||last-firstPositive<10000)return;
-        confirmed=true;
-        if(!start||last-lastPositive>120000){
-            trace.clear();start=last;kwh=0;startSoc=s.pack.soc;lastKw=NAN;
+        if(!confirmed){
+            confirmed=true;
+            if(!start||firstPositive-lastPositive>120000){
+                trace.clear();start=firstPositive;kwh=0;startSoc=firstSoc;lastKw=NAN;
+            }
+            // Confirmation guards against regen at a stop. Once confirmed,
+            // recover the measured ramp from this uninterrupted run only.
+            for(int i=0;i<recent.count-1;++i){
+                const auto& p=recent[i];
+                if(p.time>=firstPositive)addCharge(p.time,p.kw,p.deg);
+            }
         }
-        if(std::isfinite(lastKw)&&last-lastPositive<6000)
-            kwh+=(lastKw+kw)*.5*(last-lastPositive)/3600000.;
-        lastPositive=last;lastKw=kw;
-        if(!trace.count || last-trace[trace.count-1].time>=5000)trace.add(last,kw,s.pack.temp);
+        addCharge(last,kw,s.pack.temp);
     }
 };
 inline double netCurve(double soc){

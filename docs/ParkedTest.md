@@ -1,10 +1,10 @@
-# Parked check for NBT 0.5.13 and Android 0.86
+# Parked check for NBT 0.5.14 and Android 0.87
 
 Start with [Drive.md](Drive.md). Fit the car package through Manager. Leave the OBD port empty. Keep the car parked. The desktop tests used simulated signals. Record only pass, fail and approximate timings. Do not publish pairing codes, vehicle identifiers or private routes.
 
 ## Native display
 
-1. Check Wayline is sequence 24 and Manager grants Car data, Diagnostics and Service on bridge 1.26. Remove competing diagnostic tools.
+1. Check Wayline is sequence 25 and Manager grants Car data, Diagnostics and Service on bridge 1.26. Remove competing diagnostic tools.
 2. On a new install wait for a fresh BMW speed signal. **OPTION → Car readings** should show On. A saved Off stays off. Changing the switch applies to later trips. The adjacent live state may still say Waiting while data arrives.
 3. Compare **Vehicle** with the BMW range and available charge. Press for tyres. In **OPTION → Data status** check ages for charge, power, cell temperatures and cell voltage. Missing tyres can be asleep. Do not treat missing readings as zeros.
 4. Check **Battery** for voltage, current, net power, cell spread and temperature. With the car already charging, compare a steady interval with **Charging**. Pack power and charger output differ. Confirm a lost reading leaves a gap. Do not expect an immediate target prediction.
@@ -21,7 +21,7 @@ Start with [Drive.md](Drive.md). Fit the car package through Manager. Leave the 
 
 ## Optional phone checks
 
-- Install **Wayline-Auto-0.86.apk** on the phone. Choose **Pair Wayline** even if the Manager app is paired. Try **Scan car QR code** on Android 10 or later or join the car network manually. Compare all six digits on iDrive and the phone. Check **Car link → Car connection → Check file access**. Confirm that no battery page is shared by default.
+- Install **Wayline-Auto-0.87.apk** on the phone. Choose **Pair Wayline** even if the Manager app is paired. Try **Scan car QR code** on Android 10 or later or join the car network manually. Compare all six digits on iDrive and the phone. Check **Car link → Car connection → Check file access**. Confirm that no battery page is shared by default.
 - Open **Offline maps**. Check actual capacity. Confirm that a low limit prevents a large transfer. Download on home Wi-Fi, then send the saved files while parked. Check area and dates on the head unit. Leave existing maps alone if no update is needed.
 - Select **OPTION → Send car data** on the head unit and **Read from iDrive** on the phone. Verify battery and tyre readings agree. Disable sharing and confirm phone readings go away while native readings continue.
 - With sharing restored, choose **Keep widget live** on Android. Check the Stop notification. Choose each **Widget gauge** style and verify the updated panel on a host that offers a widget. It contains no wordmark, clock or car. Check a non-trip, a shared trip and a charging case independently.

@@ -199,12 +199,12 @@ function render(){
  }
  if(!isTrip)$('prediction').hidden=false;
  $('prediction').className=batteryPending()?'pending':short?'bad':low?'warn':'';
- if(!isTrip||batteryPending())$('prediction').innerHTML=batteryPending()?`<h3>${escapeText(s.source)}</h3><div class="sub">Range and charging predictions need a verified BMW reading.</div><button class="link" id="tryBLE">BMW iDrive · check connection</button>`:s.valid?`<div class="row"><div class="grow"><div class="hint">${withCharge?'After '+countStops(tripPlan.rows.length):short?'Range shortfall':'Range at arrival'}</div><div class="big">${short?Math.ceil(-range):Math.floor(range)}<span class="unit"> ${unit()}${short?' short':''}</span></div></div>
+ if(!isTrip||batteryPending())$('prediction').innerHTML=batteryPending()?`<h3>${escapeText(s.source)}</h3><div class="sub">Range and charging predictions need a verified BMW reading.</div><button class="link" id="openCarLink">BMW iDrive · check connection</button>`:s.valid?`<div class="row"><div class="grow"><div class="hint">${withCharge?'After '+countStops(tripPlan.rows.length):short?'Range shortfall':'Range at arrival'}</div><div class="big">${short?Math.ceil(-range):Math.floor(range)}<span class="unit"> ${unit()}${short?' short':''}</span></div></div>
  <button id="economy"><small>${chargeMode(s)?'Check battery':tripPlan?'Max to next stop':'Max for reserve'}</small><b>${cap}</b></button></div>
  <div class="track"><span class="used" style="width:${s.soc}%"></span><span class="left" style="width:${Math.max(0,p)}%"></span><i style="left:${Math.min(100,s.reserve)}%"></i></div>
  <div class="row key"><strong>${short?'Charge needed':Math.floor(p)+'% at arrival'} · ${reserveLabel()} reserve</strong><span>${s.terrain?icon('hill',16)+' +'+s.ascent+' m':'Elevation unknown'}</span></div>`:
  `<h3>${escapeText(s.status)}</h3><div class="sub">${escapeText(s.source)}</div><button class="link" data-retry>Check again</button>`;
- if($('tryBLE'))$('tryBLE').onclick=retryReader;
+ if($('openCarLink'))$('openCarLink').onclick=retryReader;
  const economyClick=chargeMode(s)?openCharge:()=>openSheet('energy','Motorway speed estimate',`<h2>${cap}</h2><p>Highest modelled motorway cruise speed that leaves ${s.via?reserveLabel():arrivalLabel()} at ${escapeText(s.via||s.name)}. Follow posted limits and conditions. Never speed up to meet this estimate.</p><div class="note">${s.terrain?'Elevation · '+s.ascent+' m up, '+s.descent+' m down':'Elevation unavailable'}<br>${s.use!=null?s.use.toFixed(1)+' kWh predicted at current cruise estimate':'Simulated energy use'}<br>${efficiencyText(s.efficiency,efficiencyChoice())} · ${Number(s.capacity.toFixed(2))} kWh usable</div><p>Cruise estimate is ${s.pace??70} ${s.metric?'km/h':'mph'}. The forecast uses i3 speed tests and your consumption. Wind, temperature, hills and traffic can change it. A lower ceiling means you may need to slow down where appropriate or charge.</p>`);
  if(!isTrip&&$('economy'))$('economy').onclick=economyClick;
  const liveStop=isTrip&&s.valid&&!s.review&&!s.chargeStatus&&!batteryPending()&&!!(onwardSite()||s.chargingNow);
@@ -242,11 +242,7 @@ function render(){
  if(modal==='trip')refreshRecalc();
  if(modal==='stops')refreshSites();
  if(modal==='detail')updateDetail();
- if(modal==='car' && isTrip){
-   learning();$('adapterStatus').textContent=adapterSummary(s);
-   if(s.live&&Number.isFinite(s.soc))$('soc').value=s.soc.toFixed(1);
-   $('soc').disabled=s.live;
- }
+ if(modal==='car'&&isTrip)updateBatteryForm();
  updateChargeUI(moving);
  checkReservePopup();
  refreshMap();
@@ -335,7 +331,6 @@ document.addEventListener('visibilitychange',()=>{
 $('credits').onclick=()=>{if(phone)phone.credits();else window.open('https://www.openstreetmap.org/copyright','_blank','noopener')};
 function openSheet(key,title,body){
  $('settingsButton')?.remove();
- if(modal==='plan')stopDiscovery();
  $('overlay').classList.remove('landing');$('close').innerHTML=icon('close');$('close').ariaLabel='Close';
  document.querySelector('article').classList.toggle('reviewSheet',key==='review');
  modal=key;refreshMap();$('overlay').hidden=false;document.body.style.overflow='hidden';
@@ -366,8 +361,8 @@ function back(force=false){
  if(modal==='plan'){
    if(waitingTrip&&force!==true)return true;
    if(force!==true&&$('editSearch')){clearDestination();revealDestination();return true}
-   if(force!==true&&$('overlay').classList.contains('landing')){stopDiscovery();return false}
-   stopDiscovery();$('overlay').classList.remove('landing');
+   if(force!==true&&$('overlay').classList.contains('landing'))return false;
+   $('overlay').classList.remove('landing');
    if($('tom'))$('tom').value='';
  }
  modal='';refreshMap();document.querySelector('main').inert=false;$('overlay').hidden=true;document.body.style.overflow='';return true;
@@ -412,8 +407,8 @@ function details(s){
 function updateDetail(){
  const s=visibleStops().find(v=>v.lon===currentStop.lon && v.lat===currentStop.lat);
  if(s&&batteryPending()){
-   $('detail').innerHTML=`<div class="row siteDetail">${networkTile(s)}<div class="grow">${siteTitle(s)}${siteLine(s,true)}</div></div>${serviceLine(s)}${starControl(s)}${teslaAccessNote(s)}<p>${dist(s.distance)} away. Waiting for a battery reading to check reachability.</p><button class="secondary" id="awaitBattery">Battery &amp; adapter</button>`;
-   $('awaitBattery').onclick=car;return;
+   $('detail').innerHTML=`<div class="row siteDetail">${networkTile(s)}<div class="grow">${siteTitle(s)}${siteLine(s,true)}</div></div>${serviceLine(s)}${starControl(s)}${teslaAccessNote(s)}<p>${dist(s.distance)} away. Waiting for a battery reading to check reachability.</p><button class="secondary" id="awaitBattery">Check iDrive connection</button>`;
+   $('awaitBattery').onclick=openDiagnostics;return;
  }
  if(!s){$('detail').innerHTML='<p>This station is no longer ahead on your route.</p>';return}
  const p=stopPct(s),required=s.target??Math.ceil(arrivalReserve()+(state.miles+s.extra-s.distance)*100/full());

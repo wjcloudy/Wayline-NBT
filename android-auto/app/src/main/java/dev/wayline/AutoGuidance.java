@@ -169,7 +169,8 @@ final class AutoGuidance {
         // host's ETA card describes the destination and the next required stop.
         JSONObject stop=AutoStops.next(s);
         int targetPct=stop==null?0:stop.optInt("target");
-        if(!extra.isEmpty()&&plan!=null&&plan.optBoolean("possible")&&targetPct>0&&targetPct<=100&&Double.isFinite(pct))
+        if(!extra.isEmpty()&&plan!=null&&plan.optBoolean("possible")&&targetPct>0&&targetPct<=100&&
+                Double.isFinite(pct)&&!Itinerary.noTopUp(stop)&&!stop.optBoolean("tooFar")&&stop.optBoolean("safe",true))
             extra=(int)Math.floor(pct)+"% arrival · Charge to "+targetPct+"%";
         summary=extra;
         arrival=estimate(distance(miles*Road.METRES,metric),mins,summary);

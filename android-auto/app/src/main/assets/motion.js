@@ -23,11 +23,35 @@ function direction(a,b){
  return Math.atan2((b[0]-a[0])*Math.cos(a[1]*Math.PI/180),b[1]-a[1]);
 }
 function angleDelta(to,from){return Math.atan2(Math.sin(to-from),Math.cos(to-from))}
-function roadHeading(line,at,speed){
- // A short chord straddling the car turns the map progressively through a bend.
- const a=routePoint(line,at-Math.max(4,speed*.35)/METRES_PER_MILE);
- const b=routePoint(line,at+Math.min(28,9+speed*.55)/METRES_PER_MILE);
- return separation(a,b)>.5?direction(a,b):null;
+function roadHeading(line,at,speed,ahead=false){
+ const radius=ahead?9+Math.min(11,speed*.38):4+Math.min(7,speed*.25);
+ const a=routePoint(line,at-radius/METRES_PER_MILE);
+ const b=routePoint(line,at+(ahead?radius*2.05:radius+1)/METRES_PER_MILE);
+ if(separation(a,b)>radius*.5)return direction(a,b);
+ const before=routePoint(line,at-1/METRES_PER_MILE),after=routePoint(line,at+1/METRES_PER_MILE);
+ return separation(before,after)>.25?direction(before,after):null;
+}
+// Use the same two continuous angles as the projected and NBT maps.
+class MapHeading {
+ update(goal,seconds,camera){
+   this.moving=false;
+   if(!Number.isFinite(this.value)||seconds==null){
+     this.value=goal;this.rate=0;return goal;
+   }
+   const elapsed=Math.min(.12,Math.max(0,seconds)),steps=Math.max(1,Math.ceil(elapsed*90));
+   const w=camera?6.2:15,cap=camera?1.35:2.8,dt=elapsed/steps;
+   const accel=(camera?5:14)*dt,decay=Math.exp(-w*dt);
+   const target=this.value+angleDelta(goal,this.value);
+   for(let i=0;i<steps;i++){
+     const v=(this.rate+w*(w*(target-this.value)-this.rate)*dt)*decay;
+     const speed=Math.max(-cap,Math.min(cap,this.rate+Math.max(-accel,Math.min(accel,v-this.rate))));
+     this.value+=.5*(this.rate+speed)*dt;
+     this.rate=speed;
+   }
+   this.moving=Math.abs(target-this.value)>.0005||Math.abs(this.rate)>.003;
+   if(!this.moving){this.value=target;this.rate=0}
+   return this.value;
+ }
 }
 
 class FollowMotion {
@@ -100,9 +124,19 @@ class FollowMotion {
    const progress=Math.max(0,Math.min(f.limit,projected+f.offset*(1-blend)));
    let here=f.matched?routePoint(f.line,progress):f.point;
    if(f.from&&u<1)here=mixPoint(f.from,here,blend);
-   const heading=f.matched?roadHeading(f.line,progress,f.speed):f.course;
+   let heading=f.matched?roadHeading(f.line,progress,f.speed):f.course;
+   let ahead=heading;
+   if(f.matched&&heading!=null){
+     const future=roadHeading(f.line,progress,f.speed,true);
+     if(future!=null)ahead+=.72*Math.max(-.76,Math.min(.76,angleDelta(future,heading)));
+     const measured=roadHeading(f.line,f.base,f.speed);
+     if(f.speed>=3&&f.course!=null&&measured!=null){
+       const delta=angleDelta(f.course,measured),bias=delta*Math.max(0,1-Math.abs(delta)/.96);
+       heading+=.45*bias;ahead+=.24*bias;
+     }
+   }
    const moving=f.v>0&&now-f.start+f.age<1250&&projected<f.limit&&
      (projected-f.base)*METRES_PER_MILE<40;
-   return {here,progress,heading,animate:u<1||moving};
+   return {here,progress,heading,ahead,animate:u<1||moving};
  }
 }

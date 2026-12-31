@@ -110,8 +110,7 @@ void enterPlace(const State& t){
     tiltLabel(297,0,-1,"Top menu");
     tiltLabel(348,-1,0,t.choosingPin?"Back to chargers":"Back to Places");
     tiltLabel(399,0,1,c.digits?"Letters":"Numbers");
-    tiltLabel(450,1,0,c.suggestions.count?"Choose match":t.choosingPin||(c.postal&&strlen(c.query)<2)?"Find matches":t.controlsReady()?"Search on phone":"Phone setup",
-        strlen(c.query)>1||(!c.postal&&!t.controlsReady()&&!t.demo));
+    tiltLabel(450,1,0,t.searchAction(),t.canSubmitSearch());
     text(449,505,1,accent,c.digits?"Delete before 0":"Delete before A");
     title(Pin,c.postal?"Postcode matches":"Phone search");
     if(c.suggestions.count){
@@ -144,7 +143,7 @@ void enterPlace(const State& t){
             text(911,355,2,dim,ready?"Try searching on your phone.":"Type two or more characters.");
             if(ready||(!c.postal&&!t.controlsReady()&&!t.demo))
                 cue(911,406,Control::Right,t.controlsReady()?"Ask Wayline Auto":"Phone setup",2);
-            rowLabel(Mark::Phone,462,1,accent,"On the phone, tap Car link.");
+            rowLabel(Mark::Phone,462,1,accent,t.controlsReady()?"Search uses the phone's internet.":"Pair Wayline or open Car link.");
         }
     }
 }
@@ -276,8 +275,8 @@ void places(State& t){
         rowLabel(Mark::Wireless,455,2,dim,"Check availability on the phone.");
     }else{
         rowLabel(Mark::Phone,271,3,white,"On your phone");
-        text(948,317,2,dim,"Open BMW iDrive and allow");
-        text(948,350,2,dim,"search and music controls.");
+        text(948,317,2,dim,"Car link > Navigate from iDrive");
+        text(948,350,2,dim,"Tap Start iDrive navigation.");
         rule(384);
         rowLabel(Mark::Send,430,2,white,"Or share from Maps and review");
         text(948,464,2,white,"the destination in Wayline.");

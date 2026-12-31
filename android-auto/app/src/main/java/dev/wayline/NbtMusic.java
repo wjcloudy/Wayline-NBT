@@ -23,6 +23,7 @@ public final class NbtMusic extends Service {
     private static volatile String last="";
     private final Handler handler=new Handler(Looper.getMainLooper());
     private volatile long lastReady;
+    private final NbtLink.ContactTimeout contact=new NbtLink.ContactTimeout();
     private volatile String info="Connecting to Wayline…";
     long since;
     private int previous=-1;
@@ -134,12 +135,11 @@ public final class NbtMusic extends Service {
     }
     private final Runnable poll=new Runnable(){
         public void run(){
-            long now=SystemClock.elapsedRealtime();
             if(active!=NbtMusic.this)return;
             if(!NbtLink.paired(NbtMusic.this)||!granted(NbtMusic.this)||!canShowStop(NbtMusic.this)){
                 finish("Music session ended. Start a new link when parked.");return;
             }
-            if(now-lastReady>90000&&!NbtLink.busy()){
+            if(contact.expired(lastReady,90000)){
                 finish("No response from Wayline on iDrive. Music link stopped.");return;
             }
             NbtControls.poll(NbtMusic.this);

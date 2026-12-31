@@ -1,6 +1,6 @@
-# Wayline Auto 0.86 with Wayline NBT 0.5.13
+# Wayline Auto 0.87 with Wayline NBT 0.5.14
 
-The phone companion, projected navigation, Live i3 screen and widget are a single app. **Wayline-Auto-0.86.apk** (Android 8 or later) reads from the head unit through Manager. No plug-in reader is needed. Follow [the setup guide](Drive.md) for the exact order, permission grants and supported installation routes.
+The phone companion, projected navigation, Live i3 screen and widget are a single app. The current beta is **Wayline-Auto-0.87.apk** (Android 8 or later). It reads from the head unit through Manager. No plug-in reader is needed. Follow [the setup guide](Drive.md) for permissions and installation.
 
 ## On the phone
 
@@ -13,15 +13,36 @@ The phone companion, projected navigation, Live i3 screen and widget are a singl
 
 For desktop work, follow [the DHU guide](DesktopHeadUnit.md). The [Android test requirements](https://developer.android.com/training/cars/testing) for a real receiver require a trusted source. The debug APK distributed here is for the phone and desktop tests. A privately signed APK alone cannot make a Car App Library app eligible for real projection.
 
-When a live feed is connected the root can open directly on **Live i3**. You can also choose it in the app. The larger page keeps the car artwork, battery, BMW range, power and route information. **Battery details**, **Find charger** and **Navigate** are rotary targets. The host controls styling, the size of the image and dashboard eligibility. There is no custom overlay over another navigator.
+## What appears on the car display
+
+| What you open | What Wayline controls | What the host decides |
+| --- | --- | --- |
+| Wayline in NBT Manager | Native menus, motion, vehicle models, gauges and the map | The car gives the app a display area. A BMW split-screen widget is separate from Android Auto. |
+| Wayline Auto → Live i3 | The readings, icons, illustration and available actions | Android Auto lays out the [pane](https://developer.android.com/design/ui/cars/guides/templates/pane-template) and [grid](https://developer.android.com/design/ui/cars/guides/templates/grid-template), including rotary focus. It can hide pictures or shorten rows. |
+| Wayline Auto guiding | Wayline renders its own map, marker, road notices and battery panel | Android Auto supplies the [turn card, ETA, controls and available area](https://developer.android.com/design/ui/cars/guides/templates/navigation-template). |
+| Google Maps guiding | Wayline can keep reading BMW data. The optional phone overlay stays on the phone. | Google Maps draws its own map. Android Auto chooses any adjacent cards or widgets. |
+
+**Live i3** can open directly when the paired BMW feed is enabled. Choose **Battery details** or **Find charger** with the controller. Choose **Navigate** on Live i3 for destinations. Opening the vehicle page leaves the current navigator in charge.
+
+<img src="screens/drive-art.png" width="194" alt="15.1 kW leaving the pack with one minute of history"> <img src="screens/charge-art.png" width="194" alt="Charge session with a peak of 48.1 kW"> <img src="screens/tyre-art.png" width="194" alt="Tyre pressures and temperatures"> <img src="screens/pack-art.png" width="194" alt="Battery cell temperatures">
+
+These are the actual pane illustrations with simulated data. The first shows the last minute of power, with blue for energy used and mint for energy returned. The tiny outer markers hold the two peaks. The second shows session time, charge curve and peak after charging is confirmed. Metering is sampled and subject to host refresh limits. Gaps in the feed remain gaps on the chart. Open **Battery details → Pack and tyres** while stopped for individual tyre readings when available.
 
 ## Map and battery widget
 
-These two Android test captures show the map and a tall **Wayline i3 battery** widget side by side. The M40 drive and readings are simulated. Android Auto supplies the turn card and controls, and decides which widgets fit. We haven’t verified this arrangement on the i3.
+These captures compare the same simulated Wayline map at 960 and 480 pixels wide. The narrow test keeps current charge and the forecast at the next stop. These are independent size tests. No fixed split or particular dashboard slot is guaranteed.
 
-<a href="screens/navigation-960.png"><img alt="Wayline map approaching roadworks on the M40" src="screens/navigation-960.png" width="540"></a> <a href="screens/widget-trip.png"><img alt="Battery widget showing 33 miles to go and an estimated 41% on arrival" src="screens/widget-trip.png" width="257"></a>
+<a href="screens/map-shared.png"><img alt="Wide map with arrival, power and efficiency" src="screens/map-shared.png" width="528"></a> <a href="screens/map-narrow.png"><img alt="Narrow map with current charge, arrival forecast and MAX" src="screens/map-narrow.png" width="264"></a>
 
-*Map © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). [Full-width navigation](screens/navigation-1440.png) · [More widget layouts](../README.md#battery-widget)*
+*Map © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). [Full width](screens/map-drive.png) · [Roadworks](screens/navigation-960.png) · [First charging stop](screens/map-stop.png) · [Regeneration](screens/map-regen.png)*
+
+During Wayline guidance, open **More → Navigation → Map display → Battery panel** (some hosts call Navigation **Navigation options**). Choose **Arrival and reserve**, **Power and efficiency**, **Compact** or **Arrival and power**. On short menus use the battery icon in Map display. A charging stop or a low arrival estimate takes priority over power. The white line marks the target reserve. The mint dot estimates how much charge will be left.
+
+**Green MAX** estimates a steady speed to reach the next confirmed charging stop or destination with the planned reserve. The red ring is a mapped road limit. MAX can equal that limit. Road signs and conditions take priority. The green value needs a fresh, matched position, a live battery reading, a feasible plan and a recent limit from **Mapped speed limits**. Enabling limits sends short road sections to Valhalla. Missing data or an uncertain handoff can hide the estimate.
+
+The separate **Wayline i3 battery** widget below has no map. The host picks a layout for its available space. A tall or wide widget can show MAX instead of miles to reserve. The smallest card can show it on the range line. [Compare widget layouts](../README.md#battery-widget) and [read the Android Auto availability notes](Hybrid.md).
+
+<a href="screens/widget-max.png"><img alt="Wayline battery widget with range MAX, 33 miles left and an estimated 41 percent at the stop" src="screens/widget-max.png" width="252"></a> <a href="screens/widget-trip-wide.png"><img alt="The compact Android widget" src="screens/widget-trip-wide.png" width="396"></a>
 
 For readings while another app is open, first check that **Read from iDrive** shows live data. Select **Car link → Car readings → Keep widget live** on the paired phone. You can stop updates from the phone notification. Adding the widget alone leaves the reader off.
 

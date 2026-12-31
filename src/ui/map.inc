@@ -133,7 +133,7 @@ struct View {
         for(unsigned i=r.index(start)+1;i<r.count;++i){
             bool done=r.line[i].m>=end;
             Geo b=done?r.point(end):r.line[i].p;
-            double ax,ay,bx,by,weight=thickness;
+            double ax,ay,bx,by,ra=thickness*.5,rb=ra;
             if(plane.active){
                 auto p=ground(a),q=ground(b);
                 if(!Chase::clip(p,q)){
@@ -142,7 +142,8 @@ struct View {
                 }
                 auto A=plane.project(p),B=plane.project(q);
                 ax=A.x;ay=A.y;bx=B.x;by=B.y;
-                weight*=limit(((ay+by)*.5-Chase::horizon())*.0055,.40,2.2);
+                ra*=limit((ay-Chase::horizon())*.0055,.40,2.2);
+                rb*=limit((by-Chase::horizon())*.0055,.40,2.2);
             }else{ax=u(a);ay=v(a);bx=u(b);by=v(b);}
             if(std::min(ax,bx)<893 && std::max(ax,bx)>-12 &&
                std::min(ay,by)<553 && std::max(ay,by)>62){
@@ -150,8 +151,7 @@ struct View {
                 if(span>=.35){
                     budget-=int(std::min(span,900.)+1);
                     if(budget<=0)return;
-                    pen.stroke(ax,ay,bx,by,weight,colour);
-                    pen.disc(bx,by,weight*.5,colour);
+                    pen.ribbon(ax,ay,bx,by,ra,rb,colour);
                 }else if(!done)continue;
             }
             a=b;
@@ -165,8 +165,9 @@ struct View {
             if(arrow){
                 halo(cx,cy+4,65,17,0x010611,220);
                 halo(cx,cy,49,14,skin(0x248cff),98);
-                const double center=cy-15.;
-                navart::pointer(pen,{double(cx),center,0,-1,1.05,Chase::mid(),center-Chase::horizon(),0});
+                const double delta=std::isfinite(bearing)?bearing-atan2(plane.fx,-plane.fy):0;
+                const double dx=sin(delta),dy=-cos(delta),center=cy+15*dy;
+                navart::pointer(pen,{cx+15*dx,center,dx,dy,1.05,Chase::mid(),center-Chase::horizon(),0});
             }else projectedCar(roadCars[sport][0],cx,cy);
             return;
         }
@@ -298,11 +299,14 @@ void draw(State& t){
     // Camera, route stroke, labels, marker and both backends use the
     // same pose. Guidance text and speech keep the actual matched fix.
     double progress=book.progress;
-    if(!t.demo&&guide)progress=t.mapTrack.route(t.now,book,t.kph());
+    if(t.demo&&guide){
+        // Replay already advances continuously. Still ease the camera yaw.
+        t.mapTrack.step(t.now,t.now,book.rev,true,progress,0,1,1,t.kph());
+    }else if(guide)progress=t.mapTrack.route(t.now,book,t.kph());
     else if(!t.demo&&freeDrive)here=t.mapTrack.free(t.now,t.car.gps,here,t.kph());
     else t.mapTrack=MapTrack();
     if(matched)here=route->point(progress);
-    double bearing=freeDrive&&t.course.known()?motion.course.value(t.now):NAN;
+    double bearing=NAN;
     Camera desired=camera(t,here,valid);
     if(preview){
         const double scales[]={1.5,3.,6.,15.,50.};
@@ -310,15 +314,24 @@ void draw(State& t){
         valid=false;
     }
     plane=Chase();
-    if(freeDrive&&t.freeChase){
-        plane.active=true;
-        if(std::isfinite(bearing)){plane.fx=sin(bearing);plane.fy=-cos(bearing);}
-    }
-    if(guide&&plane.follow(*route,progress,desired)){
-        if(!t.demo){
-            bearing=t.mapTrack.turn(atan2(plane.fx,-plane.fy));
-            plane.fx=sin(bearing);plane.fy=-cos(bearing);
+    if(freeDrive){
+        plane.active=t.freeChase;
+        if(!t.course.known()){
+            // With no fresh course, keep the last camera orientation. A
+            // stationary or temporarily uncertain fix needn't face north.
+            double yaw=t.mapTrack.yaw;
+            t.mapTrack.steer(NAN,std::isfinite(yaw)?yaw:0.);
+        }else{
+            t.mapTrack.steer(t.course.radians,t.course.radians);
+            bearing=t.mapTrack.pointer;
         }
+        plane.fx=sin(t.mapTrack.yaw);plane.fy=-cos(t.mapTrack.yaw);
+    }
+    if(guide){
+        double measured=!t.demo&&t.course.known()&&t.now>=t.course.at&&t.now-t.course.at<3000?t.course.radians:NAN;
+        t.mapTrack.followRoad(*route,progress,t.kph(),measured,book.progress);
+        bearing=t.mapTrack.pointer;
+        plane.fx=sin(t.mapTrack.yaw);plane.fy=-cos(t.mapTrack.yaw);
         plane.active=t.chase;
     }
     if(plane.active){

@@ -7,15 +7,17 @@ import org.json.*;
 
 /** Static companion graphics for battery panes. No controls or map overlays. */
 final class AutoEnergyArt {
-    private static final int EDGE=288, INK=AutoStyle.TEXT, FAINT=AutoStyle.SUB, CYAN=AutoStyle.ACCENT, MINT=AutoStyle.POSITIVE;
+    private static final int EDGE=288, INK=0xfff5fbff, FAINT=0xffc2d7e8, CYAN=WidgetTrace.BLUE, MINT=WidgetTrace.MINT;
     private final Bitmap image=Bitmap.createBitmap(EDGE,EDGE,Bitmap.Config.ARGB_8888);
     private final Canvas c=new Canvas(image);
     private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
     private AutoEnergyArt(){
         p.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         p.setTextAlign(Paint.Align.CENTER);p.setStrokeCap(Paint.Cap.ROUND);
-        // The host already supplies the pane. Paint directly onto it.
-        p.setStyle(Paint.Style.FILL);
+        // The host can be in either day or night mode. Keep white labels on
+        // our own dark backing with a glass shoulder, inside the illustration.
+        AutoStyle.panel(c,p,new RectF(2,2,286,283),30,1.25f);
+        WidgetGlass.pool(c,p,144,99,140,92,0x564190dc);
     }
     private void text(String v,float x,float y,float size,int colour){
         p.setStyle(Paint.Style.FILL);p.setColor(colour);p.setTextSize(size);
@@ -46,18 +48,19 @@ final class AutoEnergyArt {
             p.setColor(i%5==0?FAINT:AutoStyle.OUTLINE);p.setStrokeWidth(i%5==0?2.8f:2);
             c.drawLine(144+dx*inner,147+dy*inner,144+dx*132,147+dy*132,p);
         }
-        p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(16);
-        p.setColor(AutoStyle.GRID);c.drawArc(r,137,266,false,p);
+        p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(14);
+        p.setColor(0xff385576);c.drawArc(r,137,266,false,p);
         if(target>level){
             p.setColor(CYAN);c.drawArc(r,137,target*2.66f,false,p);
         }
         if(level>0){
             p.setColor(level<=reserve?0xffffbe6b:MINT);
-            if(level>reserve)p.setShader(new LinearGradient(35,186,227,34,AutoStyle.BLUE,MINT,Shader.TileMode.CLAMP));
+            if(level>reserve)p.setShader(new LinearGradient(35,186,227,34,0xff0684fc,MINT,Shader.TileMode.CLAMP));
             c.drawArc(r,137,(float)(266*level/100),false,p);p.setShader(null);
             double a=Math.toRadians(137+level*2.66);
-            p.setStyle(Paint.Style.FILL);p.setColor(INK);
-            c.drawCircle(144+(float)Math.cos(a)*110,147+(float)Math.sin(a)*110,4.5f,p);
+            float x=144+(float)Math.cos(a)*110,y=147+(float)Math.sin(a)*110;
+            WidgetGlass.pool(c,p,x,y,16,16,level<=reserve?AutoStyle.WARNING:MINT);
+            p.setColor(INK);c.drawCircle(x,y,4.5f,p);
         }
         if(reserve>0&&reserve<100){
             double t=Math.toRadians(137+reserve*2.66);
@@ -78,6 +81,7 @@ final class AutoEnergyArt {
         if(h==null||!h.live(now))return null;
         boolean any=false;
         for(double v:h.bar)any|=Double.isFinite(v);
+        for(double v:h.tyre)any|=Double.isFinite(v);
         if(!any)return null;
         AutoEnergyArt a=new AutoEnergyArt();
         if(top==null){
@@ -87,9 +91,10 @@ final class AutoEnergyArt {
         a.wheelDrawing(h);return a.icon();
     }
     private void wheelDrawing(HuReading h){
-        text("Pressure  ·  bar",144,29,24,INK);
+        text("Tyres  ·  bar / °C",144,32,22,INK);
+        WidgetGlass.pool(c,p,144,154,105,126,0xd41965ac);
         if(top!=null){
-            RectF dest=new RectF(77,42,211,274);
+            RectF dest=new RectF(76,44,212,273);
             Matrix m=new Matrix();
             m.setRectToRect(new RectF(0,0,top.getWidth(),top.getHeight()),dest,Matrix.ScaleToFit.CENTER);
             p.setFilterBitmap(true);p.setColor(Color.WHITE);
@@ -97,16 +102,15 @@ final class AutoEnergyArt {
         }
         for(int i=0;i<4;i++){
             boolean left=i%2==0;
-            float x=left?44:244,y=i<2?98:218;
+            float x=left?44:244,y=i<2?97:217;
             boolean known=Double.isFinite(h.bar[i]);
-            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2);p.setColor(known?CYAN:AutoStyle.GRID);
+            boolean temp=Double.isFinite(h.tyre[i]);
+            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2);p.setColor(known||temp?CYAN:AutoStyle.GRID);
             c.drawLine(x,y,left?100:188,y,p);
             p.setStyle(Paint.Style.FILL);c.drawCircle(left?100:188,y,3.4f,p);
-            p.setColor(known?0xff263c55:AutoStyle.SURFACE);
-            c.drawRoundRect(x-39,y-25,x+39,y+25,14,14,p);
-            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2);p.setColor(known?AutoStyle.BLUE:AutoStyle.GRID);
-            c.drawRoundRect(x-39,y-25,x+39,y+25,14,14,p);
-            text(known?HuReading.fmt(h.bar[i],"%.2f"):"—",x,y+9,26,known?INK:FAINT);
+            AutoStyle.panel(c,p,new RectF(x-36,y-32,x+36,y+32),11,1.2f);
+            text(known?HuReading.fmt(h.bar[i],"%.2f"):"—",x,y-4,24,known?INK:FAINT);
+            text(temp?HuReading.fmt(h.tyre[i],"%.0f°"):"—",x,y+21,20,temp?CYAN:FAINT);
         }
     }
     // The line spans the actual extremes. Its centre mark is the measured
@@ -118,22 +122,24 @@ final class AutoEnergyArt {
     }
     private void thermalDrawing(HuReading h){
         double spread=h.high-h.low;
-        text("Cell temperature",144,35,25,INK);
-        text(HuReading.fmt(h.temp,"%.1f °C"),144,99,43,CYAN);
-        text("Mean",144,129,20,FAINT);
+        text("Battery average",144,41,24,INK);
+        text(HuReading.fmt(h.temp,"%.1f °C"),144,103,47,INK);
         float x=spread>0?(float)(50+188*(h.temp-h.low)/spread):144;
+        for(int i=0;i<=20;i++){
+            float xx=50+9.4f*i;
+            p.setColor(i%5==0?FAINT:0x77589acc);p.setStrokeWidth(i%5==0?2:1.3f);
+            c.drawLine(xx,i%5==0?136:142,xx,149,p);
+        }
         p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(10);
-        p.setShader(new LinearGradient(50,165,238,165,AutoStyle.BLUE,MINT,Shader.TileMode.CLAMP));
+        p.setShader(new LinearGradient(50,165,238,165,0xff288fee,MINT,Shader.TileMode.CLAMP));
         c.drawLine(50,165,238,165,p);p.setShader(null);
-        p.setColor(AutoStyle.BASE);p.setStrokeWidth(1.6f);
-        for(int i=1;i<20;i++)c.drawLine(50+9.4f*i,160,50+9.4f*i,170,p);
-        p.setStyle(Paint.Style.FILL);p.setColor(CYAN);
-        c.drawCircle(50,165,7,p);c.drawCircle(238,165,7,p);
-        p.setColor(AutoStyle.SURFACE);c.drawCircle(x,165,14,p);
-        p.setColor(INK);c.drawCircle(x,165,9,p);
+        p.setColor(0x90d2f8ff);p.setStrokeWidth(2);c.drawLine(50,162,238,162,p);
+        WidgetGlass.pool(c,p,x,165,24,24,CYAN);
+        p.setColor(0xff123553);c.drawCircle(x,165,10,p);
+        p.setColor(INK);c.drawCircle(x,165,6.5f,p);
         text(HuReading.fmt(h.low,"%.1f°"),50,204,23,INK);
         text(HuReading.fmt(h.high,"%.1f°"),238,204,23,INK);
-        text(HuReading.fmt(spread,"%.1f °C spread"),144,259,24,FAINT);
+        text(HuReading.fmt(spread,"%.1f °C spread"),144,252,23,FAINT);
     }
 
     // The same square-root distance scale as the phone. Colour encodes
@@ -276,7 +282,8 @@ final class AutoEnergyArt {
     private void draw(Trace tr){
         text("Charge power",144,42,26,INK);
         int max=Math.max(10,10*(int)Math.ceil(tr.peak/10));
-        p.setStrokeWidth(2);p.setColor(AutoStyle.GRID);
+        p.setStrokeWidth(1.4f);p.setColor(0x47659cbc);
+        for(int i=0;i<=6;++i)c.drawLine(26+i*236f/6,91,26+i*236f/6,219,p);
         for(int i=0;i<=4;++i)c.drawLine(26,91+i*32,262,91+i*32,p);
         text(max+" kW",69,79,21,FAINT);
         text("0",32,252,21,FAINT);text(tr.elapsed(),186,252,22,FAINT);
@@ -297,7 +304,7 @@ final class AutoEnergyArt {
                 if(!single){
                     Path under=new Path(line);under.lineTo(x,219);under.lineTo(start,219);under.close();
                     p.setShader(fill);c.drawPath(under,p);p.setShader(null);
-                    p.setColor(CYAN);p.setStyle(Paint.Style.STROKE);c.drawPath(line,p);
+                    p.setColor(MINT);p.setStyle(Paint.Style.STROKE);c.drawPath(line,p);
                     p.setStyle(Paint.Style.FILL);
                 }
                 if(last){

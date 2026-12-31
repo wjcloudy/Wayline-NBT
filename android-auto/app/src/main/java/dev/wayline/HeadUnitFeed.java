@@ -44,7 +44,7 @@ final class HeadUnitFeed {
         schedule();
     }
     static void leave(Object owner){
-        owners.remove(owner);
+        if(!owners.remove(owner))return;
         if(owners.isEmpty()){
             generation++;next=lastStamp=0;reading=null;history.clear();parked.clear();
             main.removeCallbacks(loop);
@@ -96,9 +96,7 @@ final class HeadUnitFeed {
                         if(token!=generation||!enabled(c)){main.post(()->busy=false);return;}
                         HuReading h=read(NbtLink.connect(c));
                         main.post(()->complete(token,h,null));
-                    }catch(Exception ex){
-                        main.post(()->complete(token,null,NbtLink.explain(ex)));
-                    }
+                    }catch(Exception ex){main.post(()->failed(token,ex));}
                 });
             }
             main.postDelayed(this,400);
@@ -109,6 +107,20 @@ final class HeadUnitFeed {
         return HuReading.parse(body,System.currentTimeMillis()/1000L,SystemClock.elapsedRealtime());
     }
     static int generation(){return generation;}
+    static void failed(int token,Exception failure){
+        // A dropped connection can lose a single poll during Wi-Fi handover.
+        // Keep the original timestamps, never replay a measurement. A Manager
+        // reply, permission error, wrong network or clock change fails closed.
+        long now=SystemClock.elapsedRealtime();
+        if((failure instanceof java.net.SocketTimeoutException||failure instanceof java.net.SocketException||
+                failure instanceof java.io.EOFException)&&token==generation&&!owners.isEmpty()&&enabled(app)&&
+                reading!=null&&reading.live(now)&&HuReading.timely(reading.stamp,System.currentTimeMillis()/1000)){
+            busy=false;
+            next=now+1000;
+            return;
+        }
+        complete(token,null,NbtLink.explain(failure));
+    }
     static void complete(int token,HuReading h,String failure){
         busy=false;
         if(token!=generation||owners.isEmpty()||!enabled(app))return;

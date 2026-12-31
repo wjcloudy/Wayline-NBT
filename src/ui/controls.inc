@@ -68,7 +68,7 @@ struct Actions {
             turn="Choose";right="--";
             if(c.mode==Controls::Keyboard){
                 turn="Choose character";push=c.alphabet()[c.cursor]=='\b'?"Delete last":"Add character";
-                left="Return";right="Find matches";
+                left="Return";right=t.canSubmitSearch()?t.searchAction():"--";
                 down=c.digits?"Letters":"Numbers";
             }else if(c.mode==Controls::Results||c.mode==Controls::Preview){
                 bool map=c.mode==Controls::Preview;
@@ -100,8 +100,8 @@ struct Actions {
             down=turn;break;
         case Chargers:
             if(t.count())turn="Next charger";
-            right=t.canPick()?"Search postcode":!t.chargerCount()?"Map files":"Places";
-            push=t.count()?t.stationAction():right;
+            right=t.directRouting()?"Cancel route":t.canPick()?"Search postcode":!t.chargerCount()?"Map files":"Places";
+            push=t.directRouting()?"Cancel route":t.count()?t.stationAction():right;
             down=t.chargerAction();
             break;
         case Link:push=t.linkReturn>=0?"Return":t.demo?"Help":"EV sharing";

@@ -2,6 +2,7 @@ const canvas=document.getElementById('surface'), ctx=canvas.getContext('2d');
 const merc=([x,y])=>[(x+180)/360,(1-Math.asinh(Math.tan(y*Math.PI/180))/Math.PI)/2];
 let tileUrl,tiles=new Map(),focused=true,mapFrame=0,mapReady=false;
 const motion=new FollowMotion();
+const mapHeading=new MapHeading(),carHeading=new MapHeading();
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
 function refreshMap(){
  if(mapReady&&!mapFrame&&!document.hidden)mapFrame=requestAnimationFrame(draw);
@@ -287,7 +288,7 @@ function draw(stamp){
  let center=route[0],scale,fit;
  const prev=camera;
  const smooth=animate&&!flying&&!prev?.flying&&prev?.tracking&&previousHeadingTrip===state.tripId&&prev.version===state.routeVersion;
- let tween=animate&&pose?.animate||false;
+ let tween=animate&&pose?.animate||false,markerHeading=null;
  const fraction=smooth?1-Math.exp(-Math.min(65,Math.max(1,now-prev.time))/125):1;
  if(!state.valid){
     // Avoid jumping to a new zoom level and evicting the visible streets on reroute.
@@ -305,12 +306,14 @@ function draw(stamp){
       const approach=Math.max(4000000,Math.min(14500000,metresPerWorld*(room*.68-25)/Math.max(1,remaining)));
       scale+=(approach-scale)*Math.min(1,(650-remaining)/150);
     }
-    const target=pose?.heading??(line.length?roadHeading(line,progress,(state.speed||0)/3.6):null);
-    if(target!=null){
-      const diff=angleDelta(target,bearing);
-      if(smooth&&Math.abs(diff)>.001){
-        bearing+=diff*fraction;tween=true;
-      }else bearing=target;
+    const speed=(state.speed||0)/3.6;
+    const heading=pose?.heading??(line.length?roadHeading(line,progress,speed):null);
+    if(heading!=null){
+      const seconds=smooth&&now-prev.time<1200?(now-prev.time)/1000:null;
+      const target=pose?.ahead??roadHeading(line,progress,speed,true)??heading;
+      bearing=mapHeading.update(target,seconds,true);
+      markerHeading=carHeading.update(heading,seconds,false);
+      tween||=mapHeading.moving||carHeading.moving;
     }else if(previousHeadingTrip!==state.tripId)bearing=0;
  }else{
     const X=route.map(p=>p[0]),Y=route.map(p=>p[1]);
@@ -543,7 +546,8 @@ function draw(stamp){
        c.fillStyle='#2676ff28';c.fill();
      }else circle(hx,hy,36,'#2676ff21');
      c.save();c.translate(hx,hy);
-     if(browsing)c.rotate(angle+(pose?.heading??roadHeading(line,progress,(state.speed||0)/3.6)??-angle));
+     const relative=angle+(markerHeading??pose?.heading??(line.length?roadHeading(line,progress,(state.speed||0)/3.6):null)??-angle);
+     c.rotate(Math.atan2(Math.sin(relative),Math.cos(relative)*Math.cos(pitch)));
      c.lineJoin='round';
      const needle=new Path2D('M0 -24 L18 18 L0 11 L-18 18 Z');
      if(depth){

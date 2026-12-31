@@ -276,6 +276,7 @@ function preferenceIndex(){
 function preferencePage(page=''){
  const dialog=$('preferences');
  dialog.dataset.page=page;
+ dialog.discard=page?captureSettings(page):null;
  if(page&&dialog.dataset.trip)dialog.initialValues=tripPageValues(page);
  for(const panel of dialog.querySelectorAll('.prefPage'))panel.hidden=panel.id!==page;
  $('prefIndex').hidden=!!page;
@@ -289,6 +290,32 @@ function preferencePage(page=''){
  if(!dialog.open)dialog.showModal();
  dialog.scrollTop=0;
  $('prefBack').focus({preventScroll:true});
+}
+// These controls stay mounted while the driver moves between pages. Back
+// must discard edits even if a field is invalid, or the next Save (or trip)
+// quietly picks up the cancelled change.
+function captureSettings(page){
+ const controls=[...$(page).querySelectorAll('input,select')].map(el=>
+   [el,el.type==='checkbox'?'checked':'value',el.type==='checkbox'?el.checked:el.value]);
+ const card=wantCard;
+ return ()=>{
+   for(const [el,key,value] of controls)el[key]=value;
+   if(page==='navPrefs'){
+     wantCard=card;overlayStatus();$('cameraTilt').oninput();
+   }else if(page==='carOptions')$('profile').resetDrafts();
+   else if(page==='journeyPrefs')$('fasterRoutes').onchange();
+   else if(page==='moreSettings'){
+     // Removing a stored key already had its own confirmation. Never restore
+     // an old draft over a completed removal.
+     if($('tom').dataset.modified&&$('tom').dataset.saved==='no'){
+       $('tom').value='';
+       const trip=$('preferences').dataset.trip;
+       if(trip)phone.editPlan('preferences',JSON.stringify({trip,page,key:'',useSavedKey:false}));
+       delete $('tom').dataset.modified;
+     }
+     $('tomForget').textContent='Remove saved key';trafficMessage();trafficForm();
+   }
+ };
 }
 function tripPageValues(page){
  return JSON.stringify([...$(page).querySelectorAll('input,select')].map(el=>el.type==='checkbox'?el.checked:el.value).concat(wantCard));
@@ -307,29 +334,33 @@ function leavePreferences(done=false){
    return;
  }
  if(dialog.dataset.page){
-   const bad=$('prefForm').querySelector('input:invalid,select:invalid');
+   if(!done){
+     if(trafficTask){
+       if(trafficTask.action!=='test')return;
+       stopTrafficTask();
+     }
+     dialog.discard?.();preferencePage();return;
+   }
+   const bad=$(dialog.dataset.page).querySelector('input:invalid,select:invalid');
    if(bad){
      const details=bad.closest('details');if(details)details.open=true;
      bad.focus();bad.reportValidity();return;
    }
    if(dialog.dataset.page==='moreSettings'){
-     if(trafficTask){
-       if(done||trafficTask.action!=='test')return;
-       stopTrafficTask();trafficMessage();trafficForm();
-     }
+     if(trafficTask)return;
      $('tomForget').textContent='Remove saved key';
      if($('tom').value.trim()&&$('tomRemember').checked){
-       if(done){startTrafficTask('save');return}
-       $('tom').value='';trafficMessage();trafficForm();
+       startTrafficTask('save');return;
      }
    }
+   if(dialog.dataset.page==='navPrefs'&&dialog.initialCard!==wantCard)prefs.cardDisabled=!wantCard;
    const profile=$('profile').value.trim()||'My i3';
    $('profile').value=profile;
    const values={...formValues(),...extraOptions(),profile,unit:$('unit').value,efficiencyUnit:$('efficiencyUnit').value,card:wantCard,limits:$('limits').checked,maps:mapsMode};
    if(dialog.dataset.trip){
      const page=dialog.dataset.page;
      if(dialog.initialValues===tripPageValues(page)&&!(page==='moreSettings'&&$('tom').dataset.modified)){
-       if(done)dialog.close();else preferencePage();
+       dialog.close();
        return;
      }
      if(page==='carOptions')save({...formValues(),profile});
@@ -337,7 +368,6 @@ function leavePreferences(done=false){
      if(page==='navPrefs'){
        save({unit:values.unit,efficiencyUnit:values.efficiencyUnit,card:wantCard,limits:values.limits});
        if(wantCard!==dialog.initialCard)phone.floating?.(wantCard);
-       dialog.initialCard=wantCard;
      }
      if(page==='moreSettings')Object.assign(values,trafficTrip());
      if(page!=='savedPrefs'&&(page!=='moreSettings'||values.key||$('tom').dataset.modified)){
@@ -345,13 +375,13 @@ function leavePreferences(done=false){
      }
    }else save(values);
    if(dialog.dataset.page==='navPrefs'){
+     dialog.initialCard=wantCard;
      cameraTilt=readTilt($('cameraTilt').value);
      localStorage.setItem('cameraTilt',String(cameraTilt));
      refreshMap();
    }
    lighting();
    preferenceIndex();
-   if(!done){preferencePage();return}
  }
  dialog.close();
 }
@@ -404,4 +434,8 @@ function setupPreferences(){
  $('prefSave').onclick=()=>leavePreferences(true);
  $('prefForm').onsubmit=e=>{e.preventDefault();leavePreferences(true)};
  $('preferences').oncancel=e=>{e.preventDefault();leavePreferences()};
+ $('preferences').onclose=()=>{
+   const dialog=$('preferences');
+   if(!dialog.open){dialog.discard=null;delete dialog.initialValues;}
+ };
 }

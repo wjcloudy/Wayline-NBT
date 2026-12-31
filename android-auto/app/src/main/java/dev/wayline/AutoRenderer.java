@@ -90,6 +90,7 @@ final class AutoRenderer {
     private final ArrayList<Label> labels=new ArrayList<>();
     private Camera camera;
     private final AutoDriveHud hud=new AutoDriveHud();
+    void batteryMode(MapBattery.Mode mode){hud.batteryMode=mode;}
     private Bitmap vehicle,vehiclePlan;
     private boolean carMarker;
     private final Shader halo=new RadialGradient(0,0,51,new int[]{0xaf031128,0x8724659c,0x003a88db},
@@ -137,8 +138,9 @@ final class AutoRenderer {
     private float unit;
     private int width,height;
     int features,tiles;
-    private static final int[] COLORS={0,0xff163936,0xff103f63,0xff202f3e,0xff20516d,0xff285771,
-        0xff37495c,0xff354659,0xff3a5166,0xff456076,0xff506d86,0xff637f98,0xff7590a8,0xff8aa2b7};
+    private static final int INK=0xff081a30;
+    private static final int[] COLORS={0,0xff0d313b,0xff0b406c,0xff10263d,0xff1b4969,0xff285771,
+        0xff29415a,0xff294963,0xff31516b,0xff3c6480,0xff467594,0xff5487a6,0xff6e9cb8,0xff85b1cc};
     private static final float[] STROKE={0,0,0,0,1.3f,2,1,1.3f,2.1f,2.8f,3.7f,4.8f,5.8f,7};
     AutoRenderer(){for(int i=0;i<geometry.length;i++)geometry[i]=new Path();}
     void tile(byte[] a,int lon,int lat,int step){
@@ -441,26 +443,31 @@ final class AutoRenderer {
         }
     }
     void draw(Canvas c,Frame f,AutoTiles streets){
+        draw(c,f,streets,null);
+    }
+    void draw(Canvas c,Frame f,AutoTiles streets,FollowCamera pose){
         width=c.getWidth();height=c.getHeight();features=tiles=0;
         if(width==0||height==0)return;
-        unit=Math.max(.7f,Math.min(2.4f,height/480f));c.drawColor(0xff162331);
+        unit=Math.max(.7f,Math.min(2.4f,height/480f));c.drawColor(INK);
         Rect a=new Rect(f.visible);
         if(!a.intersect(0,0,width,height)||a.width()<80||a.height()<80)a.set(0,0,width,height);
         if(f.here==null||f.road==null||f.state==null)return;
-        double heading=bearing(f.road,f.progress);
+        boolean smooth=pose!=null&&pose.active;
+        double heading=smooth?pose.marker.angle:bearing(f.road,f.progress);
         boolean following=f.follow&&AutoJourney.fresh(f.state);
         boolean rotate=following&&f.view!=AutoMap.NORTH;
         boolean tilt=following&&f.view==AutoMap.PERSPECTIVE;
+        double cameraHeading=rotate?(smooth?pose.view.angle:heading):0;
         Road.Point anchor=following?point(f.road,f.progress):f.here;
         boolean numbered=f.preview!=null&&!f.preview.pins.isEmpty();
         camera=numbered?Camera.fit(f.road,f.progress,a,width,height,anchor,f.preview.pins):
             f.overview?Camera.fit(f.road,f.progress,a,width,height):
-            new Camera(anchor,a,width,height,rotate?heading:0,f.zoom,f.panX,f.panY,rotate,tilt);
+            new Camera(anchor,a,width,height,cameraHeading,smooth?pose.zoom:f.zoom,f.panX,f.panY,rotate,tilt);
         for(Path b:geometry)b.rewind();labels.clear();
         if(streets!=null)try{tiles=streets.draw(this,camera);}catch(IOException bad){for(Path b:geometry)b.rewind();labels.clear();}
         for(int i=1;i<=3;i++){p.setStyle(Paint.Style.FILL);p.setColor(COLORS[i]);c.drawPath(geometry[i],p);}
         for(int i=4;i<geometry.length;i++){
-            if(i>=9)stroke(c,geometry[i],0xff162331,STROKE[i]+2.5f);
+            if(i>=9)stroke(c,geometry[i],INK,STROKE[i]+2.5f);
             stroke(c,geometry[i],COLORS[i],STROKE[i]);
         }
         double span=Math.max(1,camera.radius()*1.6/Road.METRES);
@@ -474,7 +481,7 @@ final class AutoRenderer {
             if(horizon==null||horizonHeight!=height){
                 horizonHeight=height;
                 horizon=new LinearGradient(0,0,0,height*.45f,
-                    new int[]{0xcb0c1d30,0xb01a2e46,0x60223d58,0x1c25445d,0x0025445d},
+                    new int[]{0xea051429,0xc514365c,0x6c1d456b,0x22254b72,0x00254b72},
                     null,Shader.TileMode.CLAMP);
             }
             p.setShader(horizon);
@@ -482,7 +489,7 @@ final class AutoRenderer {
         }
         stroke(c,behind,0xff647890,8);
         stroke(c,path,0x9812253b,f.overview?14:21);
-        stroke(c,path,valid?AutoStyle.CASING:0xff445669,f.overview?11:17);
+        stroke(c,path,valid?AutoStyle.CASING:0xff445669,f.overview?10:15);
         stroke(c,path,valid?AutoStyle.ROUTE:0xff8897a5,f.overview?7:12);
         JSONObject traffic=f.state.optJSONObject("traffic");
         JSONArray incidents=traffic==null||traffic.optLong("age",0)>=Traffic.EXPIRE/1000?null:traffic.optJSONArray("items");
@@ -499,12 +506,17 @@ final class AutoRenderer {
         mask(behind,path);
         pins.add(new RectF(a.right-270*unit,a.bottom-28*unit,a.right,a.bottom));
         boolean drive=following&&valid&&!f.overview;
-        if(drive){hud.heading(rotate?heading:0);hud.layout(a,unit,f.state,pins);arrowAtTurn(c,f,a,hx,hy);}
+        if(drive){hud.heading(cameraHeading);hud.layout(a,unit,f.state,pins);arrowAtTurn(c,f,a,hx,hy);}
         if(valid&&numbered)numberedPins(c,a,f.preview.pins);
         else if(valid)chargers(c,f.state,a,f.overview);
         if(valid&&!numbered&&(drive||f.overview)&&(incidents==null||incidents.length()==0)&&
                 (f.overview||f.state.optDouble("metres",5000)>850))chevrons(c,path,a,f.overview);
-        names(c,a,drive?f.state.optString("road"):"");marker(c,hx,hy,rotate?0:heading,valid,f.overview);
+        names(c,a,drive?f.state.optString("road"):"");
+        double relative=heading-cameraHeading;
+        // The arrow lies on the projected road. A rear-view car image stays
+        // upright, while the plan-view car turns about its own centre.
+        if(tilt)relative=carMarker?0:Math.atan2(Math.sin(relative),.86*Math.cos(relative));
+        marker(c,hx,hy,relative,valid,f.overview);
         if(drive)hud.paint(c);
         String attribution=tiles>0?"© OpenStreetMap contributors":"Route only · © OpenStreetMap contributors";
         p.setTextSize(12*unit);float size=p.measureText(attribution);

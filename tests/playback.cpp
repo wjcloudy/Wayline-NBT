@@ -3,6 +3,7 @@
 #define main waylineDesktopMain
 #include "../src/main.cpp"
 #undef main
+#include <unistd.h>
 
 namespace {
 void sequence(int frameNo){
@@ -31,7 +32,9 @@ void sequence(int frameNo){
 }
 }
 
-int main(){
+int main(int argc,char** argv){
+    const bool corners=argc==2&&!strcmp(argv[1],"--map-corners");
+    if(argc>1&&!corners)return 4;
     const char* dir="build/resources";
     if(readFile(dir,"wayline.bin",data,sizeof data)!=sizeof data)return 1;
     prepareChrome();
@@ -39,10 +42,19 @@ int main(){
     trip.start("assets/replay",nullptr,true,false);
     if(!trip.replay){fprintf(stderr,"Missing replay in assets/replay\n");trip.shutdown();return 2;}
     trip.seconds=689.;
-    trip.go(Vehicle);
-    for(int f=0;f<954;f++){
-        trip.active().step(1./30.);
-        sequence(f);
+    if(corners&&(!trip.book.active()||trip.book.active()->count<=55)){trip.shutdown();return 2;}
+    trip.go(corners?Journey:Vehicle);
+    if(corners){trip.arrow=true;trip.chase=true;trip.zoom=0;}
+    for(int f=corners?-30:0;f<(corners?540:954);f++){
+        if(corners){
+            // Match the city bends in MapTest. Warm the tile worker before
+            // exporting, then advance the simulated position at 10 m/s.
+            double m=double(trip.book.active()->line[55].m)-44+std::max(0,f-30)/3.;
+            trip.seconds=m*kMiles*3600/54.;
+        }else{
+            trip.active().step(1./30.);
+            sequence(f);
+        }
         atlas::FileAccess access;
         trip.tick(10000+f*1000/30);
         if(trip.wantStudio())bodyModel.open(dir,trip.prefs.sport,trip.page==Cabin&&!trip.carView.open);
@@ -51,6 +63,7 @@ int main(){
         if(motion.begin(trip))transition.capture(trip.compact());
         draw(trip);
         transition.layer(trip.compact());
+        if(f<0){usleep(10000);continue;}
         if(fwrite(pixels,1,sizeof pixels,stdout)!=sizeof pixels){trip.shutdown();return 3;}
     }
     trip.shutdown();

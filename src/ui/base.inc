@@ -122,7 +122,7 @@ void metric(double number,const char* unit,int places=0,int font=11,unsigned col
 void chargeRow(const char* label,double pct,bool warn=false){
     mark(Mark::Charge,905,327,accent,true);
     text(954,357,4,white,"%s",label);
-    if(std::isfinite(pct))text(-1314,359,7,warn?amber:white,"%.0f%%",pct);
+    if(std::isfinite(pct))text(-1314,359,7,warn?amber:white,"%d%%",int(lround(pct)));
     else text(-1314,359,7,dim,"--");
     level(906,382,406,pct,warn);
 }
@@ -458,7 +458,7 @@ void header(const State& t){
                 const int gap=small?9:13;
                 const int maxX=(small?174:211)-26-width("Menu",12);
                 if(left+26+width(hint,12)+gap>maxX)hint="Back";
-                const int next=actions?headerCue(Control::Turn,left,"Actions"):
+                const int next=actions?headerCue(Control::Turn,left,small?"Select":"Actions"):
                     t.canStepBack()?headerCue(Control::Left,left,hint):left-gap;
                 headerCue(Control::Up,std::min(next+gap,maxX),"Menu");
             }
@@ -475,7 +475,7 @@ void header(const State& t){
     if(std::isfinite(air))text(-airEdge,46,smallFont,white,"%.1f\177C",air);
     else text(-airEdge,46,smallFont,dim,"--\177C");
     const int batteryEdge=airEdge-(small?78:99);
-    const bool unverified=t.cdsOnly()&&!t.verifiedCDS;
+    const bool unverified=t.unverifiedDisplay();
     const unsigned batteryInk=chargeColour(level);
     char percent[12]="--%";
     if(std::isfinite(level))snprintf(percent,sizeof percent,unverified?"%d%%*":"%d%%",int(lround(level)));

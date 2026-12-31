@@ -34,73 +34,89 @@ public final class AutoService extends CarAppService {
         private NavigationManager nav;
         private boolean guiding,closed;
         private long next;
-        private String sent="",notice="";
+        private String sent="",notice="",guidingTrip="";
         private AutoHome home;
         private AutoMap map;
         private final Runnable refresh=this::sync;
+        boolean active(){return !closed&&current==this;}
         @Override public Screen onCreateScreen(Intent intent){
+            if(home!=null){incoming(intent);return home;}
             CarContext c=getCarContext();
+            // A reconnect can create the new session before the host
+            // destroys its predecessor. Keep the feed alive across that
+            // overlap and retire the old callbacks before replacing them.
             nav=c.getCarService(NavigationManager.class);
-            nav.setNavigationManagerCallback(this);
-            map=new AutoMap(c);
-            home=new AutoHome(c,map);
-            current=this;
-            getLifecycle().addObserver((LifecycleEventObserver)(owner,event)->{
-                if(event==Lifecycle.Event.ON_START){visible=this;request();}
-                if(event==Lifecycle.Event.ON_STOP&&visible==this)visible=null;
-                if(event==Lifecycle.Event.ON_DESTROY)close();
-            });
             HeadUnitFeed.watch(c,this);
-            c.getCarService(AppManager.class).setSurfaceCallback(map);
+            if(current!=null&&current!=this)current.close(true);
+            map=new AutoMap(c);
+            home=new AutoHome(c,map,this);
+            current=this;
+            try{
+                nav.setNavigationManagerCallback(this);
+                c.getCarService(AppManager.class).setSurfaceCallback(map);
+            }catch(RuntimeException unavailable){
+                close(false);throw unavailable;
+            }
+            getLifecycle().addObserver((LifecycleEventObserver)(owner,event)->{
+                if(event==Lifecycle.Event.ON_DESTROY){close(false);return;}
+                if(!active())return;
+                if(event==Lifecycle.Event.ON_START||event==Lifecycle.Event.ON_RESUME){
+                    visible=this;map.listen();request();
+                }
+                if(event==Lifecycle.Event.ON_STOP&&visible==this)visible=null;
+            });
             map.listen();
             request();incoming(intent);
             return home;
         }
         @Override public void onNewIntent(Intent i){incoming(i);}
         private void incoming(Intent i){
-            if(i==null)return;
+            if(i==null||!active())return;
             AutoPlaces.Place p=AutoPlaces.intent(i);
-            if(p!=null)main.post(()->{if(!closed)home.destination(p);});
+            if(p!=null)main.post(()->{if(active())home.destination(p);});
         }
         void request(){
-            if(closed)return;
+            if(!active())return;
             main.removeCallbacks(refresh);
             main.postAtTime(refresh,Math.max(SystemClock.uptimeMillis(),next));
         }
         private void stop(boolean host){
-            if(guiding&&!host)try{nav.navigationEnded();}catch(RuntimeException ignored){}
-            guiding=false;sent=notice="";
+            boolean end=guiding&&!host;
+            guiding=false;sent=notice=guidingTrip="";
+            if(end)try{nav.navigationEnded();}catch(RuntimeException ignored){}
             try{CarNotificationManager.from(getCarContext()).cancel(TBT_ID);}catch(RuntimeException ignored){}
         }
         @Override public void onAutoDriveEnabled(){
-            if(home==null||closed)return;
+            if(!active())return;
             home.simulate=true;
             home.invalidate();
             home.toast("Simulation enabled for the next destination");
         }
         @Override public void onStopNavigation(){
             // The host gives the other navigator the audio and cluster.
-            stop(true);
+            if(!active()||!guiding)return;
             Drive d=Drive.active;
-            if(d!=null&&d.autoSimulation){d.finishTrip();return;}
-            if(d!=null&&!d.closed&&!d.reviewing&&!d.external){
-                d.passiveNavigation();
-            }
+            boolean same=d!=null&&!d.closed&&guidingTrip.equals(d.tripId);
+            stop(true);
+            if(same&&d.autoSimulation){d.finishTrip();return;}
+            if(same&&!d.reviewing&&!d.external)d.passiveNavigation();
             request();
         }
-        private void close(){
-            closed=true;main.removeCallbacks(refresh);stop(false);
-            nav.clearNavigationManagerCallback();
+        private void close(boolean replacing){
+            if(closed)return;
+            closed=true;main.removeCallbacksAndMessages(null);
             if(current==this){
-                if(Drive.active!=null&&Drive.active.autoSimulation)Drive.active.finishTrip();
                 current=null;
+                stop(false);
+                try{nav.clearNavigationManagerCallback();}catch(RuntimeException ignored){}
                 try{getCarContext().getCarService(AppManager.class).setSurfaceCallback(null);}catch(RuntimeException ignored){}
+                if(!replacing&&Drive.active!=null&&Drive.active.autoSimulation)Drive.active.finishTrip();
             }
             if(visible==this)visible=null;
-            map.close();HeadUnitFeed.leave(this);
+            try{map.close();}finally{HeadUnitFeed.leave(this);}
         }
         private void sync(){
-            if(closed)return;
+            if(!active())return;
             long time=SystemClock.uptimeMillis();next=time+800;
             Drive d=Drive.active;
             JSONObject data=AutoHome.live();
@@ -114,7 +130,8 @@ public final class AutoService extends CarAppService {
                     if(!guiding){
                         nav.navigationStarted();guiding=true;
                     }
-                    String key=g.turn+"|"+g.nextText+"|"+g.summary+"|"+data.optInt("minutes")+"|"+data.optInt("routeVersion")+"|"+g.usable;
+                    guidingTrip=d.tripId;
+                    String key=AutoHome.guidanceKey(data,g);
                     if(!key.equals(sent)){nav.updateTrip(g.trip);sent=key;notifyTurn(g);}
                 }catch(RuntimeException hostUnavailable){
                     stop(false);
@@ -126,6 +143,7 @@ public final class AutoService extends CarAppService {
                 Screen top=manager.getTop();
                 if(top instanceof AutoStops)((AutoStops)top).refresh();
                 else if(top instanceof AutoStops.Detail)((AutoStops.Detail)top).refresh();
+                else if(top instanceof AutoHome.Navigate)((AutoHome.Navigate)top).refresh();
                 else if(top instanceof AutoHome.Options)((AutoHome.Options)top).refresh();
                 else if(top instanceof AutoCockpit)((AutoCockpit)top).refresh();
                 else if(top instanceof AutoEnergy)((AutoEnergy)top).refresh();
@@ -135,7 +153,7 @@ public final class AutoService extends CarAppService {
             }
             // GPS and sensor updates can pause independently. Always retire stale estimates.
             main.removeCallbacks(refresh);
-            main.postDelayed(refresh,1500);
+            if(active())main.postDelayed(refresh,1500);
         }
         private void notifyTurn(AutoGuidance g){
             Context c=getCarContext();

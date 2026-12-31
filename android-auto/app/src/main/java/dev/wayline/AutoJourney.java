@@ -46,12 +46,13 @@ final class AutoJourney extends Screen {
     }
     static String stops(JSONObject s){
         if(!powered(s))return "Browse CCS without battery predictions";
+        String warning=AutoStops.planWarning(s);
+        if(!warning.isEmpty())return warning;
         JSONObject plan=s.optJSONObject("plan");
         if(plan==null)return "Checking charging needs";
-        if(!plan.optBoolean("possible"))return "Check available sites and reserve";
         JSONArray stops=plan.optJSONArray("rows");
-        JSONObject stop=stops==null?null:stops.optJSONObject(0);
-        if(stop==null)return "No charging stop needed";
+        JSONObject stop=plan.optBoolean("active")?AutoStops.next(s):stops==null?null:stops.optJSONObject(0);
+        if(stop==null)return s.optBoolean("chargingNow")?"No further stop planned":"No charging stop needed";
         String site=AutoGuidance.shortText(stop.optString("name","Charger"),30);
         String dist=distance(s,stop.optDouble("distance"));
         return site+"  ·  "+dist+"  ·  "+duration(stop.optDouble("minutes"));
@@ -159,6 +160,9 @@ final class AutoJourney extends Screen {
         String[] corners={"Front left","Front right","Rear left","Rear right"};
         for(int i=0;i<4;i++)rows.add(new Entry(corners[i],tyre(h,i),null));
     }
+    static String axle(HuReading h,int first){
+        return tyre(h,first)+"   /   "+tyre(h,first+1);
+    }
     private void range(List<Entry> rows,JSONObject s,HuReading h){
         AutoRange r=new AutoRange(s);
         long now=SystemClock.elapsedRealtime();
@@ -174,12 +178,20 @@ final class AutoJourney extends Screen {
         }
         rows.add(new Entry("Wayline estimate to empty",r.miles(r.estimate())+"  ·  "+r.rate()+"  ·  "+fmt(r.stored(),"%.1f kWh left"),null));
         rows.add(new Entry("Distance to reserve",r.miles(r.safe())+"  ·  "+fmt(r.reserve,"Keep %.0f%%")+"  ·  "+fmt(r.capacity*r.reserve/100,"%.1f kWh"),null));
-        JSONObject next=AutoStops.next(s);
-        String where=next!=null&&powered(s)?shortSite(next):AutoEnergy.destination(s);
+        String where=rangeForecast(s);
         if(s.optBoolean("external")||s.optBoolean("maps")){
-            String estimate=AutoCockpit.Snapshot.sharedTrip(s);
-            rows.add(new Entry("Wayline trip",estimate.isEmpty()?AutoCockpit.Snapshot.routeStatus(s):estimate,null));
+            rows.add(new Entry("Wayline trip",where,null));
         }else rows.add(s.optBoolean("vehicleOnly")?new Entry("Battery",pct,null):new Entry("On this route",where,null));
+    }
+    static String rangeForecast(JSONObject s){
+        String warning=AutoStops.planWarning(s);
+        if(!warning.isEmpty())return warning;
+        if(s!=null&&(s.optBoolean("external")||s.optBoolean("maps"))){
+            String estimate=AutoCockpit.Snapshot.sharedTrip(s);
+            return estimate.isEmpty()?AutoCockpit.Snapshot.routeStatus(s):estimate;
+        }
+        JSONObject next=AutoStops.next(s);
+        return next!=null&&powered(s)?shortSite(next):AutoEnergy.destination(s);
     }
     static boolean suggested(JSONObject s,JSONObject site){
         if(!powered(s)||site==null||site.optBoolean("atStart")||site.optBoolean("full")||
@@ -251,16 +263,46 @@ final class AutoJourney extends Screen {
         String cells=t==null?"Temperature unavailable":fmt(t.optDouble("avg"),"%.1f °C mean");
         rows.add(new Entry("Battery cells",cells+(s.has("deltaMv")?fmt(s.optDouble("deltaMv"),"  ·  %.0f mV spread"):""),null));
     }
+    // Drive is a service. A different trip can reuse the same instance while
+    // the host still holds a previous row or confirmation.
+    static final class TripAction {
+        final Drive owner;
+        final String id,point;
+        final int version;
+        TripAction(Drive d){
+            owner=d;id=d.tripId;version=d.generation;
+            Road.Point onward=d.onward();
+            point=onward==null?"":onward.coords();
+        }
+        boolean current(){
+            if(owner!=Drive.active||owner.closed||owner.editing||owner.reviewing||
+                    !id.equals(owner.tripId)||version!=owner.generation)return false;
+            Road.Point onward=owner.onward();
+            return point.equals(onward==null?"":onward.coords());
+        }
+    }
+    private boolean current(TripAction action){
+        if(getLifecycle().getCurrentState()==androidx.lifecycle.Lifecycle.State.DESTROYED)return false;
+        if(action.current())return true;
+        home.toast("Trip changed · choose again");invalidate();return false;
+    }
     private void tools(List<Entry> rows){
         Drive d=Drive.active;
+        TripAction action=d==null?null:new TripAction(d);
         if(home.map!=null)rows.add(new Entry(R.drawable.aa_map,"Map display",AutoMap.viewName(home.map.cameraMode()),()->show(Page.DISPLAY)));
-        if(d!=null)rows.add(new Entry(R.drawable.aa_refresh,"Refresh route",d.name,()->{if(d==Drive.active)d.retry();getScreenManager().popToRoot();}));
+        if(d!=null)rows.add(new Entry(R.drawable.aa_refresh,"Refresh route",d.name,()->{
+            if(current(action)){d.retry();getScreenManager().popToRoot();}
+        }));
         if(d!=null&&!d.autoSimulation&&!d.reviewing&&!d.external)
-            rows.add(new Entry(R.drawable.aa_location,"Google Maps + Wayline","Send stop · Wayline estimates",()->{if(d==Drive.active)home.maps(d);}));
+            rows.add(new Entry(R.drawable.aa_location,"Google Maps + Wayline","Send stop · Wayline estimates",()->{
+                if(current(action)&&!d.external&&!d.autoSimulation)home.maps(d);
+            }));
         rows.add(new Entry(R.drawable.aa_map,"Map data",AutoGuidance.shortText(AutoPack.status(getCarContext()),30),null));
     }
-    private void changeLimit(Drive d,boolean on){
-        if(d!=Drive.active||d.closed||d.external||d.google||d.reviewing){home.toast("Resume Wayline guidance");return;}
+    private void changeLimit(TripAction action,boolean on){
+        if(!current(action))return;
+        Drive d=action.owner;
+        if(d.external||d.google||d.showLimits==on){home.toast("Trip settings changed");return;}
         d.tripLimits(on);home.toast(on?"Mapped limits on for this trip":"Speed signs off for this trip");
         getScreenManager().popToRoot();
     }
@@ -276,17 +318,25 @@ final class AutoJourney extends Screen {
         Drive d=Drive.active;
         if(d!=null&&!d.reviewing&&!d.external&&!d.google){
             boolean allowed=d.showLimits;
+            TripAction action=new TripAction(d);
             rows.add(new Entry(R.drawable.aa_speed,"Mapped speed limits",allowed?"On · Follow road signs":"Off  ·  Enable for this trip",()->{
-                if(Drive.active!=d||d.showLimits!=allowed){home.toast("Trip settings changed");invalidate();return;}
-                if(allowed){changeLimit(d,false);return;}
+                if(!current(action))return;
+                if(d.showLimits!=allowed){home.toast("Trip settings changed");invalidate();return;}
+                if(allowed){changeLimit(action,false);return;}
                 getScreenManager().push(new AutoHome.Confirm(getCarContext(),"Show mapped speed limits?",
                     "Send short route sections to Valhalla for this trip? Limits can miss variable or temporary signs.",
-                    "Enable",()->changeLimit(d,true)));
+                    "Enable",()->changeLimit(action,true)));
             }));
         }else rows.add(new Entry(R.drawable.aa_speed,"Mapped speed limits","Set in the phone’s navigation preferences",null));
         rows.add(new Entry(R.drawable.aa_search,"Automatic zoom",map.autoZoom()?"On  ·  Closer at turns":"Off  ·  Use the map zoom controls",()->{
             map.toggleZoom();home.toast(map.autoZoom()?"Automatic zoom on":"Automatic zoom off");getScreenManager().popToRoot();
         }));
+        if(home.limit()>=5)rows.add(new Entry(R.drawable.aa_battery,"Battery panel",map.batteryMode().title,this::cycleBattery));
+    }
+    private void cycleBattery(){
+        home.map.cycleBattery();
+        home.toast(home.map.batteryMode().title);
+        getScreenManager().popToRoot();
     }
     private void diversion(Drive owner,String id,boolean accept){
         JSONObject s=AutoHome.live();
@@ -332,6 +382,11 @@ final class AutoJourney extends Screen {
         refreshAt=now+1500;
         StringBuilder text=new StringBuilder();
         for(Entry row:entries())text.append(row.label).append(row.detail);
+        if(page==Page.TOOLS||page==Page.DISPLAY){
+            Drive d=Drive.active;
+            if(d!=null)text.append('|').append(d.tripId).append('|').append(d.generation).append('|')
+                    .append(new TripAction(d).point).append('|').append(d.editing);
+        }
         if(page==Page.SESSION){
             JSONObject s=home.vehicle();
             if(!AutoEnergy.charge(s).isEmpty())text.append(s.optString("chargeStats").hashCode());
@@ -357,8 +412,12 @@ final class AutoJourney extends Screen {
                 .getContentLimit(androidx.car.app.constraints.ConstraintManager.CONTENT_LIMIT_TYPE_PANE);
             if(n>0)count=Math.min(count,n);
         }catch(RuntimeException ignored){}
-        for(Entry e:entries())if(count-->0)b.addRow(AutoHome.row(e.label,e.detail,null));
         JSONObject s=home.vehicle();
+        if(page==Page.WHEELS&&stationary(s)&&count<4){
+            HuReading h=s.optBoolean("simulation")?null:HeadUnitFeed.current();
+            b.addRow(AutoHome.row("Front  ·  Left / right",axle(h,0),null));
+            if(count>1)b.addRow(AutoHome.row("Rear  ·  Left / right",axle(h,2),null));
+        }else for(Entry e:entries())if(count-->0)b.addRow(AutoHome.row(e.label,e.detail,null));
         boolean onTrip=s!=null&&!s.optBoolean("vehicleOnly");
         AutoRange r=new AutoRange(s);
         String title=page.title;
@@ -406,8 +465,10 @@ final class AutoJourney extends Screen {
         ItemList.Builder items=new ItemList.Builder();int count=home.limit();
         for(Entry row:entries())if(count-->0)items.addItem(home.item(row.icon,row.label,row.detail,row.action));
         ListTemplate.Builder list=new ListTemplate.Builder().setTitle(page.title).setHeaderAction(Action.BACK).setSingleList(items.build());
-        if(AutoHome.live()!=null){
+        boolean shortDisplay=page==Page.DISPLAY&&home.map!=null&&home.limit()<5;
+        if(AutoHome.live()!=null||shortDisplay){
             ActionStrip.Builder actions=new ActionStrip.Builder();
+            if(shortDisplay)actions.addAction(AutoHome.title("Battery",this::cycleBattery));
             Runnable turns=()->getScreenManager().push(new AutoDirections(home));
             boolean narrow=page==Page.TRIP&&AutoPreview.supported(home,AutoHome.live());
             if(narrow)actions.addAction(home.icon(R.drawable.aa_turns,turns));

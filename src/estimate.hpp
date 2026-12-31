@@ -66,6 +66,7 @@ struct Estimate {
     // reserve margin. Never count charge at a stop the car cannot reach.
     void calculate(const RouteBook& book,uint64_t now,const Climate& climate,
                    double outside,double kph,double soc,int reserve,double cells=NAN,const atlas::RoadHeights* local=nullptr){
+        if(n)*this=Estimate();
         valid=book.ready(now);
         if(!valid)return;
         const Route& r=*book.active();
@@ -95,7 +96,6 @@ struct Estimate {
             // Keep old stops on the map. Do not credit power or dwell from
             // a plan that has not been refreshed in the last 15 minutes.
             cachedStops=first&&!current(f->stamp,book.utc,900);
-            if(!cachedStops)dwell=f->dwell(book.progress);
         }
         if(book.onboard){
             RoadCost prices(climate,outside,cells);
@@ -118,6 +118,12 @@ struct Estimate {
                 if(!stop.planned()||stop.at+30<book.progress)continue;
                 double m=std::max(at,double(stop.at));
                 segment((m-book.progress)*kMiles,cachedStops?0:stop.target,part,(m-at)/span);
+                // A stop remains on the map for 30 m after passing it. Once
+                // the target is reached, don't add the planned wait again.
+                // Keep the schedule when the level or target is unknown.
+                const Node& visit=points[n-1];
+                const bool needed=!stop.target||visit.out>visit.in;
+                if(!cachedStops&&(!hasPower||(lowest>=0&&needed)))dwell+=stop.minutes;
                 at=m;stops++;
             }
             if(edge>at)segment((edge-book.progress)*kMiles,0,part,(edge-at)/span);
@@ -133,6 +139,7 @@ struct Estimate {
         arrivalTime=ukMinute(book.utc+int64_t(ceil(minutes*60)));
     }
     void demo(const Trip& t,int reserve,int clock){
+        if(n)*this=Estimate();
         energy={t.capacity(),t.efficiency(),t.sample().soc,double(reserve)};
         valid=hasPower=std::isfinite(energy.soc);
         if(!valid)return;

@@ -73,7 +73,7 @@ def write():
         c.linearGradient(0, H, 0, 0, [HexColor("#102f50"), HexColor("#07192d"),
                                        HexColor("#030c18")], positions=[0, .27, 1])
         label(M, 32, "WAYLINE    /    BMW i3", 12, ICE, "semibold")
-        label(W-M, 32, f"0{index}    /    06", 12, WHITE, end=True)
+        label(W-M, 32, f"0{index}    /    07", 12, WHITE, end=True)
         rule(47)
         label(M, 87, title, 31, WHITE, "semibold")
         rule(748)
@@ -155,6 +155,16 @@ def write():
     rule(680)
     label(M, 703, "Use the BMW instruments and approved navigation. Check", 14, QUIET)
     label(M, 722, "road signs and access independently. Map © OpenStreetMap contributors.", 11.5, QUIET)
+    c.showPage()
+    start(7, "Android Auto")
+    y = section(121, "Live i3", "Open Wayline Auto for the last minute of power and recovery. During a charge, see the session curve.")
+    for i, name in enumerate(("drive-art", "charge-art", "tyre-art")):
+        end = shot(name, M+i*134, y, 126, 126, frame=False)
+    y = section(end+29, "Wayline navigation", "Green MAX estimates a speed to keep your reserve. The red ring is a mapped limit. Follow road signs.")
+    end = shot("map-drive", M, y-2, W-2*M, 148)
+    y = section(end+28, "Using Google Maps instead", "Send a stop to Maps from Wayline. The floating card stays on the phone. A separate widget beside Maps is unconfirmed on the i3.")
+    assert y <= 718, y
+    label(M, 731, "Simulated map © OpenStreetMap contributors", 12, QUIET)
     c.showPage()
     c.save()
     print("Wrote", DEST)

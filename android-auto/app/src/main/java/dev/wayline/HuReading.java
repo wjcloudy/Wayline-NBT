@@ -28,10 +28,13 @@ final class HuReading {
         if((age>=0)!=exists)throw new IllegalArgumentException();
         return age<0?-1:base-age*1000L;
     }
+    static boolean timely(long stamp,long wall){
+        return stamp<=wall+2&&wall-stamp<LINK_MS/1000;
+    }
     private HuReading(String[] f,String[] wheels,String[] lease,long wall,long now){
         if(f.length!=18)throw new IllegalArgumentException();
         stamp=integer(f[2],1609459200L,4294967295L);
-        if(stamp>wall+2||wall-stamp>=7)throw new IllegalArgumentException();
+        if(!timely(stamp,wall))throw new IllegalArgumentException();
         received=now;
         base=now-Math.max(0,wall-stamp)*1000L;
         if(lease!=null&&(lease.length!=4||!lease[2].equals(f[2])))throw new IllegalArgumentException();

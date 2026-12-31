@@ -14,11 +14,10 @@ final class AutoInstruments {
     private final Canvas c=new Canvas(bitmap);
     private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
     private AutoInstruments(int colour){
-        p.setShader(new LinearGradient(22,0,175,202,AutoStyle.BASE,0xff0c131d,Shader.TileMode.CLAMP));
-        c.drawCircle(104,104,101,p);
-        p.setShader(new RadialGradient(75,42,161,new int[]{tint(colour,87),tint(colour,29),tint(colour,9)},null,Shader.TileMode.CLAMP));
-        c.drawCircle(104,104,99,p);
-        p.setShader(null);stroke(tint(colour,78),2);c.drawCircle(104,104,99,p);
+        AutoStyle.panel(c,p,new RectF(4,4,204,201),42,1.6f);
+        WidgetGlass.pool(c,p,104,100,97,86,tint(colour,38));
+        WidgetGlass.pool(c,p,104,179,82,16,tint(colour,37));
+        p.setColor(0x48ceeaff);p.setStrokeWidth(1.4f);c.drawLine(47,6,161,6,p);
         p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);
     }
     static boolean grid(AutoHome home){
@@ -37,7 +36,7 @@ final class AutoInstruments {
         if(width==0){line.close();fill(col);}else stroke(col,width);c.drawPath(line,p);
     }
     private void dial(double pct,double reserve){
-        int main=pct<=reserve?WARNING:POSITIVE;
+        int main=pct<=reserve?WARNING:WidgetTrace.BLUE;
         boolean known=pct>=0&&pct<=100;
         for(int i=0;i<=40;i++){
             double a=Math.toRadians(137+6.65*i);
@@ -47,8 +46,15 @@ final class AutoInstruments {
             c.drawLine(104+x*r,108+y*r,104+x*86,108+y*86,p);
         }
         RectF arc=new RectF(39,43,169,173);
-        stroke(0xff344457,11);c.drawArc(arc,137,266,false,p);
-        if(known&&pct>0){stroke(main,11);c.drawArc(arc,137,(float)pct*2.66f,false,p);}
+        stroke(0xff29415e,10);c.drawArc(arc,137,266,false,p);
+        if(known&&pct>0){
+            float sweep=(float)pct*2.66f;
+            stroke(main,9);
+            if(pct>reserve)p.setShader(new LinearGradient(39,0,169,0,0xff138aff,main,Shader.TileMode.CLAMP));
+            c.drawArc(arc,137,sweep,false,p);p.setShader(null);
+            double a=Math.toRadians(137+sweep);float x=104+65*(float)Math.cos(a),y=108+65*(float)Math.sin(a);
+            WidgetGlass.pool(c,p,x,y,16,16,main);fill(Color.WHITE);c.drawCircle(x,y,5.5f,p);
+        }
         if(known&&reserve>0&&reserve<100){
             double a=Math.toRadians(137+reserve*2.66);float x=(float)Math.cos(a),y=(float)Math.sin(a);
             stroke(WARNING,3);c.drawLine(104+x*56,108+y*56,104+x*73,108+y*73,p);
@@ -102,7 +108,7 @@ final class AutoInstruments {
         }
     }
     static CarIcon image(Art art,double pct,double reserve){
-        int hue=art==Art.USE||art==Art.CHARGE||art==Art.NEARBY?POSITIVE:ACCENT;
+        int hue=art==Art.USE||art==Art.CHARGE||art==Art.NEARBY?WidgetTrace.MINT:WidgetTrace.BLUE;
         AutoInstruments icon=new AutoInstruments(hue);icon.art(art,pct,reserve,hue);
         return new CarIcon.Builder(IconCompat.createWithBitmap(icon.bitmap)).build();
     }

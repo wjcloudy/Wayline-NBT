@@ -17,14 +17,18 @@ final class SpeedLimits {
     // The battery model uses the chosen trip units. The badge always uses
     // the matched road's local units. Null leaves the MAX ring unnumbered.
     static Sign reserveSign(JSONObject state,long now){
-        if(!state.optBoolean("valid") || !state.optBoolean("batteryKnown") ||
+        if(state==null||!state.optBoolean("valid")||!state.optBoolean("batteryKnown")||
+           !state.optBoolean("positionFresh")||!state.optBoolean("live")||!state.optBoolean("limitsEnabled",true)||
+           state.optBoolean("editing")||state.optBoolean("review")||state.optBoolean("mapsPending")||
            state.optBoolean("chargingNow") || state.has("chargeStats") || state.optBoolean("motionBlocked") ||
            state.optBoolean("aboard") || state.optLong("speedUntil")<=now)return null;
-        int limit=state.optInt("speedLimit"),estimate=state.optInt("ceiling");
+        int limit=state.optInt("speedLimit"),estimate=state.optInt("roadCeiling",state.optInt("ceiling"));
         String unit=state.optString("limitUnit");
         boolean metric="km/h".equals(unit);
-        if(!metric && !"mph".equals(unit) || limit<1 || limit>(metric?130:70) || estimate<=0)return null;
-        if(metric!=state.optBoolean("metric"))estimate=(int)Math.floor(estimate*(metric?Guide.KM:1/Guide.KM));
+        if(!metric && !"mph".equals(unit) || !(state.opt("speedLimit") instanceof Number)||
+           state.optDouble("speedLimit")!=limit||limit<5||limit>(metric?130:70)||estimate<=0)return null;
+        if(!state.has("roadCeiling")&&metric!=state.optBoolean("metric"))
+            estimate=(int)Math.floor(estimate*(metric?Guide.KM:1/Guide.KM));
         return estimate>0?new Sign(Math.min(limit,estimate),unit):null;
     }
     final Point[] shape;

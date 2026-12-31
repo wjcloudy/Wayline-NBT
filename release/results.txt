@@ -1,31 +1,35 @@
 Wayline for BMW i3   /   31 December 2026
-NBT 0.5.13, sequence 24, Bridge 1.26   /   Android 0.86, versionCode 86
+NBT 0.5.14, sequence 25, Bridge 1.26   /   Android 0.87, versionCode 87
 
 Beta software for NBT Manager. Install and test while parked. Use at your
 own risk. These are simulated results with no BMW firmware, phone install,
 real diagnostic session, road test or approval for Android Auto projection.
 
 Current files and SHA-256
-dd40250392d54e9d5f3124c22d61c4896e62cd0dffe9c2d402acbb9b4aef334d  wayline-0.5.13.nbt  57608794 bytes
-a6fa45e2776ebef7359a642dc372f262c12ad30a4dee6a1fc979a69e6c6af112  Wayline-Auto-0.86.apk  69201301 bytes
-9f7fc3b7604bde16ded7db1374162666b06f6607f897034847990cb878b405bd  build/wayline.so
+806dd07ecbe102315eaa63f67a6eccf031424f74ad3dd3f0b69d04af5f828ed7  wayline-0.5.14.nbt  57616907 bytes
+858e4cc55a8e1ea2ca7966d0fafaac28009c4e048b39640f8f6403b1c08e0875  Wayline-Auto-0.87.apk  69217713 bytes
+ccb2c9d950c882bd517d7c609d9fd96717e18a6614d2f3e754643a84d3d21f99  build/wayline.so
 3a716bf54f7f16bfcf7095ecf98b533b11b22c3dbee09845c753f55c4abbf318  APK signing certificate
 89639c41120d62e0e0d8032ea7447d2df67fd09f45881ea8c6832623762a1de1  Wayline-UK-20261227-r2.zip
 dec49e610219c9d86adc53b4d74702aa079ecf3057e51a03bf67895e4fa21dea  uk.wlg
 
 Build and checks
-- Built the ARMv7 module against NBTFoundry SDK cc79fbdf. Verified ABI,
-  signed package and public key with the Manager tools. Tested under the
-  SDK Linux runner with QEMU ARM and the desktop viewer.
-- Ran the native, Android and guide checks in tools/ci/local.ps1 under
-  Windows and Ubuntu in WSL. Repeated the Android and guide stages after
-  correcting the QR screenshot width. Exercised the controller on both display widths, updated the illustrated guide and
-  checked the disposable packaging key separately from the release key.
-- Android SDK 35, Gradle 8.9 and JDK 21. All 117 tests passed with five
-  regional packs, including the full-size UK files. Lint reported no errors and four
-  nested layout weight warnings. Passed
-  APK signature, zip alignment, phone and Android Auto layout checks.
-  The live companion has the same development certificate as 0.85.
+- Built the ARMv7 module against NBTFoundry SDK 0.29.2 (eacb0088).
+  Verified ABI, signature and public key. Manager 0.60.6 and 0.57.4
+  accepted the package. Manager 0.43.0 refused it as expected.
+  Missing optional permissions are tolerated. Controller is required.
+- Exercised the ARM module in the SDK's Linux runner with QEMU, including
+  200 frames, the UK map, an offline route, postcodes and spoken audio.
+  Checked full and split controller flows under Linux in WSL.
+- Android SDK 35, Gradle 8.9 and JDK 21. All 148 tests passed with five
+  regional packs, including the full-size UK files. Lint reported no
+  errors and four nested layout weight warnings. Verified APK signature,
+  zip alignment, phone layouts and Android Auto templates.
+  The live companion has the same development certificate as 0.86.
+- Checked the power trace, charge curve, tyre and battery views. Tested
+  Wayline's own projected map at 1440, 960 and 480 pixels wide. A test
+  width does not guarantee a dashboard slot on a particular receiver.
+  Google Maps owns its map. Wayline draws no overlay on it in Android Auto.
 
 Car data and controls
 - Verified handling of a missed sample, transient busy replies, stale
@@ -40,12 +44,14 @@ Car data and controls
   permission, restart and sharing while moving. No write requests to ECUs.
 - Tested repeated MAP and NAV, Down to switch Road and Panorama, left and
   BACK, both map renderers, interrupted feeds and turn-by-turn guidance.
+- Tested foreground changes, stale readings, loss of GPS, phone handoff
+  and invalid arrival projections. Green MAX is a reserve estimate.
+  It must not be used as the legal limit or a safe speed recommendation.
 
 Terrain and maps
-- UK example on the public A537 in both directions. The route sampled 78
-  terrain intervals over 7.2 miles. The uphill estimate rose from 1.73 to
-  3.49 kWh. The reverse estimate fell from 1.72 to 0.29 kWh. The example
-  uses modelled energy. The car's actual consumption will vary.
+- In the synthetic corner test, the largest camera step was 1.68 degrees
+  per 33 ms. Confirmed route progress stays separate from the animation.
+  Checked compass wrap, changes in road bearing, gaps and stationary GPS.
 - Checked sign reversal, standstill, missing or damaged map data, stale
   GPS and source changes. No double-counting of a phone energy profile.
 - The Android transfer test used a 64 MiB heap and a loopback Manager

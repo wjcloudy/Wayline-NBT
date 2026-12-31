@@ -114,13 +114,13 @@ function save(v){
  localStorage.setItem('i3',JSON.stringify(prefs));
  phone?.projectedProfile?.(JSON.stringify({...prefs,useSavedKey:!!(phone?.hasTrafficKey?.())}));
 }
-function adapterSummary(s){
+function carSource(s){
  const age=s.headUnit&&s.readingAge>=0?' · SOC '+(s.readingAge<1?'just now':s.readingAge+'s ago'):'';
  return s.source+age;
 }
 function car(){
  if(!isTrip){playing=false;render()}
- openSheet('car','BMW i3 · 120 Ah',`<p id="adapterStatus">${isTrip?escapeText(adapterSummary(state)):'Demo mode · change the battery level to test charging fallbacks.'}</p>
+ openSheet('car','BMW i3 · 120 Ah',`<p id="carSource">${isTrip?escapeText(carSource(state)):'Demo mode · change the battery level to test charging fallbacks.'}</p>
  ${isTrip&&state.headUnit&&phone?.backgroundRestricted?.()?'<div class="note amber">Android restricts Wayline in the background. Check battery settings if readings pause in Google Maps.<button class="link" data-settings="app">Open app settings</button></div>':''}
  ${isTrip&&state.baseline?'<div class="note" id="learning"></div><button id="forget" class="link">Reset this car’s history</button>':''}
  ${isTrip?'<button class="link" id="reconnect">BMW iDrive · live readings</button>':''}
@@ -132,7 +132,7 @@ function car(){
  <button class="primary">Apply settings</button></form>
  <button class="secondary" id="change">${isTrip?'Change destination':'Plan a trip'}</button>
  <button class="link" id="end">${isTrip?'End trip':'Reset demo'}</button>`);
- learning();updateChargeUI(false);
+ updateBatteryForm();updateChargeUI(false);
  if($('reconnect'))$('reconnect').onclick=retryReader;
  if($('forget'))$('forget').onclick=()=>{
    if($('forget').dataset.armed){phone.resetTrim();back();return}
@@ -147,6 +147,18 @@ function car(){
  };
  $('change').onclick=plan;
  $('end').onclick=()=>{if(isTrip)phone.end();else{state=demo();skipped.clear();followCar();render()}back()};
+}
+function updateBatteryForm(){
+ learning();
+ if(!isTrip)return;
+ $('carSource').textContent=carSource(state);
+ // Only the simulator accepts manual charge. Clear the previous car value
+ // immediately when the paired reading expires, even with settings open.
+ const live=state.live&&!batteryPending();
+ $('soc').value=live?state.soc.toFixed(1):'';
+ $('soc').placeholder=live?'':'Waiting for iDrive';
+ $('soc').disabled=true;
+ document.querySelector('#sheet [data-charge]').hidden=!live&&!state.powerLive&&!state.packTemp;
 }
 function plan(mode){
  playing=false;render();clearTimeout(searchTimer);chosen=null;places=[];searchFor=null;originalQuery='';waitingTrip='';
@@ -225,14 +237,15 @@ function plan(mode){
  <option value="Wh/mi">Watt-hours per mile (Wh/mi)</option>
  <option value="Wh/km">Watt-hours per km (Wh/km)</option>
  </select></label>
- <h3>Google Maps</h3>
+ <h3>Google Maps on this phone</h3>
  <button type="button" id="overlayChoice" class="row"><span class="grow"><b>Floating range card</b><small id="overlayHint"></small></span><span id="overlaySwitch"></span></button>
  <div id="overlayHelp" hidden><p>Allow Wayline to display over other apps. The card can appear over any app while the trip is active. Drag to move or tap × to hide it.</p>
  <button type="button" id="allowOverlay" class="link" data-settings="overlay">Open Android settings ${icon('next',16)}</button></div>
+ <p>The floating card stays on your phone. Android Auto decides whether a separate battery widget fits beside Maps.</p>
  ${displayLink()}
  <h3>Speed limits</h3>
  <label class="optRow"><input id="limits" type="checkbox" ${prefs.limits!==false?'checked':''}>Show mapped speed limits</label>
- <p>Wayline navigation and the Maps overlay share short route sections with Valhalla to check UK and French limits. Temporary and variable limits may differ. Follow road signs.</p>
+ <p>Wayline sends short sections of your route to Valhalla to check UK and French limits. The green MAX uses your battery and the next charger or destination. It also appears on the widget when a shared route matches. Always follow road signs. Limits can change.</p>
  <button type="button" class="link" id="fixMap">Report a map error</button></div>
  <div class="prefPage" id="carOptions" hidden>
  <label>Car profile<input id="profile" maxlength="40" required value="${escapeText(prefs.profile||'My i3')}"></label>${fields(isTrip?state:prefs,false,true)}</div>
@@ -253,7 +266,7 @@ function plan(mode){
  <p>This estimate counts attempts across all keys on this phone since tracking began, including failures and tests. Earlier usage and other devices are unknown. Flow tiles and charger searches are separate.</p></details>
  <details><summary>Data sharing &amp; charger availability</summary>
  <p>During a trip TomTom receives the route area and charger locations. Live charger availability requires separate API access. France also uses the IRVE feed.</p>
- <p>Android searches addresses. OSRM receives route and charger coordinates. OpenFreeMap supplies OpenStreetMap tiles. Open-Meteo receives elevation samples. When speed limits are enabled in Wayline, Valhalla receives sections of your route. Voice search uses your Android speech provider. If you opt in to BMW iDrive transfers, Wayline sends route and energy settings to your car. Automatic transfer can also send position along the route and battery percentage.</p></details></div>
+ <p>Android searches addresses. OSRM receives route and charger coordinates. OpenFreeMap supplies OpenStreetMap tiles. Open-Meteo receives elevation samples. When speed limits are enabled in Wayline, Valhalla receives sections of your route. Voice search uses your Android speech provider. If you opt in to BMW iDrive transfers, Wayline sends your route and energy settings to the car. Automatic transfers include your progress along the route.</p></details></div>
  </form></dialog><div class="startDock planDock"><div id="startError" role="alert"></div><div id="startSettings" hidden>${settingsButtons()}</div>
  <p id="departureHint" class="departureHint">Wayline will suggest charging stops if needed.</p><button form="start" id="startNav" class="primary">Plan route &amp; charging</button></div>`);
  $('overlay').classList.toggle('landing',initial);
@@ -267,6 +280,9 @@ function plan(mode){
  const refresh=bindCapacity(),keys=['soh','capacity','maxChargeKw','preferredTarget','efficiency'];
  const drafts=new Map();
  let current=$('profile').value.trim().toLowerCase();
+ $('profile').resetDrafts=()=>{
+   drafts.clear();current=$('profile').value.trim().toLowerCase();refresh();
+ };
  $('profile').onchange=()=>{
    const key=($('profile').value.trim()||'My i3').toLowerCase();
    if(key===current)return;
@@ -289,7 +305,7 @@ function plan(mode){
    };
    preferencePage();return;
  }
- setupAdapter();setupNavigator();setupPreferences();checkShared();
+ setupCarLink();setupNavigator();setupPreferences();checkShared();
  if(isTrip&&state.review&&!$('query').value){
    chooseDestination({name:state.name,lat:state.lat,lon:state.lon});
  }
@@ -346,7 +362,6 @@ function receive(event,data){
    const matches=JSON.parse(data).map(p=>({...p,name:p.name?.trim()||p.lat+', '+p.lon}));
    showDestinations(matches);return;
  }
- scanStatus(event,data);
 }
 function openBatteryCard(){
  if(isTrip&&!state.review)return openTrend();

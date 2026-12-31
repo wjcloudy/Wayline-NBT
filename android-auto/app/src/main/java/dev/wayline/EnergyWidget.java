@@ -5,6 +5,8 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.os.SystemClock;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.Build;
 import android.util.SizeF;
 import java.util.LinkedHashMap;
@@ -18,8 +20,27 @@ public final class EnergyWidget extends AppWidgetProvider {
     private static long next;
     private static boolean populated;
     private static String shownState="";
+    private static final Handler timer=new Handler(Looper.getMainLooper());
+    private static Runnable clearMax;
+    static boolean bound(Context c){
+        try{
+            return AppWidgetManager.getInstance(c).getAppWidgetIds(new ComponentName(c,EnergyWidget.class)).length>0;
+        }catch(RuntimeException unsupported){return false;}
+    }
+    private static void schedule(Context c,JSONObject s,long now){
+        if(clearMax!=null){timer.removeCallbacks(clearMax);clearMax=null;}
+        long wall=System.currentTimeMillis();
+        if(AutoRange.sharedMax(s,now,wall)==null)return;
+        long ms=Math.min(s.optLong("speedUntil")-wall,4000-(now-s.optLong("gpsTime")));
+        Context app=c.getApplicationContext();
+        clearMax=()->refreshStyle(app);
+        timer.postDelayed(clearMax,Math.max(1,ms));
+    }
     @Override public void onUpdate(Context context,AppWidgetManager manager,int[] ids){
-        manager.updateAppWidget(ids,responsive(context,HeadUnitFeed.current(),SystemClock.elapsedRealtime(),trip(context)));
+        long now=SystemClock.elapsedRealtime();
+        JSONObject s=trip(context);
+        manager.updateAppWidget(ids,responsive(context,HeadUnitFeed.current(),now,s));
+        schedule(context,s,now);
     }
     private static JSONObject trip(Context c){
         try{
@@ -30,7 +51,8 @@ public final class EnergyWidget extends AppWidgetProvider {
     }
     static double arrival(JSONObject s){
         if(s==null||!s.optBoolean("batteryKnown")||!s.optBoolean("valid")||!s.optBoolean("positionFresh")||!s.optBoolean("live")||
-           s.optBoolean("review")||s.optBoolean("editing")||s.optBoolean("mapsPending"))return Double.NaN;
+           s.optBoolean("review")||s.optBoolean("editing")||s.optBoolean("mapsPending")||
+           !AutoStops.departure(s).isEmpty())return Double.NaN;
         JSONObject plan=s.optJSONObject("plan");
         double v=s.optDouble("arrival",Double.NaN);
         if(plan!=null){
@@ -61,6 +83,7 @@ public final class EnergyWidget extends AppWidgetProvider {
         boolean demo=c.getPackageName().equals("dev.wayline.dhu");
         String air="",value="— %",range="",sub="Waiting for iDrive";
         int colour=AutoStyle.SUB;
+        rv.setTextColor(R.id.energy_range,0xffe6f1ff);
         if(h!=null&&h.live(now)){
             if(Double.isFinite(h.outside))air=HuReading.fmt(h.outside,"%.1f °C");
             boolean known=HeadUnitFeed.usable(c,h,now);
@@ -77,13 +100,20 @@ public final class EnergyWidget extends AppWidgetProvider {
                 }
                 colour=AutoStyle.POSITIVE;
             }else if(h.source=='C'&&!known)sub="Verify CDS on phone";
+            else if(known&&!AutoStops.departure(s).isEmpty())sub=AutoStops.departure(s);
             else if(known&&external&&(!s.optBoolean("legShared")||!Double.isFinite(pct)))sub=AutoCockpit.Snapshot.routeStatus(s);
             else if(known&&Double.isFinite(pct)){
                 JSONObject stop=external?AutoStops.next(s):null;
                 if(stop!=null)pct=stop.optDouble("arrival");
                 sub=!(pct>=0&&pct<=100)?"Check charge plan":
                     HuReading.fmt(Math.floor(pct),!external?"%.0f%% at arrival":stop!=null?"~%.0f%% at stop":"~%.0f%% at arrival");
-                colour=pct<s.optDouble("reserve",0)?AutoStyle.WARNING:AutoStyle.ACCENT;
+                double reserve=s.optDouble("reserve",0);
+                colour=pct<(stop==null?s.optDouble("destinationReserve",reserve):reserve)?AutoStyle.WARNING:AutoStyle.ACCENT;
+                SpeedLimits.Sign cap=AutoRange.sharedMax(s,now,System.currentTimeMillis());
+                if(cap!=null&&pct>=0&&pct<=100){
+                    range="Range MAX "+cap.value+" "+cap.unit;
+                    rv.setTextColor(R.id.energy_range,AutoStyle.POSITIVE);
+                }
             }else if(known&&h.power(now))sub=HuReading.fmt(Math.abs(h.volts*h.amps/1000),h.amps<0?"%.1f kW out":"%.1f kW in");
             else if(known)sub="BMW battery";
         }
@@ -105,6 +135,9 @@ public final class EnergyWidget extends AppWidgetProvider {
         updateAll(c,true);
     }
     static void updateAll(Context c,boolean change){
+        updateAll(c,change,null);
+    }
+    static void updateAll(Context c,boolean change,JSONObject update){
         try{
             long now=SystemClock.elapsedRealtime();
             HuReading h=HeadUnitFeed.current();
@@ -112,14 +145,21 @@ public final class EnergyWidget extends AppWidgetProvider {
             // Metering can wait up to three seconds. Do not hold an arrival
             // figure after Takeover, End, signal loss or a changed trip.
             Drive d=Drive.active;
+            SpeedLimits.Sign cap=available?AutoRange.sharedMax(update,now,System.currentTimeMillis()):null;
             String state=d==null?"":d.tripId+"|"+d.generation+"|"+d.external+"|"+d.google+"|"+
                     d.mapsPending+"|"+d.legShared()+"|"+d.editing+"|"+d.closed+"|"+d.stale+"|"+
-                    d.routing+"|"+(d.now()-d.lastFix<8000);
+                    d.routing+"|"+(d.now()-d.lastFix<8000)+"|"+d.waitingAtCharger;
+            if(update==null&&d!=null&&shownState.startsWith(state+"|"))state=shownState;
+            else if(cap!=null)state+="|"+cap.value+cap.unit;
             if(now<next&&available==populated&&(!change||h!=null)&&state.equals(shownState))return;
             next=now+3000;populated=available;shownState=state;
             AppWidgetManager manager=AppWidgetManager.getInstance(c);
             int[] ids=manager.getAppWidgetIds(new ComponentName(c,EnergyWidget.class));
-            if(ids.length!=0)manager.updateAppWidget(ids,responsive(c,h,now,trip(c)));
+            if(ids.length!=0){
+                JSONObject s=trip(c);
+                manager.updateAppWidget(ids,responsive(c,h,now,s));
+                schedule(c,s,now);
+            }else schedule(c,null,now);
         }catch(RuntimeException unsupported){/* Widgets never block navigation. */}
     }
 }

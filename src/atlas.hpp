@@ -2,25 +2,38 @@
 #include "routes.hpp"
 #include <cstdlib>
 #include <climits>
+#include <sys/stat.h>
 
 namespace wayline {
 namespace atlas {
-// Read only the validated pack's identifying header and current file length.
-// A 380 MB base map stays open between replacements. Files is atomic on EVO.
+// Manager replaces files atomically. A repair can have exactly the old
+// header and length even though it fixes a damaged tile, index or station.
+// Compare metadata without scanning the entire map on each refresh.
 struct Signature {
     uint8_t header[24]={};
     long bytes=0;
+    time_t modified=0;
+    uint64_t fileId=0;
     bool changed(const char* dir,const char* name){
         Signature newer;
         int fd=openRead(dir,name);
         if(fd>=0){
-            newer.bytes=lseek(fd,0,SEEK_END);
-            if(lseek(fd,0,SEEK_SET)<0||!readExact(fd,newer.header,
-                  std::min(size_t(std::max(0L,newer.bytes)),sizeof newer.header)))
-                newer.bytes=-1;
+            struct stat info{};
+            if(!fstat(fd,&info)){
+                newer.modified=info.st_mtime;
+                // Atomic replacement gets a new inode even if Manager
+                // installs a repair within the very same timestamp tick.
+                newer.fileId=uint64_t(info.st_ino);
+                newer.bytes=uint64_t(info.st_size)>LONG_MAX?-1:long(info.st_size);
+            }else{
+                newer.bytes=lseek(fd,0,SEEK_END);
+                if(lseek(fd,0,SEEK_SET)<0)newer.bytes=-1;
+            }
+            if(newer.bytes>0&&!readExact(fd,newer.header,std::min(size_t(newer.bytes),sizeof newer.header)))newer.bytes=-1;
             ::close(fd);
         }
-        if(newer.bytes==bytes&&!memcmp(header,newer.header,sizeof header))return false;
+        if(newer.fileId==fileId&&newer.modified==modified&&newer.bytes==bytes&&
+           !memcmp(header,newer.header,sizeof header))return false;
         *this=newer;return true;
     }
 };
@@ -33,7 +46,6 @@ struct Box {
                 std::min(maxX,(x+dx)/size),std::min(maxY,(y+dy)/size)};
     }
 };
-inline bool validDate(unsigned date){return date>=20200101&&date<=21001231;}
 struct TileView {
     unsigned k,offset,bytes,hash;
     static TileView read(const uint8_t* p){return {le32(p),le32(p+4),le32(p+8),le32(p+12)};}

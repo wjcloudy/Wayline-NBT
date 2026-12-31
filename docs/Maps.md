@@ -18,7 +18,7 @@ Use one active area per device. Maps stop at the extract boundary. Use phone rou
 
 ## Update from Android
 
-Wayline Auto 0.86 includes a UK overview, M40 demonstration detail, a local charging file and GB postcode centres. These are starter data for the phone. The car and phone include separate [UK, US and French fast charger lists](../android-auto/NETWORKS.md). They work without a regional road download. A charger listing in the US or France does not imply that Wayline has a complete road map for that country.
+Wayline Auto 0.87 includes a UK overview, M40 demonstration detail, a local charging file and GB postcode centres. These are starter data for the phone. The car and phone include separate [UK, US and French fast charger lists](../android-auto/NETWORKS.md). They work without a regional road download. A charger listing in the US or France does not imply that Wayline has a complete road map for that country.
 
 ### From Google Drive or Files
 
@@ -73,7 +73,7 @@ With a current BMW fix, the car samples the height map locally. No WLG is needed
 
 ## Native route calculation
 
-Use **NAV → Nearby chargers** to start immediate guidance, or **NAV** to preview a BMW destination, search result or GB postcode. The start needs fresh BMW GPS. The active navigation service on Android can resolve an address or calculate with public OSRM. It is available from **Car link → Navigate from iDrive → Start iDrive navigation** in 0.86. An open review screen alone cannot promise direct routing. In auto mode, a phone failure or timeout can switch to the installed road network. BACK cancels a request. A late reply cannot start guidance after cancellation. A route will not automatically change just because the phone reconnects.
+Use **NAV → Nearby chargers** to start immediate guidance, or **NAV** to preview a BMW destination, search result or GB postcode. The start needs fresh BMW GPS. The active navigation service on Android can resolve an address or calculate with public OSRM. It is available from **Car link → Navigate from iDrive → Start iDrive navigation** in 0.87. An open review screen alone cannot promise direct routing. In auto mode, a phone failure or timeout can switch to the installed road network. BACK cancels a request. A late reply cannot start guidance after cancellation. A route will not automatically change just because the phone reconnects.
 
 The native engine reads the relevant 8 KiB pages with CRC checks and a bounded cache. The graph indexes directed road spans with precomputed shortcuts. A foreground worker searches near the supplied points, unpacks the route and builds local turn and roundabout prompts. A GPS fix more than 65 m from a suitable road or a destination more than 120 m away can be rejected. Nearby parallel carriageways, multiple entrances and private approaches are particularly uncertain. Verify the final pin. Press the offered recalculation after leaving a dial route. Use **NAV → End guidance** to return to the free 3D map.
 

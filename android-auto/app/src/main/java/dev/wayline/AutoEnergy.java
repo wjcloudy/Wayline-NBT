@@ -20,9 +20,18 @@ final class AutoEnergy extends Screen {
         if(now<next)return;
         next=now+1500;
         JSONObject s=home.vehicle();
-        String key=HeadUnitFeed.details(getCarContext())+(s==null?"":s.optString("tripId")+s.optBoolean("live")+
-            s.optInt("routeVersion")+s.optInt("arrival")+s.optBoolean("positionFresh")+s.optBoolean("speedFresh")+s.optInt("speed")+s.optString("chargeStats").hashCode()+s.optString("rollingWhKm")+s.optString("via")+s.optInt("viaMiles"));
+        String key=HeadUnitFeed.details(getCarContext())+refreshKey(s);
         if(!previous.equals(key)){previous=key;invalidate();}
+    }
+    static String refreshKey(JSONObject s){
+        if(s==null)return "";
+        // A site can fill up, the car can reach its charge target or Maps can
+        // take over while the route version, speed and final arrival stay put.
+        return s.optString("tripId")+"|"+s.optBoolean("live")+"|"+s.optInt("routeVersion")+"|"+s.optInt("arrival")+
+            "|"+s.optBoolean("positionFresh")+"|"+s.optBoolean("speedFresh")+"|"+s.optInt("speed")+
+            "|"+s.optString("chargeStats").hashCode()+"|"+s.optString("rollingWhKm")+
+            "|"+s.optBoolean("chargingNow")+"|"+s.optBoolean("mapsPending")+"|"+s.optBoolean("legShared")+
+            "|"+AutoJourney.stops(s)+"|"+sessionLabel(s);
     }
     static String charge(JSONObject s){
         if(!AutoJourney.stationary(s)||!s.optBoolean("live"))return "";
@@ -37,11 +46,21 @@ final class AutoEnergy extends Screen {
         if(s==null||!s.optBoolean("live")||!s.optBoolean("positionFresh")||!s.optBoolean("valid"))return "Waiting for route, location and battery";
         JSONObject plan=s.optJSONObject("plan");
         if(s.optBoolean("editing"))return "Checking the charge plan";
-        if(plan!=null&&!plan.optBoolean("possible"))return "Check charging stops and reserve";
+        String warning=AutoStops.planWarning(s);
+        if(!warning.isEmpty())return warning;
         if(plan!=null&&!plan.optBoolean("active")&&plan.optJSONArray("rows")!=null&&plan.optJSONArray("rows").length()>0)
             return "Review suggested charging stops";
         double pct=EnergyWidget.arrival(s);
         return Double.isFinite(pct)?HuReading.fmt(Math.floor(pct),"%.0f%% on Wayline route"):"Arrival estimate unavailable";
+    }
+    static String sessionLabel(JSONObject s){
+        if(!charge(s).isEmpty())return HuReading.fmt(s.optDouble("kw"),"%.1f kW");
+        if(s==null||s.optBoolean("vehicleOnly"))return "Charge monitor";
+        String warning=AutoStops.planWarning(s);
+        if(!warning.isEmpty())return warning;
+        JSONObject stop=AutoJourney.powered(s)?AutoStops.next(s):null;
+        return stop!=null?"Next "+AutoJourney.distance(s,stop.optDouble("distance")):
+            AutoJourney.stationary(s)?"Session details":"Charging plan";
     }
     private GridItem tile(Art art,String name,String detail,double pct,double reserve,AutoJourney.Page page){
         return AutoInstruments.tile(art,name,detail,pct,reserve,()->getScreenManager().push(new AutoJourney(home,page)));
@@ -55,6 +74,7 @@ final class AutoEnergy extends Screen {
         boolean sim=s!=null&&s.optBoolean("simulation");
         HuReading h=sim?null:HeadUnitFeed.current();
         long now=SystemClock.elapsedRealtime();
+        if(h!=null&&!h.live(now))h=null;
         AutoRange r=new AutoRange(s);
         boolean live=HeadUnitFeed.usable(getCarContext(),h,now);
         String wait=sim?"Simulation · no vehicle readings":HeadUnitFeed.status(getCarContext());
@@ -82,12 +102,7 @@ final class AutoEnergy extends Screen {
             String temperature=h!=null&&h.thermal(now)?HuReading.fmt(h.temp,"%.1f °C pack"):"No pack reading";
             if(h!=null&&h.spread(now)&&AutoJourney.stationary(s)&&h.thermal(now))
                 temperature=HuReading.fmt(h.temp,"%.1f °C")+" · "+HuReading.fmt(h.delta,"%.0f mV");
-            String session=charge(s);
-            if(session.isEmpty()){
-                JSONObject stop=AutoJourney.powered(s)?AutoStops.next(s):null;
-                session=stop!=null?"Next "+AutoJourney.distance(s,stop.optDouble("distance")):
-                    !route?"Charge monitor":AutoJourney.stationary(s)?"Session details":"Charging plan";
-            }else session=HuReading.fmt(s.optDouble("kw"),"%.1f kW");
+            String session=sessionLabel(s);
             GridTemplate tiles=AutoInstruments.menu("Battery and range",!route?null:new ActionStrip.Builder().addAction(home.mapAction()).build(),
                 tile(Art.RANGE,"Driving range",range,level,r.reserve,AutoJourney.Page.RANGE),
                 tile(Art.USE,"Efficiency",rate,level,r.reserve,AutoJourney.Page.EFFICIENCY),

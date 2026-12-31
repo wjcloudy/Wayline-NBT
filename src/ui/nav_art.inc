@@ -244,8 +244,10 @@ struct Pointer {
     Pt project(double u,double v)const{
         u*=scale;v*=scale;
         if(rise>0){
-            double k=rise/(rise+v);
-            return {axis+(cx+u-axis)*k,cy-k*v+drop};
+            // Rotate in the road plane before perspective foreshortening.
+            const double forward=-v*dy-u*dx,right=v*dx-u*dy;
+            double k=rise/(rise+forward);
+            return {axis+(cx+right-axis)*k,cy-k*forward+drop};
         }
         return {cx+v*dx-u*dy,cy+v*dy+u*dx+drop};
     }

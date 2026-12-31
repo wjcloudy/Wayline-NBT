@@ -126,13 +126,19 @@ void directoryPage(const State& t){
 
 void linkPage(const State& t){
     const int mode=t.demo?0:int(t.remote.available(t.book.utc));
-    const bool ready=mode>=2;
+    const bool music=t.linkReturn==Media,places=t.linkReturn==Places;
+    const bool ready=mode>=2||(mode==1&&t.musicShown());
     directoryIcon(LinkPage,55,103,accent);
     text(111,134,6,white,"Wayline Auto");
     text(-787,132,1,accent,"Android phone");
-    const char* steps[]={"Join the car's Wi-Fi","Pair once in Wayline Auto","Navigate from iDrive"};
-    const char* hints[]={"Keep mobile data on for routes.","Tap Pair car. Check the code in NBT Manager.",
-                         "Car link > Navigate from iDrive > Start iDrive navigation"};
+    const char* steps[]={"In NBT Manager","On the phone, tap Pair Wayline",
+        music?"Car link > YouTube Music":places?"Car link > Navigate from iDrive":"Car link > Car readings"};
+    const char* hints[]={"Open Settings > Pair a phone and leave it open.",
+                         "Join car Wi-Fi. Tap Request code and match the digits.",
+                         music?"Set up track details, then tap Link YouTube Music.":
+                         places?"Tap Start iDrive navigation. Keep mobile data on.":
+                         t.sharing()?"On the phone, tap Read from iDrive.":
+                         "Turn on Send car data here, then tap Read from iDrive."};
     for(int i=0;i<3;i++){
         const int y=183+i*100;
         screen.disc(80,y+14,21,mode>=3?0x0b5c56:skin(0x11427a));
@@ -141,7 +147,9 @@ void linkPage(const State& t){
         text(128,y+47,2,dim,"%s",hints[i]);
         if(i<2)rect(127,y+67,659,1,skin(0x263e58));
     }
-    text(56,509,1,accent,t.localRoute()?"Offline routing ready. Use the phone for address search.":"On the phone, use Offline maps or Trip > Send to iDrive.");
+    text(56,509,1,accent,music?"Play music over BMW Bluetooth. Track details are optional.":
+        !places?"For address search, open Car link > Navigate from iDrive.":
+        t.localRoute()?"Offline routing ready. Use the phone for address search.":"On the phone, use Offline maps or Trip > Send to iDrive.");
     title(Mark::Link,"Connection");
     statusLine(221,Mark::Diagnostics,"Car readings",t.demo?"Demo":t.diagText());
     statusLine(274,Mark::Knob,"Dial controls",mode>=5?"Nav + traffic":mode>=3?"Navigation":mode==2?t.musicShown()?"Search + music":"Search":mode==1&&t.musicShown()?"Music only":"No session",ready?mint:dim);

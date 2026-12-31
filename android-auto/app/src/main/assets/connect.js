@@ -1,9 +1,6 @@
 // Phone setup and the live projection indicator are independent of route progress.
-let projection=-1,deviceAddress='',deviceName='',useBle=true,scanning=false,scanClock=0;
+let projection=-1;
 let waitingTrip='',startWatch=0;
-const foundDevices=new Map();
-let refreshCount=null;
-let adapterTransport='auto',monitor=null,monitorClock=0,monitorSequence=0;
 function projectedText(){
  return projection===3?'Wayline Auto on car screen':projection===2?'Android Auto connected':projection===1?'Car display':projection===0?'Android Auto disconnected':'Android Auto status unknown';
 }
@@ -30,8 +27,6 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('[data-settings]');
  if(b&&phone)phone.settings?.(b.dataset.settings);
 });
-function stopDiscovery(){monitor=null}
-function scanStatus(){}
 function tripTransferHint(){
  if(!phone?.carPaired?.())return ' Pair Wayline separately, even if the NBT Manager app is already paired.';
  return phone.sendsTrips?.()?' Routes go to iDrive automatically when GPS is ready.':
@@ -75,7 +70,7 @@ function checkParkedCharge(){
  set('phoneMap',phone?.phoneMap?.()||'UK overview');
  set('transferHint',tripTransferHint().trim());
 }
-function setupAdapter(){
+function setupCarLink(){
  checkParkedCharge();
  $('openHeadUnit').onclick=()=>phone?.nbtLink?.();
  $('openOffline').onclick=()=>phone?.nbtMaps?phone.nbtMaps():phone?.nbtLink?.();
@@ -92,7 +87,6 @@ function submitTrip(event){
  if(!phone){startError('Open Wayline on Android to start navigation.');return}
  if(waitingTrip)return;
  if(!chosen){if(places.length)revealDestination();else $('startNav').click();return}
- stopDiscovery();
  const v={...formValues(),...extraOptions(),profile:$('profile').value.trim()||'My i3',unit:$('unit').value,efficiencyUnit:$('efficiencyUnit').value,headUnit:true,maps:mapsMode,card:wantCard};
  delete v.soc;
  v.preferMajor=$('preferMajor').checked;
@@ -117,7 +111,7 @@ function setupNavigator(){
  $('fixMap').onclick=()=>phone.fixMap();
  // Older versions saved card=false by default, even when starting in Wayline.
  wantCard=isTrip&&typeof state.floating==='boolean'?state.floating:!!prefs.card||(!prefs.cardDisabled&&cardAllowed());
- $('overlayChoice').onclick=()=>{wantCard=!wantCard;prefs.cardDisabled=!wantCard;overlayStatus()};
+ $('overlayChoice').onclick=()=>{wantCard=!wantCard;overlayStatus()};
  function choose(maps){
    $('mapsChoice').setAttribute('aria-pressed',String(maps));
    $('ownChoice').setAttribute('aria-pressed',String(!maps));
@@ -144,7 +138,7 @@ function openMaps(){
  back();navigate(state);
 }
 function batteryPending(){
- return isTrip&&state.batteryKnown===false;
+ return isTrip&&(state.batteryKnown===false||!Number.isFinite(state.soc)||state.soc<0||state.soc>100);
 }
 function recalcControl(){
  if(!isTrip||state.routeReview)return '';
@@ -220,11 +214,12 @@ function tripMenu(){
  <button id="handoff">${icon('share',20)}<span id="tripMapLabel"></span></button>
  <button id="resumeGuide">${icon('nav',20)}<span id="tripNavLabel"></span></button>
  </div>
- <div class="tripSection">Google Maps overlay</div>
+ <div class="tripSection">Google Maps on this phone</div>
  <div class="tripGroup">
  <button id="floatNow">${icon('focus',20)}<span id="tripFloatLabel"></span></button>
  ${displayLink(true)}</div>
  <p id="floatNote"></p>
+ <p>The floating card stays on your phone. Android Auto decides whether a separate battery widget fits beside Maps.</p>
  <details><summary>Android Auto</summary>${screenPanel()}</details>
  <button class="endTrip" id="tripEnd">End trip</button></div>`);
  tripSettingsButton();

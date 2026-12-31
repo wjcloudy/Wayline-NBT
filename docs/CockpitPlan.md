@@ -1,6 +1,6 @@
 # Wayline cockpit for the BMW i3
 
-For the current packages and actual startup behaviour use [Drive.md](Drive.md). NBT 0.5.13 automatically reads locally after a fresh speed heartbeat with Manager access. A saved Off persists. Phone sharing and automatic startup in Manager remain separate. Android 0.86 combines the phone companion and projected app.
+For the current packages and actual startup behaviour use [Drive.md](Drive.md). NBT 0.5.14 automatically reads locally after a fresh speed heartbeat with Manager access. A saved Off persists. Phone sharing and automatic startup in Manager remain separate. Android 0.87 combines the phone companion and projected app.
 
 This is the design and engineering plan. The test report and release notes record which parts have shipped and which ones still need an in-car check.
 

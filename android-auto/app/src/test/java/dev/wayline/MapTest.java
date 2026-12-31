@@ -238,11 +238,17 @@ public class MapTest {
         trip.put("chargeStats",new JSONObject().put("receiving",true).put("minutes",13).put("target",80)
                 .put("sampleMs",30000).put("points",points));
         List<String> issues=new ArrayList<>();
-        for(String name:new String[]{"drive","coast","disconnected","charge","solo","unknown-speed","low","metric","gps"}){
+        for(String name:new String[]{"drive","coast","disconnected","charge","solo","unknown-speed","low","metric","gps","max","max-km"}){
             boolean charge=name.equals("charge"),lost=name.equals("disconnected"),solo=name.equals("solo");
-            boolean drive=name.equals("drive")||solo||name.equals("low")||name.equals("metric")||name.equals("gps");
+            boolean max=name.startsWith("max"),km=name.equals("max-km");
+            boolean drive=max||name.equals("drive")||solo||name.equals("low")||name.equals("metric")||name.equals("gps");
+            if(max){
+                trip.remove("chargeStats");
+                trip.put("limitUnit",km?"km/h":"mph").put("speedLimit",km?130:70).put("roadCeiling",km?110:60)
+                    .put("speedUntil",System.currentTimeMillis()+4000).put("gpsTime",89000);
+            }
             trip.put("speed",charge?0:62).put("speedFresh",!name.equals("unknown-speed"))
-                .put("metric",name.equals("metric")).put("positionFresh",!name.equals("gps"))
+                .put("metric",name.equals("metric")||km).put("positionFresh",!name.equals("gps"))
                 .put("arrival",name.equals("low")?10:41.4).put("kw",drive?-15.1:41.1);
             HeadUnitFeed.history.clear();
             HuReading car=null;
@@ -285,6 +291,14 @@ public class MapTest {
                         View.MeasureSpec.makeMeasureSpec(h,View.MeasureSpec.EXACTLY));
                 v.layout(0,0,w,h);
                 if(!lost)assertEquals("8.0 °C",label(v,R.id.energy_air));
+                if(max){
+                    String shown=km?"110 km/h":"60 mph";
+                    if(h<140)assertEquals("Range MAX "+shown,label(v,R.id.energy_range));
+                    else{
+                        assertEquals("MAX",label(v,R.id.right_label));
+                        assertEquals(shown,label(v,R.id.right_value));
+                    }
+                }
                 if(h>=140)assertTrue(((ImageView)v.findViewById(R.id.energy_dial)).getDrawable()!=null);
                 if(h>=140&&(name.equals("drive")||charge)){
                     for(int face=0;face<BatteryFace.NAMES.length;face++){
@@ -307,14 +321,30 @@ public class MapTest {
         }
         HeadUnitFeed.history.clear();
         assertTrue(issues.toString(),issues.isEmpty());
-        png(AutoCockpit.picture(c,67.3,false),"live-i3");
-        png(AutoCockpit.picture(c,67.3,true),"live-charge");
-        png(AutoCockpit.picture(c,Double.NaN,false),"live-wait");
     }
 
     // Export the exact AndroidX pane and artwork for the optional host layout proof.
     @Test public void projectedCockpitContent()throws Exception{
         Context c=RuntimeEnvironment.getApplication();
+        HuReading car=HuReadingTest.example(90000);
+        assertEquals("2.49 bar  ·  16 °C   /   2.61 bar  ·  17 °C",AutoJourney.axle(car,2));
+        png(AutoEnergyArt.wheels(c,car,90000).getIcon().getBitmap(),"tyres-pane");
+        png(AutoEnergyArt.thermal(car,90000).getIcon().getBitmap(),"thermal-pane");
+        png(AutoEnergyArt.range(67.3,12).getIcon().getBitmap(),"reserve-pane");
+        assertNull(AutoEnergyArt.wheels(c,car,98000));
+        assertNull(AutoEnergyArt.thermal(car,98000));
+        JSONArray curve=new JSONArray();
+        for(int i=0;i<=36;i++){
+            double power=i==0?.5:i==1?26:i<23?47.5+Math.sin(i*.7)*.6:47.5-(i-23)*6.4/13.;
+            curve.put(new JSONArray().put(1798476500000L+30000L*i).put(power));
+        }
+        AutoEnergyArt.Trace session=new AutoEnergyArt.Trace(new JSONObject().put("points",curve).put("sampleMs",30000));
+        png(session.chart().getIcon().getBitmap(),"charging-pane");
+        for(AutoInstruments.Art a:AutoInstruments.Art.values()){
+            Bitmap tile=AutoInstruments.image(a,67.3,12).getIcon().getBitmap();
+            assertEquals(208,tile.getWidth());
+            png(tile,"glass-"+a.name().toLowerCase(java.util.Locale.ROOT));
+        }
         androidx.car.app.testing.TestCarContext host=androidx.car.app.testing.TestCarContext.createCarContext(c);
         AutoHome home=new AutoHome(host,null);
         android.graphics.drawable.Drawable icon=c.getApplicationInfo().loadIcon(c.getPackageManager());
@@ -328,6 +358,12 @@ public class MapTest {
             String page=HuReadingTest.page().replace(" 1113 "," -410 ");
             HuReading h=HuReading.parse(page,1798477750L,android.os.SystemClock.elapsedRealtime());
             assertNotNull(h);
+            HeadUnitFeed.history.clear();
+            for(int i=0;i<30;i++){
+                long stamp=android.os.SystemClock.elapsedRealtime()-60000+i*2000;
+                int amps=(int)(-332-420*Math.sin(i*.51)-310*Math.sin(i*.82));
+                HeadUnitFeed.history.accept(powerAt(i,stamp,amps),stamp);
+            }
             HeadUnitFeed.complete(HeadUnitFeed.generation(),h,null);
             for(String name:new String[]{"live","shared","wait"}){
                 JSONObject s=CarSessionTest.road().put("external",true).put("legShared",true).put("powerLive",true)
@@ -344,7 +380,47 @@ public class MapTest {
                 assertEquals(!name.equals("wait"),rows.toString().contains("15.1 kW out"));
                 assertEquals(name.equals("shared"),rows.toString().contains("Oxford"));
                 assertNotNull(t.getActionStrip());
-                png(pane.getImage().getIcon().getBitmap(),name+"-pane");
+                if(name.equals("wait"))assertNull(pane.getImage());
+                else png(pane.getImage().getIcon().getBitmap(),name+"-pane");
+                if(name.equals("shared")){
+                    long now=android.os.SystemClock.elapsedRealtime();
+                    for(boolean stopped:new boolean[]{false,true}){
+                        JSONObject data=stopped?CarSessionTest.road().put("speed",0):s;
+                        AutoCockpit.Snapshot live=new AutoCockpit.Snapshot(c,h,data,now);
+                        WidgetTrace graph=live.trace();
+                        assertTrue(graph.visible());assertEquals(31,graph.count);
+                        assertEquals(stopped,live.flow.contains(" V"));
+                        assertEquals(stopped,live.readings.contains("mV"));
+                        assertTrue(live.leg.contains("Oxford"));
+                        androidx.car.app.model.Pane drive=AutoCockpit.pane(home,live,false).getPane();
+                        assertEquals(3,drive.getRows().size());assertEquals(2,drive.getActions().size());
+                        assertTrue(drive.getRows().get(1).getTexts().toString().contains("15.1 kW"));
+                        assertNotNull(drive.getImage());
+                    }
+                    AutoCockpit.Snapshot expired=new AutoCockpit.Snapshot(c,h,s,now+HuReading.LINK_MS);
+                    assertNull(expired.trace());assertTrue(expired.leg.isEmpty());assertTrue(expired.power.isEmpty());
+                    AutoCockpit.Snapshot sim=new AutoCockpit.Snapshot(c,h,new JSONObject().put("simulation",true),now);
+                    assertNull(sim.trace());assertTrue(sim.flow.isEmpty());assertTrue(sim.readings.isEmpty());
+                    JSONObject plug=new JSONObject().put("speed",0).put("speedFresh",true).put("positionFresh",true)
+                            .put("gpsAccuracy",5).put("live",true).put("batteryKnown",true).put("soc",67.3)
+                            .put("kw",41.1).put("powerLive",true).put("chargeStats",new JSONObject()
+                                .put("points",curve).put("sampleMs",30000).put("receiving",true)
+                                .put("target",80).put("minutes",13));
+                    AutoCockpit.Snapshot charging=new AutoCockpit.Snapshot(c,HuReadingTest.example(now),plug,now);
+                    assertTrue(charging.charging);
+                    assertTrue(charging.trace().charge);
+                    assertEquals(37,charging.trace().count);
+                    assertTrue(charging.detail,charging.detail.contains("13 min to 80%"));
+                    assertTrue(charging.conditions.contains("15 mV"));
+                    androidx.car.app.model.Pane parked=AutoCockpit.pane(home,charging,true).getPane();
+                    png(parked.getImage().getIcon().getBitmap(),"charge-pane");
+                    JSONArray chargeRows=new JSONArray();
+                    for(androidx.car.app.model.Row r:parked.getRows())
+                        chargeRows.put(new JSONArray().put(r.getTitle().toString()).put(r.getTexts().get(0).toString()));
+                    try(Writer w=new OutputStreamWriter(new FileOutputStream(new File(out,"charge-pane.json")),"UTF-8")){
+                        w.write(new JSONObject().put("title",t.getTitle().toString()).put("rows",chargeRows).put("actions",actions).toString());
+                    }
+                }
                 try(Writer w=new OutputStreamWriter(new FileOutputStream(new File(out,name+"-pane.json")),"UTF-8")){
                     w.write(new JSONObject().put("title",t.getTitle().toString())
                             .put("nav",t.getActionStrip().getActions().get(0).getTitle().toString()).put("rows",rows).put("actions",actions).toString());
@@ -525,6 +601,72 @@ public class MapTest {
         edge.remove("conditional_speed_limits");edge.remove("speed_limit");edge.put("speed",70);
         assertNull(new SpeedLimits(response,r.at[k+1]).at(r,progress,here,4,bearing));
     }
+    @Test public void batteryPanelFollowsTheConfirmedLegAndYieldsToWarnings()throws Exception{
+        JSONObject s=CarSessionTest.road().put("capacity",34.11).put("efficiency",3.7)
+                .put("bmwRangeKm",156).put("powerLive",true).put("kw",-15.1)
+                .put("speed",68).put("rollingWhKm",164);
+        MapBattery a=MapBattery.read(s,MapBattery.Mode.TRIP);
+        assertEquals("~34%",a.amount);assertEquals("70 mi",a.detail);
+        assertEquals("97 mi",a.range);assertFalse(a.warning);
+        a=MapBattery.read(s,MapBattery.Mode.POWER);
+        assertEquals("Power out",a.first);assertEquals("15.1 kW",a.amount);assertEquals("3.8 mi/kWh",a.detail);
+        s.put("kw",16.4).put("metric",true);
+        a=MapBattery.read(s,MapBattery.Mode.POWER);
+        assertEquals("Regen",a.first);assertEquals("16.4 kWh/100 km",a.detail);
+        assertEquals("Power in",MapBattery.read(s.put("speedFresh",false),MapBattery.Mode.POWER).first);
+        assertEquals("Arrival",MapBattery.read(s.put("powerLive",false),MapBattery.Mode.POWER).first);
+        s.put("speedFresh",true).put("powerLive",true).put("destinationReserve",40);
+        a=MapBattery.read(s,MapBattery.Mode.POWER);
+        assertEquals("Below goal",a.second);assertTrue(a.warning);
+        JSONObject stop=new JSONObject().put("distance",7).put("arrival",18.4);
+        JSONObject plan=new JSONObject().put("possible",true).put("active",true).put("finalPct",70)
+                .put("rows",new JSONArray().put(stop));
+        s.put("plan",plan);
+        a=MapBattery.read(s,MapBattery.Mode.TRIP);
+        assertEquals("~18%",a.amount);assertEquals(12,a.minimum,0);assertFalse(a.warning);
+        assertEquals("At charger",a.first);
+        stop.put("arrival",9.7);
+        a=MapBattery.read(s,MapBattery.Mode.POWER);
+        assertTrue(a.warning);assertEquals("Below reserve",a.second);
+        plan.put("possible",false);
+        a=MapBattery.read(s,MapBattery.Mode.COMPACT);
+        assertTrue(a.warning);assertTrue(Double.isNaN(a.arrival));assertEquals("Check charge plan",a.brief);
+        s.remove("plan");
+        s.put("speed",0).put("chargeStats",new JSONObject().put("receiving",true).put("minutes",19).put("target",80));
+        a=MapBattery.read(s,MapBattery.Mode.TRIP);
+        assertEquals("Charging",a.first);assertEquals("To 80%",a.second);assertEquals("~19 min",a.detail);
+        for(String key:new String[]{"maps","external","mapsPending","review","editing","live","batteryKnown","valid","positionFresh"}){
+            JSONObject bad=new JSONObject(s.toString()).put(key,!s.optBoolean(key));
+            assertNull(key,MapBattery.read(bad,MapBattery.Mode.TRIP));
+        }
+    }
+    @Test public void mapBatteryModesPersistAndMapPanelFitsInsetRectangles()throws Exception{
+        Context c=RuntimeEnvironment.getApplication();
+        AutoMap map=new AutoMap(c);
+        try{
+            for(MapBattery.Mode mode:MapBattery.Mode.values()){
+                assertEquals(mode,map.batteryMode());
+                map.cycleBattery();
+            }
+            assertEquals(MapBattery.Mode.TRIP,map.batteryMode());
+        }finally{map.close();}
+        JSONObject s=CarSessionTest.road().put("speed",68).put("gpsTime",1000).put("powerLive",true)
+                .put("kw",-15.1).put("rollingWhKm",164).put("capacity",34.11).put("efficiency",3.7)
+                .put("bmwRangeKm",156).put("metric",true);
+        for(Rect safe:new Rect[]{new Rect(389,9,1418,524),new Rect(310,0,901,540),
+                new Rect(10,118,482,405),new Rect(91,12,335,215)}){
+            for(MapBattery.Mode mode:MapBattery.Mode.values()){
+                AutoDriveHud hud=new AutoDriveHud();hud.batteryMode=mode;
+                List<RectF> boxes=new ArrayList<>();
+                hud.layout(safe,1,s,boxes,1500);
+                assertTrue(boxes.size()>=2);
+                for(int i=0;i<boxes.size();i++){
+                    assertTrue(new RectF(safe).contains(boxes.get(i)));
+                    for(int j=0;j<i;j++)assertFalse(RectF.intersects(boxes.get(i),boxes.get(j)));
+                }
+            }
+        }
+    }
     @Test public void navigationGuideWithoutHostChrome()throws Exception{
         // Android Auto draws the manoeuvre card. Its inset would leave a hole in
         // a standalone capture, so give Wayline the whole visible map here.
@@ -534,10 +676,12 @@ public class MapTest {
                 .put("turn","Continue").put("progress",at).put("miles",route.miles-at);
         state.remove("metres");
         state.remove("sign");
+        state.put("powerLive",true).put("kw",-15.1).put("rollingWhKm",164);
+        state.put("arrival",67.3-100*(route.miles-at)/(3.7*34.11));
         Context app=RuntimeEnvironment.getApplication();
         try(AutoTiles tiles=new AutoTiles(new AutoPack.Reader(app,"uk.wlv"))){
             AutoRenderer painter=new AutoRenderer();
-            for(int width:new int[]{1440,960}){
+            for(int width:new int[]{1440,960,480}){
                 Rect area=new Rect(10,10,width-10,530);
                 Bitmap b=Bitmap.createBitmap(width,540,Bitmap.Config.ARGB_8888);
                 painter.draw(new Canvas(b),new AutoRenderer.Frame(route,AutoRenderer.point(route,at),
@@ -546,6 +690,37 @@ public class MapTest {
                 assertTrue("Missing arrow at the centre of the unobstructed map",
                         Color.blue(b.getPixel(width/2,370))>215);
                 png(b,"guide-navigation-"+width);
+                for(String name:new String[]{"power","compact","regen","low","stop","charging","max","drive"}){
+                    JSONObject data=new JSONObject(state.toString());
+                    painter.batteryMode(name.equals("compact")?MapBattery.Mode.COMPACT:MapBattery.Mode.POWER);
+                    if(name.equals("low"))data.put("arrival",9.6);
+                    if(name.equals("regen"))data.put("kw",17.3);
+                    if(name.equals("max")||name.equals("drive")){
+                        painter.batteryMode(name.equals("drive")?MapBattery.Mode.DRIVE:MapBattery.Mode.TRIP);
+                        data.put("speedLimit",70).put("speed",93.4).put("speedUntil",System.currentTimeMillis()+4000)
+                                .put("ceiling",60).put("soc",40.3).put("bmwRangeKm",89).put("arrival",13.8);
+                        data.remove("traffic");
+                    }
+                    if(name.equals("charging")){
+                        data.put("kw",41.1).put("speed",0).put("chargeStats",new JSONObject()
+                                .put("target",80).put("minutes",13).put("receiving",true));
+                        data.remove("traffic");
+                    }
+                    if(name.equals("stop")){
+                        painter.batteryMode(MapBattery.Mode.TRIP);
+                        data.put("plan",new JSONObject().put("possible",true).put("active",true).put("finalPct",42)
+                                .put("rows",new JSONArray().put(new JSONObject().put("distance",16).put("arrival",50))));
+                    }
+                    painter.draw(new Canvas(b),new AutoRenderer.Frame(route,AutoRenderer.point(route,at),
+                            at,data,area,1.5f,0,0,true),tiles);
+                    png(b,"guide-map-"+name+"-"+width);
+                    if(width==1440&&(name.equals("max")||name.equals("drive"))){
+                        painter.draw(new Canvas(b),new AutoRenderer.Frame(route,AutoRenderer.point(route,at),
+                                at,data,new Rect(386,10,width-10,530),1.5f,0,0,true),tiles);
+                        png(b,"host-"+name+"-"+width);
+                    }
+                }
+                painter.batteryMode(MapBattery.Mode.TRIP);
                 b.recycle();
             }
         }
@@ -586,11 +761,32 @@ public class MapTest {
             }
         }
     }
+    @Test public void tallNarrowMapKeepsSpeedLimitAndGreenMaximumAboveCredits()throws Exception{
+        Rect area=new Rect(10,10,470,530);
+        float unit=540f/480,x=area.exactCenterX(),y=area.top+.69f*area.height();
+        for(boolean metric:new boolean[]{false,true}){
+            JSONObject s=CarSessionTest.road().put("speed",93.4).put("gpsTime",1000)
+                .put("limitUnit",metric?"km/h":"mph").put("speedLimit",metric?130:70)
+                .put("speedUntil",System.currentTimeMillis()+4000).put("limitsEnabled",true)
+                .put("roadCeiling",metric?110:60).put("ceiling",60);
+            List<RectF> reserved=new ArrayList<>();
+            reserved.add(new RectF(x-35*unit,y-46*unit,x+35*unit,y+46*unit));
+            reserved.add(new RectF(area.right-270*unit,area.bottom-28*unit,area.right,area.bottom));
+            AutoDriveHud hud=new AutoDriveHud();hud.layout(area,unit,s,reserved,1500);
+            RectF speed=reserved.get(2);
+            assertEquals(2.9,speed.width()/speed.height(),.01);
+            for(int i=0;i<reserved.size();i++){
+                assertTrue(new RectF(area).contains(reserved.get(i)));
+                for(int j=0;j<i;j++)assertFalse(RectF.intersects(reserved.get(i),reserved.get(j)));
+            }
+        }
+    }
     @Test public void speedLimitIsPaintedAndExpiresInAllHostSizes()throws Exception{
         JSONObject s=CarSessionTest.road().put("speed",60).put("gpsTime",1000).put("gpsAccuracy",6)
             .put("speedFresh",true).put("limitUnit","mph").put("speedLimit",50).put("speedUntil",5000)
             .put("ceiling",45).put("limitsEnabled",true);
         assertEquals(45,AutoRange.reserveCap(s,2000,2000));
+        s.put("speedUntil",System.currentTimeMillis()+4000);
         for(Rect area:new Rect[]{new Rect(432,12,1320,504),new Rect(818,12,1324,504),new Rect(12,128,450,428)}){
             for(int now:new int[]{1500,5500}){
                 List<RectF> reserved=new ArrayList<>();
@@ -637,6 +833,102 @@ public class MapTest {
             m.reset();m.frame(a,0);m.frame(b,1000);
             assertSame(stale,m.frame(stale,1200));assertFalse(m.moving());
         }
+    }
+
+    @Test public void courseCrossingNorthAndTightBendsRemainSmoothAtDifferentFrameRates()throws Exception{
+        FollowCamera.Axis compass=new FollowCamera.Axis();
+        compass.follow(Math.toRadians(359),0,true);
+        for(int i=0;i<70;i++){
+            compass.follow(Math.toRadians(1),.033,true);
+            assertTrue(Math.abs(FollowCamera.wrap(compass.angle))<.019);
+        }
+        assertFalse(compass.settling);
+        Rect area=new Rect(290,10,950,530);
+        for(int sign:new int[]{-1,1})for(int interval:new int[]{16,33,50,100}){
+            Road bend=new Road(new Road.Point[]{new Road.Point(0,51),
+                    new Road.Point(0,51.0009),new Road.Point(.00143*sign,51.0009)},200/Road.METRES,1);
+            AutoMap.Motion motion=new AutoMap.Motion();
+            double lag=0,previous=0;
+            AutoRenderer.Frame lastFix=null;
+            for(int ms=0;ms<=6500;ms+=interval){
+                double at=(55+ms*.015)/Road.METRES;
+                JSONObject state=CarSessionTest.road().put("gpsTime",1000+ms).put("speed",54)
+                        .put("course",ms<1000?179:ms<2000?359:ms<2500?2:90*sign);
+                AutoRenderer.Frame fix=new AutoRenderer.Frame(bend,AutoRenderer.point(bend,at),at,state,area,
+                        ms<3000?2:1,0,0,true);
+                motion.frame(fix,ms);
+                lastFix=fix;
+                double yaw=motion.pose.view.angle;
+                assertTrue(Math.abs(FollowCamera.wrap(yaw-previous))<=1.35*interval/1000+.0006);
+                lag=Math.max(lag,Math.abs(FollowCamera.wrap(motion.pose.marker.angle-yaw)));
+                if(ms>=3000&&ms<3070)assertTrue(motion.pose.zoom>1.5&&motion.pose.zoom<=2);
+                assertEquals(at,fix.progress,0);
+                previous=yaw;
+            }
+            assertEquals(Math.PI/2,sign*previous,.003);
+            assertTrue(lag>.04&&lag<.9);
+            // The last GPS interval can still be travelling even on a
+            // perfectly straight exit. Finish it without a new packet.
+            motion.frame(lastFix,6750);
+            assertFalse(motion.animating());
+            JSONObject state=CarSessionTest.road().put("gpsTime",8000).put("speed",45);
+            AutoRenderer.Frame north=new AutoRenderer.Frame(bend,bend.line[2],bend.miles,state,area,1,0,0,true,false,AutoMap.NORTH);
+            motion.frame(north,7000);
+            assertEquals(0,motion.pose.view.angle,0);
+            assertEquals(Math.PI/2*sign,motion.pose.marker.angle,.005);
+            motion.frame(north,7100);
+            state.put("positionFresh",false);
+            motion.frame(north,7200);
+            assertFalse(motion.pose.active);assertFalse(motion.animating());
+        }
+    }
+
+    @Test public void cityRouteFollowsTwoCornersAtOneGpsFixPerSecond()throws Exception{
+        Road r=oxford();
+        Context c=RuntimeEnvironment.getApplication();
+        Rect safe=new Rect(10,10,1430,530);
+        String directory=System.getenv("WAYLINE_CAMERA_FRAMES");
+        File frames=directory==null||directory.isEmpty()?null:new File(directory);
+        if(frames!=null)assertTrue(frames.isDirectory()||frames.mkdirs());
+        Bitmap b=Bitmap.createBitmap(1440,540,Bitmap.Config.ARGB_8888);
+        Canvas canvas=new Canvas(b);
+        AutoMap.Motion motion=new AutoMap.Motion();
+        AutoRenderer painter=new AutoRenderer();
+        long start=android.os.SystemClock.elapsedRealtime();
+        double maxStep=0,maxLag=0,last=0;
+        try(AutoTiles tiles=new AutoTiles(new AutoPack.Reader(c,"uk.wlv"))){
+            AutoRenderer.Frame target=null;
+            for(int i=0;i<540;i++){
+                long ms=i*1000/30;
+                if(i%30==0){
+                    double progress=r.at[55]+(i/30*10-44)/Road.METRES;
+                    double course=Math.toDegrees(FollowCamera.direction(r,progress,10));
+                    JSONObject s=CarSessionTest.road().put("road","").put("kind","continue").put("roundExit",0)
+                            .put("gpsTime",start+ms).put("course",(course+360)%360).put("speed",36)
+                            .put("progress",progress).put("miles",r.miles-progress).put("arrival",24.6)
+                            .put("capacity",34.11).put("efficiency",3.7).put("bmwRangeKm",156);
+                    s.remove("metres");
+                    target=new AutoRenderer.Frame(r,AutoRenderer.point(r,progress),progress,s,safe,3.7f,0,0,true);
+                }
+                AutoRenderer.Frame pose=motion.frame(target,ms);
+                double yaw=motion.pose.view.angle;
+                if(i>0)maxStep=Math.max(maxStep,Math.abs(FollowCamera.wrap(yaw-last)));
+                maxLag=Math.max(maxLag,Math.abs(FollowCamera.wrap(motion.pose.marker.angle-yaw)));
+                last=yaw;
+                assertTrue(pose.progress<=target.progress);
+                if(frames!=null||i==160||i==415){
+                    painter.draw(canvas,pose,tiles,motion.pose);
+                    assertTrue(painter.tiles>0);
+                    if(frames!=null)try(OutputStream stream=new FileOutputStream(new File(frames,String.format(Locale.ROOT,"%04d.png",i)))){
+                        assertTrue(b.compress(Bitmap.CompressFormat.PNG,95,stream));
+                    }
+                }
+            }
+        }finally{b.recycle();}
+        System.out.printf(Locale.ROOT,"London bend pair: peak step %.2f degrees at 30 fps, peak offset %.2f degrees%n",
+                Math.toDegrees(maxStep),Math.toDegrees(maxLag));
+        assertTrue(maxStep>0&&maxStep<Math.toRadians(2.7));
+        assertTrue(maxLag>.05&&maxLag<1);
     }
 
     @Test public void cameraAndInterpolationRespectTurnsAndSplitChanges()throws Exception{

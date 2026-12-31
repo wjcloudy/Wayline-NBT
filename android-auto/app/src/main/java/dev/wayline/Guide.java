@@ -409,23 +409,6 @@ final class Guide {
     double use(double start,double end,double cruise,double factor){
         return leg(start,end,cruise,factor).net;
     }
-    int ceiling(double pos,double budget,double factor,boolean metric){
-        return ceiling(pos,road.miles,budget,factor,metric);
-    }
-    // Never suggest a higher speed. Search only for a lower cruise cap that protects the reserve.
-    int ceiling(double pos,double end,double budget,double factor,boolean metric){
-        return ceiling(pos,end,budget,Double.POSITIVE_INFINITY,factor,metric);
-    }
-    int ceiling(double pos,double end,double budget,double fullBudget,double factor,boolean metric){
-        int upper=metric?130:70, lower=metric?80:50;
-        boolean fast=false;
-        for(Turn t:steps)if(t.motorway && t.at<end && t.at+t.length>pos+1){fast=true;break;}
-        for(int v=upper;v>=lower;v-=5){
-            Leg l=leg(pos,end,metric?v:v*KM,factor);
-            if(l.high<=budget && l.span<=fullBudget)return fast?v:-1;
-        }
-        return 0;
-    }
     static boolean france(Point p){
         // Unit preference only, never a road speed limit or country determination.
         if(p!=null&&MapRegion.usa(p.lon,p.lat))return false;

@@ -125,6 +125,18 @@ final class AutoMap implements SurfaceCallback,LocationListener {
     void toggleMarker(){
         AutoPlaces.prefs(app).edit().putBoolean("vehicle-marker",!carMarker()).apply();queue();
     }
+    MapBattery.Mode batteryMode(){
+        String mode=AutoPlaces.prefs(app).getString("map-battery","");
+        if("POWER".equals(mode))return MapBattery.Mode.POWER;
+        if("COMPACT".equals(mode))return MapBattery.Mode.COMPACT;
+        if("DRIVE".equals(mode))return MapBattery.Mode.DRIVE;
+        return MapBattery.Mode.TRIP;
+    }
+    void cycleBattery(){
+        MapBattery.Mode[] modes=MapBattery.Mode.values();
+        MapBattery.Mode mode=modes[(batteryMode().ordinal()+1)%modes.length];
+        AutoPlaces.prefs(app).edit().putString("map-battery",mode.name()).apply();queue();
+    }
     void update(JSONObject frame){
         if(overview&&(frame==null||state==null||!frame.optString("tripId").equals(state.optString("tripId"))||
            !frame.optBoolean("valid")||frame.optBoolean("external")))overview=false;
@@ -146,7 +158,8 @@ final class AutoMap implements SurfaceCallback,LocationListener {
     // use the latest GPS fix. A new surface, reroute or lost match snaps immediately.
     private static boolean tracking(AutoRenderer.Frame f){
         return f!=null&&f.follow&&!f.overview&&f.preview==null&&f.road!=null&&AutoJourney.fresh(f.state)&&
-            !f.state.optBoolean("motionBlocked")&&f.state.optBoolean("speedFresh")&&
+            !f.state.optBoolean("motionBlocked")&&!f.state.optBoolean("aboard")&&!f.state.optBoolean("external")&&
+            !f.state.optBoolean("maps")&&!f.state.optBoolean("review")&&f.state.optBoolean("speedFresh")&&
             f.state.optLong("gpsTime")>0&&f.state.optDouble("speed",0)>1;
     }
     private static boolean sameCamera(AutoRenderer.Frame old,AutoRenderer.Frame f){
@@ -160,16 +173,20 @@ final class AutoMap implements SurfaceCallback,LocationListener {
     }
     static final class Motion {
         private AutoRenderer.Frame target;
+        final FollowCamera pose=new FollowCamera();
         private long start,duration;
         private double from;
-        void reset(){target=null;duration=0;}
+        void reset(){target=null;duration=0;pose.reset();}
         boolean moving(){return duration>0;}
+        boolean animating(){return moving()||pose.settling;}
         private double sample(long now){
             if(now-start>=duration||duration==0){duration=0;return target.progress;}
             double t=Math.max(0,now-start)/(double)duration;
             return from+(target.progress-from)*t;
         }
         AutoRenderer.Frame frame(AutoRenderer.Frame fix,long now){
+            boolean reset=target==null||target.road!=fix.road||target.view!=fix.view||
+                !target.visible.equals(fix.visible)||Math.abs(target.progress-fix.progress)*Road.METRES>65;
             if(fix!=target){
                 if(canBlend(target,fix)){
                     // Retarget from the displayed pose even when GPS updates arrive
@@ -182,7 +199,9 @@ final class AutoMap implements SurfaceCallback,LocationListener {
                 target=fix;
             }
             double at=sample(now);
-            return duration==0?fix:fix.withProgress(at);
+            AutoRenderer.Frame frame=duration==0?fix:fix.withProgress(at);
+            pose.update(frame,fix,now,reset);
+            return frame;
         }
     }
     private final Runnable draw=new Runnable(){
@@ -203,8 +222,9 @@ final class AutoMap implements SurfaceCallback,LocationListener {
                 try{c=surface.lockHardwareCanvas();}
                 catch(RuntimeException unsupported){c=surface.lockCanvas(null);}
                 painter.setCarMarker(app,carMarker());
-                painter.draw(c,frame,tiles);
-                if(motion.moving()&&fix==pending)render.postAtTime(this,lastDraw+FRAME_MS);
+                painter.batteryMode(batteryMode());
+                painter.draw(c,frame,tiles,motion.pose);
+                if(motion.animating()&&fix==pending)render.postAtTime(this,lastDraw+FRAME_MS);
             }catch(RuntimeException detached){android.util.Log.w("Wayline","Map surface unavailable");}
             finally{
                 if(c!=null)try{surface.unlockCanvasAndPost(c);}catch(RuntimeException ignored){}

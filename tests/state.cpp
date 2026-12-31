@@ -5,6 +5,67 @@
 
 using namespace wayline;
 static State s;
+static void chargerTests(){
+    auto& t=s;
+    t.page=Chargers;t.offline=true;t.nextSites=t.now+3500;
+    t.nearCount=2;t.site=0;
+    t.near[0].place.p=Geo::degrees(-1.24,51.71);
+    t.near[1].place.p=Geo::degrees(-1.26,51.73);
+    t.browse(1);assert(t.site==1);
+    std::swap(t.near[0],t.near[1]);
+    t.updateChargers();assert(t.site==0);
+    std::swap(t.near[0],t.near[1]);
+    t.updateChargers();assert(t.site==1);
+    t.offline=false;t.site=0;
+    assert(t.count()==2);
+    t.browse(1);assert(t.site==1);
+    t.directId=t.remote.sent.id=9;t.remote.sent.type='R';t.remote.status=Controls::Sent;
+    t.book.progress=t.book.feed()->stops[0].at+31;
+    t.updateChargers();assert(t.count()==1&&t.site==0);
+    t.press();assert(!t.directRouting());
+    t.book.progress=0;
+    t.book.matched=false;t.updateChargers();
+    assert(!t.nearCount&&!t.nextSites);
+    t.book.matched=true;t.updateChargers();
+    assert(t.nextSites==t.now+7000);
+    t.holdStation=false;t.remote=Controls();t.page=Places;
+    puts("PASS selected charger follows reordered results, shrinking route list, immediate GPS recovery");
+}
+static void chargeGoalTests(){
+    auto& t=s;
+    t.go(Vehicle);
+    t.options();
+    t.useTripGoals(nullptr);
+    assert(t.reserve==12&&t.targetPct==80);
+    t.menu=Reserve;t.press();t.dial(-1000);t.press();
+    t.menu=Target;t.press();t.dial(-1000);assert(t.targetPct==5);
+    t.dial(1000);assert(t.targetPct==100);t.dial(-13);t.press();
+    assert(!t.goalsDirty&&t.reserve==0&&t.targetPct==87);
+    t.goals=State::ChargeGoals();
+    t.loadGoals();
+    assert(t.reserve==0&&t.targetPct==87);
+    // An arriving route cancels an unsaved preview. It must not overwrite
+    // the saved defaults or undo a later, explicit edit to the same trip.
+    t.press();t.dial(6);assert(t.editing&&t.targetPct==93);
+    auto& route=t.offer;
+    route.id=9;route.reserve=19;route.target=83;
+    t.useTripGoals(&route);assert(!t.editing&&t.reserve==19&&t.targetPct==83);
+    t.press();t.dial(-6);t.press();assert(t.targetPct==77);
+    t.menu=Reserve;t.press();t.dial(51);t.back();
+    t.goals=State::ChargeGoals();t.loadGoals();t.useTripGoals(&route);
+    assert(t.reserve==19&&t.targetPct==77);
+    route.id=10;t.useTripGoals(&route);
+    assert(t.reserve==19&&t.targetPct==83);
+    t.useTripGoals(nullptr);
+    assert(t.reserve==0&&t.targetPct==77);
+    State::ChargeGoals bad;
+    bad.target=101;
+    assert(bridge::write(t.storage,"goals.wlb",bad));
+    t.goals=State::ChargeGoals();t.loadGoals();
+    assert(t.reserve==12&&t.targetPct==80);
+    bridge::clear(t.storage,"goals.wlb");
+    puts("PASS charge goals, grouped detents, cancelled edits, relaunch, new routes and invalid settings");
+}
 static void controllerTests(){
     State& t=s;
     t.go(Vehicle);
@@ -319,6 +380,7 @@ int main(){
     s.book.scan("assets/replay",1800000000);
     assert(s.book.active());
     s.book.utc=s.book.active()->stamp;s.book.fixAt=s.now;s.book.matched=true;
+    chargerTests();
     s.book.phoneStamp=s.book.utc;s.book.levelCode=22;
     auto& generic=s.car.fields[Car::Reported];
     generic.value=93;generic.at=s.now;
@@ -326,6 +388,7 @@ int main(){
     assert(!s.phoneBattery()&&s.routeLevel()==22&&s.prediction().lowest<0);
     s.sample.pack.soc=NAN;
     assert(s.phoneBattery()&&s.routeLevel()==22);
+    assert(s.unverifiedDisplay()&&s.shownLevel()==93&&!s.unverified());
     for(unsigned value:{0u,101u}){
         s.book.levelCode=value;
         assert(s.phoneBattery()&&s.routeLevel()==0&&s.prediction().hasPower);
@@ -393,5 +456,12 @@ int main(){
     prior[4]=0;assert(storeFile(s.storage,"cockpit.bin",prior,sizeof prior));
     assert(!again.load(s.storage)&&again.sport);
     puts("PASS prior i3s preferences migrate to Clear, separate focus and key choices persist");
-    controllerTests();autoViewTests();radioTests();curveTests();instrumentTests();
+    controllerTests();autoViewTests();radioTests();curveTests();instrumentTests();chargeGoalTests();
+    s.menu=Diagnostics;s.inputHelp=true;s.localAuto=true;
+    s.press();assert(s.localAuto&&!s.inputHelp);
+    s.go(Places);s.remote=Controls();s.remote.home=Controls::Address;
+    s.press();assert(s.canSubmitSearch()&&!strcmp(s.searchAction(),"Phone setup"));
+    s.horizontal(1);assert(s.page==Link);
+    s.back();assert(s.page==Places&&s.remote.mode==Controls::Keyboard);
+    puts("PASS recovered readings survive closing setup and phone link restores place entry");
 }

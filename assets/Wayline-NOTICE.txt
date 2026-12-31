@@ -12,7 +12,7 @@ Third-party terms apply to their respective works.
 
 This package contains code built with the NBTFoundry SDK (MPL 2.0).
 Source for this build of the SDK
-https://github.com/NBTFoundry/sdk/tree/cc79fbdf0afd2ec16b7bcc3ea38d1556feef0e24
+https://github.com/NBTFoundry/sdk/tree/eacb0088501d7a9792f8f5a72b4c65ac287cda1c
 See NBTFoundry-NOTICE.txt and MPL-2.0.txt. See Lato.txt for the Lato
 typeface, Runtime-NOTICE.txt for LLVM and picolibc,
 Tabler-LICENSE.txt for adapted outline icons, i3-NOTICE.txt

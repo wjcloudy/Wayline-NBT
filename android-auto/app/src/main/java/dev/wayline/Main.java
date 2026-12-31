@@ -169,6 +169,9 @@ public class Main extends Activity {
     };
     @Override protected void onStart(){
         super.onStart();inFront=true;Drive.fixes.observeForever(onFix);
+        // The next phone page starts before this one stops. Keep the same
+        // reader through the handover without retaining it in the background.
+        HeadUnitFeed.watch(this,this);
         new Thread(()->{
             if(OperatorDirectory.refresh(getSharedPreferences("operators",MODE_PRIVATE))){
                 emit("operatorsUpdated","");
@@ -181,12 +184,12 @@ public class Main extends Activity {
         if(Drive.active!=null)Drive.active.waylineVisible();
     }
     @Override protected void onResume(){
-        super.onResume();resumed=true;HeadUnitFeed.watch(this,this);
+        super.onResume();resumed=true;
         launchingMaps=null;
         if(Drive.active!=null)Drive.active.waylineVisible();
     }
     @Override protected void onPause(){
-        HeadUnitFeed.leave(this);resumed=false;
+        resumed=false;
         super.onPause();
         Drive drive=launchingMaps;
         launchingMaps=null;
@@ -196,6 +199,7 @@ public class Main extends Activity {
         }
     }
     @Override protected void onStop(){
+        HeadUnitFeed.leave(this);
         Drive.fixes.removeObserver(onFix);inFront=false;
         if(Drive.active!=null && Drive.active.external)Drive.active.publish();
         super.onStop();

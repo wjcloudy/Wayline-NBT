@@ -42,10 +42,11 @@ struct Reading {
     }
     void receive(const char* json,const char* name,double min,double max,uint64_t sequence,uint64_t now){
         if(!json){value=NAN;return;}
-        if(sequence!=seq || !at||!std::isfinite(value)){
-            seq=sequence;at=now;
-            value=parse(json,strchr(name,'.')+1,min,max);
-        }
+        // Restoring access to a Manager file does not create a new sample.
+        // In particular, a missing zero-speed report cannot extend a stop.
+        if(sequence!=seq||!at){seq=sequence;at=now;}
+        else if(std::isfinite(value))return;
+        value=parse(json,strchr(name,'.')+1,min,max);
     }
     double fresh(uint64_t now,uint64_t ttl=60000)const{return now>=at && now-at<ttl?value:NAN;}
 };
@@ -73,8 +74,9 @@ struct Fix {
     }
     void receive(const char* p,uint64_t sequence,uint64_t now,const char* key="\"GPSPosition\""){
         if(!p){lon=lat=NAN;return;}
-        if(seq==sequence&&at&&std::isfinite(lon))return;
-        seq=sequence;at=now;lon=lat=NAN;
+        if(seq!=sequence||!at){seq=sequence;at=now;}
+        else if(std::isfinite(lon))return;
+        lon=lat=NAN;
         if(!token(p,"{")||!token(p,key)||!token(p,":")||!token(p,"{"))return;
         bool latFirst=token(p,"\"latitude\"");
         if(!latFirst&&!token(p,"\"longitude\""))return;
@@ -288,8 +290,9 @@ struct Elevation {
         due=now+500;
         char buf[222]={};uint64_t sequence=0;
         if(!src.read("navigation.GPSExtendedInfo",buf,sizeof buf,&sequence))return;
-        if(at&&sequence==seq)return;
-        seq=sequence;at=now;metres=parse(buf);
+        if(seq!=sequence||!at){seq=sequence;at=now;}
+        else if(std::isfinite(metres))return;
+        metres=parse(buf);
     }
 };
 struct Car {
@@ -400,7 +403,8 @@ struct Car {
                 auto& f=fields[i];
                 if(!ok)f.value=NAN;
                 else if(seq!=f.seq||!f.at||!std::isfinite(f.value)){
-                    f.at=now;f.seq=seq;f.value=desired(buf);
+                    if(seq!=f.seq||!f.at){f.at=now;f.seq=seq;}
+                    f.value=desired(buf);
                 }
             }else{
                 fields[i].receive(ok?buf:nullptr,names[i],lo[i],hi[i],seq,now);
@@ -414,7 +418,7 @@ struct Car {
         }else if(!std::isfinite(speed(now)))rapidSpeed=0;
         polled=now;
         if((feeds&ReadingPlan::Altitude)&&speed(now)>=8)altitude.poll(src,now);
-        else altitude=Elevation();
+        else {altitude.metres=NAN;altitude.due=0;}
         if(!minimal&&inputs.enabled)inputs.forces.observe(fields[Speed]);
         char pos[208]={};uint64_t seq=0;
         if(!minimal&&(feeds&ReadingPlan::Dial)){
@@ -426,19 +430,22 @@ struct Car {
             seq=0;pos[0]=0;
         }else dial.checked=0;
         const bool terrain=(feeds&ReadingPlan::MapHeight)&&speed(now)>=8;
-        if(!terrain&&(minimal||!(feeds&ReadingPlan::Location))){gps=Fix();positionDue=stationaryFix=0;}
+        const bool locate=terrain||(!minimal&&(feeds&ReadingPlan::Location));
+        // Clear hidden coordinates, but retain the original sequence and
+        // timestamp. A return to Map must not redate an old moving fix.
+        if(!locate){gps.receive(nullptr,0,now);positionDue=0;}
         else if(now>=positionDue){
             bool ok=src.read("navigation.GPSPosition",pos,sizeof pos,&seq);
             // A missing file cannot move or refresh the fix. A provider
             // explicitly reporting no fix still clears it immediately.
             if(ok)gps.receive(pos,seq,now);
-            else if(!gps.valid(now))gps=Fix();
+            else if(!gps.valid(now))gps.receive(nullptr,0,now);
             positionDue=now+(minimal?500:int(ReadingPlan::PositionPeriod));
         }
-        if(speed(now)!=0||!std::isfinite(gps.lat))stationaryFix=0;
+        if(speed(now)!=0||(locate&&!std::isfinite(gps.lat)))stationaryFix=0;
         else if(gps.valid(now))stationaryFix=gps.at;
         if(minimal)return;
-        if(!(feeds&ReadingPlan::Destination)){destination=Fix();destinationDue=0;}
+        if(!(feeds&ReadingPlan::Destination)){destination.receive(nullptr,0,now);destinationDue=0;}
         else if(now>=destinationDue){
             seq=0;pos[0]=0;
             bool ok=src.read("navigation.finalDestination",pos,sizeof pos,&seq);

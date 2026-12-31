@@ -197,7 +197,7 @@ function learning(){
  <div class="row">Current forecast <b>${trimPercent(s.effective||s.baseline)}</b></div>
  <div class="row">This trip · ${dist(s.shortMiles)} <b>${s.shortMiles?trimPercent(s.recent):'Waiting'}</b></div>
  <div class="row">Long term · ${dist(s.learnedMiles)} <b>${s.learnedMiles?trimPercent(s.baseline):'Waiting'}</b></div>
- <p>${efficiencyText(s.efficiency,efficiencyChoice())} equivalent. ${s.live?'Learning from consistent battery drops on route.':'Learning paused until live readings resume.'} Changing the starting efficiency resets this car’s history.</p>`;
+ <p>${efficiencyText(s.efficiency,efficiencyChoice())} equivalent. ${s.live?'Learning from consistent battery drops on route.':'Learning paused until live readings resume.'} Your saved readings stay in place if you change the starting efficiency.</p>`;
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;

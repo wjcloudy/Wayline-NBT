@@ -16,13 +16,18 @@ import org.json.*;
 
 final class AutoHome extends Screen {
     final AutoMap map;
+    private final AutoService.NavigationSession projection;
     JSONObject frame;
     AutoGuidance guidance;
     private String rendered="",editResult="";
     private long starting;
     boolean simulate;
 
-    AutoHome(CarContext c,AutoMap map){super(c);this.map=map;frame=live();}
+    AutoHome(CarContext c,AutoMap map){this(c,map,null);}
+    AutoHome(CarContext c,AutoMap map,AutoService.NavigationSession owner){
+        super(c);this.map=map;projection=owner;frame=live();
+    }
+    private boolean attached(){return projection==null||projection.active();}
     static JSONObject live(){
         try{
             Drive d=Drive.active;
@@ -30,7 +35,10 @@ final class AutoHome extends Screen {
             JSONObject s=new JSONObject(Drive.snapshot);
             if(!d.tripId.equals(s.optString("tripId")))return null;
             if(d.now()-d.lastFix>=8000)s.put("positionFresh",false);
-            if(d.generation!=s.optInt("routeVersion")||!d.legShared())s.put("legShared",false);
+            if(d.generation!=s.optInt("routeVersion")||d.routing||d.stale){
+                s.put("valid",false).put("legShared",false).put("speedFresh",false);
+                s.remove("plan");s.remove("arrival");
+            }else if(!d.legShared())s.put("legShared",false);
             if(!d.legSelected())s.put("legSelected",false);
             long gpsAge=d.now()-s.optLong("gpsTime",-1);
             if(gpsAge<0||gpsAge>=4000||!s.has("gpsTime"))s.put("speedFresh",false);
@@ -62,6 +70,17 @@ final class AutoHome extends Screen {
         catch(RuntimeException noLimit){return 5;}
     }
     void toast(String s){CarToast.makeText(getCarContext(),AutoGuidance.shortText(s,88),CarToast.LENGTH_LONG).show();}
+    // Keep the host's trip and the foreground template in step. Lanes,
+    // road names and charge time can change with no change in turn text.
+    static String guidanceKey(JSONObject s,AutoGuidance g){
+        if(g==null)return "";
+        JSONObject plan=s.optJSONObject("plan");
+        return s.optString("tripId")+"|"+s.optInt("routeVersion")+"|"+g.name+"|"+g.usable+"|"+
+            g.turn+"|"+g.nextText+"|"+g.summary+"|"+g.road+"|"+s.optString("nextRoad")+"|"+
+            s.optInt("turnIndex")+"|"+s.optString("lanes")+"|"+s.optString("following")+"|"+
+            s.optInt("minutes")+"|"+(plan==null?0:plan.optInt("minutes"))+"|"+
+            AutoJourney.distance(s,s.optDouble("miles"));
+    }
     void update(JSONObject data,AutoGuidance g){
         frame=data;guidance=g;
         if(data!=null&&!data.optBoolean("editing")&&data.optString("editToken").startsWith("auto-")&&!editResult.equals(data.optString("editToken"))){
@@ -76,7 +95,7 @@ final class AutoHome extends Screen {
         String marker=data==null?"idle"+HeadUnitFeed.status(getCarContext()):
             data.optString("tripId")+data.optBoolean("muted")+data.optBoolean("review")+data.optBoolean("external")+data.optBoolean("maps")+
             data.optInt("routeVersion")+data.optBoolean("live")+data.optString("editError")+data.optString("status")+data.optBoolean("chargingNow")+
-            (g==null?"":g.turn+g.nextText+g.summary+g.usable+data.optInt("minutes")+data.optString("lanes"));
+            guidanceKey(data,g);
         if(data==null||data.optBoolean("external")||data.optBoolean("maps"))
             marker+=dashboard(data)+"|"+AutoCockpit.snapshot(this).key();
         if(!marker.equals(rendered)){rendered=marker;invalidate();}
@@ -100,6 +119,7 @@ final class AutoHome extends Screen {
         if(nearby&&!location()){
             requestLocation(()->stops(true));return;
         }
+        if(nearby&&map!=null)map.listen();
         getScreenManager().push(new AutoStops(this,nearby));
     }
     void options(){getScreenManager().push(new Options(this));}
@@ -110,6 +130,7 @@ final class AutoHome extends Screen {
     void battery(){getScreenManager().push(new AutoEnergy(this));}
     void cockpit(){getScreenManager().push(new AutoCockpit(this));}
     void confirmEnd(){
+        if(!attached())return;
         Drive owner=Drive.active;
         if(owner==null)return;
         final String tripId=owner.tripId;
@@ -120,10 +141,12 @@ final class AutoHome extends Screen {
         }));
     }
     void end(){
+        if(!attached())return;
         Drive d=Drive.active;if(d==null)return;
         if(frame!=null&&d.tripId.equals(frame.optString("tripId"))){d.finishTrip();getScreenManager().popToRoot();}
     }
     void resume(JSONObject s){
+        if(!attached())return;
         Drive d=Drive.active;
         String id=s.optString("tripId");
         int generation=s.optInt("routeVersion");
@@ -132,6 +155,7 @@ final class AutoHome extends Screen {
             getScreenManager().push(new Confirm(getCarContext(),"Directions only",
                 "No verified battery level. Start without range or a charging plan? Estimates resume when iDrive sends a fresh reading.",
                 "Start",()->{
+                    if(!attached())return;
                     if(Drive.active!=d||!d.directionsOnly(id,generation)){toast("Check the trip and iDrive connection again");getScreenManager().popToRoot();return;}
                     d.mute(false);getScreenManager().popToRoot();
                 }));
@@ -147,22 +171,27 @@ final class AutoHome extends Screen {
     }
     boolean location(){return getCarContext().checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED;}
     void requestLocation(Runnable then){
+        if(!attached())return;
+        Screen origin=getScreenManager().getTop();
         List<String> p=new ArrayList<>(Arrays.asList(Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION));
         if(Build.VERSION.SDK_INT>=33)p.add(Manifest.permission.POST_NOTIFICATIONS);
         getCarContext().requestPermissions(p,(granted,denied)->{
-            if(location()){map.listen();then.run();}
+            if(!attached()||getScreenManager().getStackSize()==0||getScreenManager().getTop()!=origin)return;
+            if(location()){if(map!=null)map.listen();then.run();}
             else toast("Allow precise location on the phone while parked");
         });
     }
     void destination(AutoPlaces.Place p){
+        if(!attached())return;
         if(!p.valid()){getScreenManager().push(new AutoPlaces(this,p.name));return;}
         Drive before=Drive.active;
+        String trip=before==null?"":before.tripId;
         boolean demo=simulate;
         String text=(before!=null?"Replace the current trip? ":"")+
                 (demo?"Simulate directions from this location. No vehicle readings or iDrive transfers.":
                 "Choose who guides. With Google Maps, Wayline estimates the same destination on its own route.");
-        Runnable primary=()->startTrip(p,before,demo,false);
-        Runnable other=demo?null:()->startTrip(p,before,false,true);
+        Runnable primary=()->startTrip(p,before,trip,demo,false);
+        Runnable other=demo?null:()->startTrip(p,before,trip,false,true);
         getScreenManager().push(new Confirm(getCarContext(),p.name,text,demo?"Simulate":"Wayline",primary,other));
     }
     private boolean openMaps(double lat,double lon){
@@ -174,10 +203,14 @@ final class AutoHome extends Screen {
             toast("Open Google Maps from Wayline on the phone while parked");return false;
         }
     }
-    void startTrip(AutoPlaces.Place p,Drive before,boolean demo,boolean maps){
-        if(!p.valid()||demo&&maps)return;
+    private void startTrip(AutoPlaces.Place p,Drive before,String trip,boolean demo,boolean maps){
+        if(!attached()||!p.valid()||demo&&maps)return;
         Runnable go=()->{
-            if(Drive.active!=before){toast("Trip changed · select again");return;}
+            if(!attached())return;
+            // Android can reuse a single Drive service for multiple trips.
+            if(Drive.active!=before||before!=null&&(before.closed||!trip.equals(before.tripId))){
+                toast("Trip changed · select again");getScreenManager().popToRoot();return;
+            }
             if(SystemClock.elapsedRealtime()<starting)return;
             try{
                 CarContext c=getCarContext();
@@ -199,7 +232,17 @@ final class AutoHome extends Screen {
         else go.run();
     }
     void maps(Drive d){
-        if(d==null||d!=Drive.active||d.closed||d.reviewing||d.autoSimulation||d.dest==null)return;
+        if(!attached()||d==null||d!=Drive.active||d.closed||d.reviewing||d.editing||d.autoSimulation||d.dest==null)return;
+        // A projected geo intent carries a single destination. The phone
+        // directions link also carries LeShuttle passenger check-in.
+        if(d.shuttle){
+            if(d.here==null){toast("Wait for GPS to check the LeShuttle route");return;}
+            List<Road.Stop> ahead=d.waitingAtCharger&&!d.visits.isEmpty()?d.visits.subList(1,d.visits.size()):d.visits;
+            if(d.needsTerminal()&&Network.checkIn(ahead,d.dest)==0){
+                toast("LeShuttle check-in comes first. Send the full route from your phone while parked.");
+                return;
+            }
+        }
         Road.Point p=d.onward();
         if(p==null||!openMaps(p.lat,p.lon))return;
         d.projectedHandoff(p);
@@ -213,13 +256,34 @@ final class AutoHome extends Screen {
                 (s==null||!s.optBoolean("review")&&(s.optBoolean("maps")||s.optBoolean("external")));
     }
     void navigate(){
-        getScreenManager().push(new Screen(getCarContext()){
-            @Override public Template onGetTemplate(){return homeList(frame,true);}
-        });
+        getScreenManager().push(new Navigate(this));
+    }
+    static final class Navigate extends Screen {
+        private final AutoHome home;
+        private String previous="";
+        Navigate(AutoHome home){super(home.getCarContext());this.home=home;}
+        private String signature(){
+            JSONObject s=home.frame;
+            Drive d=Drive.active;
+            Road.Point p=d==null?null:d.onward();
+            String stop=p==null?"":p.coords()+(p instanceof Road.Stop?((Road.Stop)p).name:"");
+            return HeadUnitFeed.status(getCarContext())+"|"+stop+"|"+(s==null?"":s.optString("tripId")+"|"+
+                s.optInt("routeVersion")+"|"+s.optString("name")+"|"+s.optBoolean("live")+s.optBoolean("review")+
+                s.optBoolean("external")+s.optBoolean("maps")+s.optBoolean("chargingNow"));
+        }
+        void refresh(){
+            String key=signature();
+            if(!key.equals(previous)){previous=key;invalidate();}
+        }
+        @Override public Template onGetTemplate(){
+            previous=signature();
+            return home.homeList(home.frame,true);
+        }
     }
     // Recheck the actual stop at click time. A rendered list can outlive
     // an automatic reroute or the handover to the next charging leg.
     void resend(Drive owner,String id,int version,String point){
+        if(!attached())return;
         Road.Point stop=owner==null?null:owner.onward();
         if(owner!=Drive.active||owner==null||owner.closed||!id.equals(owner.tripId)||
            version!=owner.generation||owner.editing||owner.reviewing||owner.autoSimulation||
@@ -297,7 +361,15 @@ final class AutoHome extends Screen {
             this(c,heading,message,yes,action,null);
         }
         Confirm(CarContext c,String heading,String message,String yes,Runnable action,Runnable maps){
-            super(c);this.heading=heading;this.message=message;this.yes=yes;this.action=action;this.maps=maps;
+            super(c);this.heading=heading;this.message=message;this.yes=yes;
+            this.action=whenCurrent(action);
+            this.maps=maps==null?null:whenCurrent(maps);
+        }
+        private Runnable whenCurrent(Runnable action){
+            return ()->{
+                ScreenManager stack=getScreenManager();
+                if(stack.getStackSize()>0&&stack.getTop()==this)action.run();
+            };
         }
         @Override public Template onGetTemplate(){
             return new MessageTemplate.Builder(message).setTitle(heading).setHeaderAction(Action.BACK)
@@ -310,7 +382,11 @@ final class AutoHome extends Screen {
         private final AutoPreview.Page preview;
         Options(AutoHome h){super(h.getCarContext());home=h;preview=new AutoPreview.Page(h,this);}
         void refresh(){
-            String signature=HeadUnitFeed.details(getCarContext())+Drive.active;
+            JSONObject s=home.frame;
+            String signature=HeadUnitFeed.details(getCarContext())+"|"+(s==null?"":s.optString("tripId")+"|"+
+                s.optInt("routeVersion")+"|"+s.optBoolean("muted")+s.optBoolean("external")+s.optBoolean("maps")+
+                s.optBoolean("review")+s.optBoolean("chargingNow")+"|"+AutoJourney.destination(s))+
+                "|"+(home.map==null?-1:home.map.cameraMode());
             if(!signature.equals(previous)){previous=signature;invalidate();}
         }
         @Override public Template onGetTemplate(){
@@ -320,10 +396,15 @@ final class AutoHome extends Screen {
             int count=home.limit();
             ListTemplate.Builder builder=new ListTemplate.Builder().setTitle("Journey and battery").setHeaderAction(Action.BACK);
             ActionStrip.Builder actions=new ActionStrip.Builder().addAction(home.icon(R.drawable.aa_search,home::search));
-            if(d!=null)actions.addAction(home.icon(d.muted?R.drawable.aa_mute:R.drawable.aa_sound,()->{
-                if(d==Drive.active&&!d.external&&!d.google)d.mute(!d.muted);
-                finish();
-            }));
+            if(d!=null){
+                String trip=d.tripId;
+                boolean muted=d.muted;
+                actions.addAction(home.icon(muted?R.drawable.aa_mute:R.drawable.aa_sound,()->{
+                    if(!home.attached())return;
+                    if(d==Drive.active&&trip.equals(d.tripId)&&d.muted==muted&&!d.external&&!d.google)d.mute(!muted);
+                    finish();
+                }));
+            }
             if(d!=null&&AutoInstruments.grid(home)){
                 JSONObject s=AutoHome.live();AutoRange range=new AutoRange(s);
                 double pct=range.known?range.pct:HeadUnitFeed.usable(c,h,now)?h.soc:Double.NaN;

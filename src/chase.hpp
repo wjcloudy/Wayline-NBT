@@ -43,7 +43,8 @@ struct MapTrack {
     uint32_t revision=0;
     bool guided=false;
     double x=0,y=0,mx=0,my=0,vx=0,vy=0,yaw=NAN;
-    double elapsed=0;
+    double elapsed=0,yawRate=0,pointer=NAN,pointerRate=0;
+    bool settling=false;
     // Continue through the usual interval between fixes, then coast to a
     // stop. This pose never updates a sensor timestamp.
     static double coast(double age){
@@ -60,7 +61,8 @@ struct MapTrack {
         elapsed=reset?0:(now-frame)*.001;
         frame=now;guided=onRoute;revision=routeVersion;
         if(reset){
-            x=mx=a;y=my=b;vx=vy=0;fix=sample;yaw=NAN;return;
+            x=mx=a;y=my=b;vx=vy=0;fix=sample;
+            yaw=pointer=NAN;yawRate=pointerRate=0;settling=false;return;
         }
         const bool stopped=kph>=0&&kph<1.8;
         if(sample!=fix){
@@ -98,11 +100,56 @@ struct MapTrack {
         step(now,f.at,0,false,here.lon,here.lat,.111195*here.scale(),.111195,kph);
         return {int32_t(lround(limit(x,-180e6,180e6))),int32_t(lround(limit(y,-85e6,85e6)))};
     }
-    double turn(double target){
-        if(!std::isfinite(target))return yaw=NAN;
-        if(!std::isfinite(yaw))return yaw=target;
-        yaw+=atan2(sin(target-yaw),cos(target-yaw))*(1.-exp(-elapsed/.14));
-        return yaw;
+    static double wrap(double value){return atan2(sin(value),cos(value));}
+    // The marker follows the road under the tyres. The camera sees a
+    // longer stretch and retains angular velocity across GPS packets.
+    // Same damping, time constants and angular bounds as FollowCamera.
+    double followAngle(double target,double& angle,double& rate,bool camera){
+        if(!std::isfinite(target)||!std::isfinite(angle)){rate=0;return angle=target;}
+        const double seconds=limit(elapsed,0.,.12);
+        const int count=std::max(1,int(ceil(seconds*90)));
+        const double w=camera?6.2:15.,speed=camera?1.35:2.8,dt=seconds/count;
+        const double accel=(camera?5.:14.)*dt,decay=exp(-w*dt);
+        const double goal=angle+wrap(target-angle);
+        for(int i=0;i<count;i++){
+            double v=(rate+w*(w*(goal-angle)-rate)*dt)*decay;
+            v=limit(rate+limit(v-rate,-accel,accel),-speed,speed);
+            angle+=.5*(rate+v)*dt;
+            rate=v;
+        }
+        if(fabs(goal-angle)>.0005||fabs(rate)>.003)settling=true;
+        else {angle=goal;rate=0;}
+        return angle;
+    }
+    double turn(double target){return followAngle(target,yaw,yawRate,true);}
+    static double tangent(const Route& r,double m,double behind,double ahead){
+        Geo a=r.point(std::max(0.,m-behind)),b=r.point(std::min(double(r.length),m+ahead));
+        // Avoid spanning the centre of a tight roundabout or hairpin.
+        if(behind>1&&a.metres(b)<(behind+ahead)*.22)return tangent(r,m,1,1);
+        return atan2((double(b.lon)-a.lon)*a.scale(),double(b.lat)-a.lat);
+    }
+    static double direction(const Route& r,double m,double speed){
+        const double radius=4+std::min(7.,speed*.25);
+        return tangent(r,m,radius,radius+1);
+    }
+    void steer(double heading,double aim){
+        settling=false;
+        followAngle(heading,pointer,pointerRate,false);
+        turn(aim);
+    }
+    void followRoad(const Route& r,double m,double kph,double course,double measured){
+        const double speed=kph>0&&kph<=350?kph/3.6:0;
+        const double look=9+std::min(11.,speed*.38);
+        double heading=direction(r,m,speed);
+        double aim=heading+.72*limit(wrap(tangent(r,m,look,look*2.05)-heading),-.76,.76);
+        // The measured course belongs to the actual fix. It cannot
+        // advance the displayed position or steer down a side road.
+        if(speed>=3&&std::isfinite(course)){
+            double error=wrap(course-direction(r,measured,speed));
+            double bias=error*std::max(0.,1-fabs(error)/.96);
+            heading+=.45*bias;aim+=.24*bias;
+        }
+        steer(heading,aim);
     }
 };
 // Camera above the route tangent. Coordinates on the ground are the worker's

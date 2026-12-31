@@ -45,8 +45,7 @@ struct Glide {
 };
 
 struct Motion {
-    Glide group,topMenu,column,row,letter,course,actionOpen,actionCursor;
-    bool haveCourse=false;
+    Glide group,topMenu,column,row,letter,actionOpen,actionCursor;
     Glide orbit,cutaway,wheels,thermal,speed;
     Glide span,needle,reveal;
     Glide chartMax,chartMin;
@@ -129,13 +128,6 @@ struct Motion {
             duration=first?(t.directory?199:214):0;
             direction=t.direction<0?-1:1;
         }
-        bool tracking=(t.page==Journey||t.driveMap())&&!t.book.active()&&t.course.known();
-        if(tracking){
-            if(!haveCourse&&!changed)course.target(0,now,true);
-            course.instrument=true;
-            course.target(t.course.radians,now,changed,haveCourse?410:660);
-        }
-        haveCourse=tracking;
         if(!t.directory&&!t.controlsVisible&&!t.carView.open&&
            ((t.page==Drive&&!t.tripView)||t.page==Battery||t.page==Charge))plot(t,changed);
         group.target(t.quickIndex(t.highlighted()),now,reset,t.inShortcuts()?125:168);
@@ -190,7 +182,7 @@ struct Motion {
     }
     bool changing()const{return duration&&now>=start&&now-start<duration;}
     bool movingCar()const{return (scene==800||scene==Vehicle*16)&&(orbit.moving(now)||cutaway.moving(now)||wheels.moving(now));}
-    bool animating()const{return changing()||(haveCourse&&course.moving(now))||span.moving(now)||needle.moving(now)||reveal.moving(now)||
+    bool animating()const{return changing()||span.moving(now)||needle.moving(now)||reveal.moving(now)||
         chartMax.moving(now)||chartMin.moving(now)||movingCar()||group.moving(now)||topMenu.moving(now)||actionCursor.moving(now)||actionOpen.moving(now)||column.moving(now)||row.moving(now)||letter.moving(now)||thermal.moving(now)||speed.moving(now);}
     int dy(int step)const{return int(lround(step*row.value(now)));}
     int dx(int step)const{return int(lround(step*column.value(now)));}

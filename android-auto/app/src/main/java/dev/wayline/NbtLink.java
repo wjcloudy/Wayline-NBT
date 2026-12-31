@@ -68,11 +68,25 @@ final class NbtLink {
     static boolean paired(Context c){return !prefs(c).getString("bssid","").isEmpty();}
     static boolean enabled(Context c){return paired(c)&&prefs(c).getBoolean("transfer",false);}
     static boolean busy(){return busy.get();}
+    // File jobs own the single Manager connection. Time spent waiting for
+    // the worker is not evidence that a control session lost the car.
+    static final class ContactTimeout {
+        private long contact=-1,pausedAt=-1,blocked;
+        boolean expired(long seen,long limit){
+            long now=SystemClock.elapsedRealtime();
+            if(contact!=seen){contact=seen;pausedAt=-1;blocked=0;}
+            if(busy()){
+                if(pausedAt<0)pausedAt=now;
+                return false;
+            }
+            if(pausedAt>=0){blocked+=now-pausedAt;pausedAt=-1;}
+            return now-contact-blocked>=limit;
+        }
+    }
     static boolean pending(){return !pin.isEmpty()&&SystemClock.elapsedRealtime()<pendingUntil;}
     static String pairingCode(){return pending()?pin:"";}
     static String status(){
-        if(pending())return "Compare "+pin+" on iDrive. Confirm there only if the numbers match, then tap Check confirmation.";
-        if(!pin.isEmpty())return "Pairing expired. Open Pair a phone again.";
+        if(!pin.isEmpty()&&!pending())return "Pairing expired. Open Pair a phone again.";
         return status;
     }
     static long lastSent(){return sentTime;}
@@ -143,14 +157,23 @@ final class NbtLink {
             NbtProtocol protocol=connect(app,true,host,b);
             String result=protocol.pair();
             pendingHost=host;pendingBssid=b;pendingUntil=SystemClock.elapsedRealtime()+60000;
+            status="If both codes match, confirm on iDrive. Then check confirmation here.";
             pin=result;
         });
     }
     static void confirm(Context app){
         if(!pending())return;
         task("Checking confirmation…",()->{
-            NbtProtocol p=connect(app,false,pendingHost,pendingBssid);
-            String address=p.paired();
+            if(!pending())return;
+            String address;
+            try{address=connect(app,false,pendingHost,pendingBssid).paired();}
+            catch(NbtProtocol.Problem error){
+                // A declined or invalid request needs a new code. Keep the
+                // existing code for Wi-Fi errors and show the specific fix.
+                if(error.code==-2||error.code==-4||error.code==403)pin="";
+                throw error;
+            }
+            if(!pending())return;
             if(address==null){status="Waiting for confirmation on iDrive";return;}
             pin="";
             if(!address.equals(pendingBssid))throw new NbtProtocol.Problem(-2);

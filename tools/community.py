@@ -14,7 +14,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
-SDK = "cc79fbdf0afd2ec16b7bcc3ea38d1556feef0e24"
+SDK = "eacb0088501d7a9792f8f5a72b4c65ac287cda1c"
 REPOSITORY = "wjcloudy/Wayline-NBT"
 BUILD = 'sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends python3-numpy python3-pil fonts-lato && make -j"$(nproc)" ASSET_PY=/usr/bin/python3 module'
 

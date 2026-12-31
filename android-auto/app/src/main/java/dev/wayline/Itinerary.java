@@ -288,6 +288,30 @@ final class Itinerary {
         return leg.checkInNeed>0?Math.min(100,(int)Math.ceil(required-1e-7)):target(required);
     }
     double needed(Guide.Leg l,double goal){return l.need(goal,reserve,capacity);}
+    // Reprice only the current leg, using exactly the same speed curve,
+    // terrain, temperature, weather and reserve constraints as the plan.
+    // A proposed stop is never credited until its route has been accepted.
+    int ceiling(Stop next,boolean metric){
+        double end=next==null?guide.road.miles:next.plannedAt;
+        if(!(end>progress&&end<=guide.road.miles+.001&&capacity>0&&soc>=0&&soc<=100))return 0;
+        double motorway=0;
+        for(Guide.Turn t:guide.steps){
+            if(t.at>=end)break;
+            if(t.motorway&&!t.carried&&t.length>=1)
+                motorway+=Math.max(0,Math.min(t.at+t.length,end)-Math.max(t.at,progress));
+        }
+        int upper=metric?130:70,lower=metric?80:50;
+        double port=guide.road.checkInAt;
+        for(int v=upper;v>=lower;v-=5){
+            double speed=metric?v:v*Guide.KM;
+            Guide.Leg leg=guide.leg(progress,end,speed,factor);
+            if(checkInTarget>0&&progress<port&&port<=end)
+                leg.checkInNeed=needed(guide.leg(progress,port,speed,factor),checkInTarget);
+            if(soc>=needed(leg,next==null?destination:reserve))return motorway>=1?v:-1;
+            if(motorway==0)break;
+        }
+        return 0;
+    }
     double direct(double at,double extra){return leg(progress,at,0,extra).arrival(soc,capacity);}
     // Only the next inbound leg. An active route already includes the access road.
     void nextArrival(JSONObject plan,Traffic traffic)throws JSONException{

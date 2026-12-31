@@ -195,7 +195,7 @@ void battery(const State& t){
     title(Cell,!std::isfinite(kw)?"Battery":fabs(kw)<.05?"Idle":kw<0?"Discharging":t.charging()?"Charging":"Power in");
     metric(fabs(kw),"kW",1,std::abs(kw)>=100?9:10,kw>.05?mint:white);
     rule(308);
-    stat(351,Mark::Charge,t.shownSource(),t.shownLevel(),1,"%",t.unverified()?amber:accent);
+    stat(351,Mark::Charge,t.shownSource(),t.shownLevel(),1,"%",t.unverifiedDisplay()?amber:accent);
     stat(401,Mark::Voltage,"Pack voltage",p.volts,1," V");
     stat(451,Mark::Current,"Pack current",p.amps,1," A");
     double period=t.sessions.period(t.now);
@@ -257,10 +257,10 @@ void charging(const State& t){
     title(Plug,running?"Charging":trace?"Last session":"Charge monitor");
     if(running)metric(p.kw(),"kW",1,9);
     else if(trace)metric(amount,"kWh",1,9);
-    else metric(t.shownLevel(),"%",1,9,t.unverified()?amber:white);
+    else metric(t.shownLevel(),"%",1,9,t.unverifiedDisplay()?amber:white);
     rule(302);
-    if(trace)stat(342,Mark::Charge,t.shownSource(),t.shownLevel(),1,"%",t.unverified()?amber:accent);
-    else if(t.unverified())statusLine(342,Mark::Car,"BMW reading*","Unverified",amber);
+    if(trace)stat(342,Mark::Charge,t.shownSource(),t.shownLevel(),1,"%",t.unverifiedDisplay()?amber:accent);
+    else if(t.unverifiedDisplay())statusLine(342,Mark::Car,"BMW reading*","Unverified",amber);
     else statusLine(342,Mark::Data,"Charge data",t.demo?"Demo":t.diagText(),t.enabled()?accent:dim);
     char goal[48];snprintf(goal,sizeof goal,"Est. to %d%%",target);
     if(!running)stat(385,Mark::Goal,"Charge target",target,0,"%");
@@ -297,8 +297,8 @@ void plan(const State& t,const Estimate& e){
     value(-790,139,3,dim,e.valid?e.left:NAN,1," mi");
     if(!e.valid||!e.hasPower){
         glass(58,195,714,213);
-        text(88,270,7,white,!e.valid?"Waiting for route position":"Waiting for battery data");
-        text(88,326,2,dim,!route?"Send a journey from Wayline Auto.":!e.valid?
+        text(88,270,7,white,!route?"No active route":!e.valid?"Waiting for route position":"Waiting for battery data");
+        text(88,326,2,dim,!route?"Press NAV to choose a destination.":!e.valid?
              "An on-route GPS fix is required.":t.unverified()?"Check Settings   /   BMW battery %%.":"Wait for the car or Android battery reading.");
         text(88,369,2,dim,"Reserve    %d%%",t.reserve);
         title(Flag,"Reserve margin");metric(NAN,"mi");
@@ -328,7 +328,7 @@ void plan(const State& t,const Estimate& e){
         if(b.in<0)break;
     }
     int start=y(e.energy.soc);
-    point(left,start);text(left-12,label(start),4,white,"%.0f%%",e.energy.soc);
+    point(left,start);text(left-12,label(start),4,white,"%.0f%%",std::round(e.energy.soc));
     if(std::isfinite(e.arrival)){
         int end=y(e.arrival);
         point(right,end);text(-778,label(end),4,low?amber:white,"%.0f%%",e.arrival);

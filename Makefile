@@ -121,8 +121,11 @@ test-worker:
 	python3 tests/worker.py "$(JAVA)" "$(UK_ZIP)"
 
 MGR := $(abspath deps/manager)
-VER := 0.5.13
-SEQ := 24
+VER := 0.5.14
+SEQ := 25
+# Keep Settings > How to use in step with the packaged version.
+$(APP) build/evo/main.o: CXXFLAGS += -DWAYLINE_VERSION='"$(VER)"'
+$(APP) build/evo/main.o: Makefile
 PACKAGE := release/wayline-$(VER).nbt
 NBT_MOD_ROOT := $(SDK)
 NBT_MOD_BUILD := $(SDK)/build

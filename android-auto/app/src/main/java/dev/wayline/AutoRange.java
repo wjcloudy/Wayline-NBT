@@ -34,9 +34,12 @@ final class AutoRange {
     // Match the road's local units even if the route distances use another
     // unit. Never compare a GPS number in km/h with an mph sign.
     private static boolean speedFix(JSONObject s,long now){
+        return currentSpeed(s,now)&&!s.optBoolean("external")&&!s.optBoolean("maps");
+    }
+    private static boolean currentSpeed(JSONObject s,long now){
         if(!AutoJourney.fresh(s)||!s.optBoolean("speedFresh")||s.optBoolean("motionBlocked")||
-           s.optBoolean("aboard")||s.optBoolean("chargingNow")||s.optBoolean("external")||
-           s.optBoolean("review")||s.optBoolean("maps")||!AutoEnergy.charge(s).isEmpty())return false;
+           s.optBoolean("aboard")||s.optBoolean("chargingNow")||s.optBoolean("review")||
+           !AutoEnergy.charge(s).isEmpty())return false;
         long stamp=s.optLong("gpsTime",-1);
         double accuracy=s.optDouble("gpsAccuracy"),kph=s.optDouble("speed");
         return stamp>=0&&stamp<=now&&now-stamp<4000&&accuracy>0&&accuracy<=40&&kph>=0&&kph<=350;
@@ -62,9 +65,21 @@ final class AutoRange {
         SpeedLimits.Sign cap=SpeedLimits.reserveSign(s,wall);
         return cap==null?-1:cap.value;
     }
+    // A projection widget may describe our own active guidance or the
+    // exact matched waypoint handed to another navigator. Never infer a
+    // destination, a new route or a limit from that navigator's screen.
+    static SpeedLimits.Sign sharedMax(JSONObject s,long now,long wall){
+        if(!currentSpeed(s,now)||s.optDouble("gpsAccuracy")>20||s.optBoolean("simulation")||
+           !new AutoRange(s).known)return null;
+        if((s.optBoolean("external")||s.optBoolean("maps"))&&
+           (!s.optBoolean("external")||!s.optBoolean("legShared")))return null;
+        return SpeedLimits.reserveSign(s,wall);
+    }
     // Compact dashboard tiles can omit the host's custom trip text.
     static String outlook(JSONObject s){
         if(!AutoJourney.powered(s))return "";
+        String first=AutoStops.departure(s);
+        if(!first.isEmpty())return first;
         JSONObject plan=s.optJSONObject("plan");
         if(plan!=null&&!plan.optBoolean("possible"))return "Check plan";
         JSONArray rows=plan==null?null:plan.optJSONArray("rows");
@@ -77,6 +92,8 @@ final class AutoRange {
         if(!known||!AutoJourney.powered(s))return "";
         if(AutoJourney.stationary(s)&&!AutoEnergy.charge(s).isEmpty())
             return fmt(s.optDouble("kw"),"%.1f kW");
+        String first=AutoStops.departure(s);
+        if(!first.isEmpty())return first;
         if(small)return outlook(s);
         JSONObject next=AutoStops.next(s);
         if(next!=null&&next.optDouble("distance")>=0){

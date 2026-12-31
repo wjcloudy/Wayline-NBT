@@ -182,6 +182,90 @@ static void learningModelTests(){
         assert(std::isnan(Elevation::parse(invalid)));
     puts("PASS 418 estimates, residual convergence, unfilled mileage, temperature borrowing, grade, kinetic work, regen, gaps and GPS sentinels");
 }
+static void intervalTests(){
+    Moving trip;
+    // Speed changes faster than power. Leaving a charge site must not
+    // turn a cached charging sample into moving regeneration.
+    trip.step(1000,0,42);
+    trip.step(1000,12,42);
+    trip.step(3000,18,-9);
+    assert(!trip.hours&&!trip.recovered&&!trip.used);
+    trip.step(5000,18,-9);
+    assert(fabs(trip.hours-2./3600.)<1e-10&&fabs(trip.used-.005)<1e-10);
+    trip.step(5000,0,-9);
+    trip.step(5000,18,-9);
+    trip.step(7000,18,-9);
+    trip.step(9000,NAN,16);
+    trip.step(9000,18,16);
+    trip.step(11000,18,-9);
+    assert(fabs(trip.hours-2./3600.)<1e-10&&!trip.recovered);
+    trip.step(13000,18,9);
+    assert(fabs(trip.hours-4./3600.)<1e-10&&fabs(trip.recovered-.00125)<1e-10);
+    puts("PASS trip ignores repeated charging and interrupted power stamps across speed changes");
+}
+static void cacheTests(){
+    struct Cache {
+        unsigned speedSeq=1,fixSeq=1;
+        bool missing=false;
+        int speed=0;
+        bool read(const char* key,char* out,size_t n,uint64_t* seq){
+            if(missing)return false;
+            *seq=fixSeq;
+            if(!strcmp(key,"driving.speedActual")){
+                *seq=speedSeq;
+                snprintf(out,n,"{\"speedActual\":%d}",speed);
+            }else if(!strcmp(key,"navigation.GPSPosition")){
+                snprintf(out,n,R"({"GPSPosition":{"latitude":51.75,"longitude":-1.25}})");
+            }else if(!strcmp(key,"navigation.GPSExtendedInfo")){
+                snprintf(out,n,R"({"GPSExtendedInfo":{"speed":20,"quality":2,"altitude":100,"heading":0}})");
+            }else return false;
+            return true;
+        }
+    } cache;
+    Car car;car.inputs.enabled=true;
+    const unsigned feeds=ReadingPlan::Location|ReadingPlan::Altitude;
+    auto poll=[&](unsigned at,unsigned show){
+        car.poll(cache,at,false,false,show);
+    };
+    poll(1000,feeds);
+    cache.missing=true;
+    poll(2000,feeds);
+    assert(std::isnan(car.speed(2000)));
+    cache.missing=false;
+    poll(3000,feeds);
+    assert(car.fields[Car::Speed].at==1000&&!car.heartbeat);
+    poll(5000,feeds);
+    assert(std::isnan(car.speed(5000))&&!car.atRest(5000));
+    // A valid parked fix can survive a page change on a continuous
+    // zero-speed heartbeat, without polling location on the hidden page.
+    ++cache.fixSeq;
+    for(int t=6000;t<=16000;t+=1000){
+        ++cache.speedSeq;
+        poll(t,t==6000||t==16000?feeds:0);
+    }
+    assert(car.atRest(16000)&&car.position(16000).valid(16000)&&car.gps.at==6000);
+    cache.speed=60;
+    ++cache.speedSeq;
+    poll(17000,feeds);
+    assert(!car.position(17000).valid(17000)&&car.altitude.fresh(17000)==100);
+    // Do not stamp an old GPS fix or altitude as fresh after leaving Map
+    // or losing a subscription file.
+    for(int t=18000;t<=21000;t+=1000){
+        ++cache.speedSeq;
+        poll(t,t==21000?feeds:0);
+    }
+    assert(!car.position(21000).valid(21000)&&std::isnan(car.altitude.fresh(21000)));
+    cache.missing=true;
+    poll(22000,feeds);
+    cache.missing=false;
+    ++cache.speedSeq;
+    poll(23000,feeds);
+    assert(!car.position(23000).valid(23000));
+    ++cache.fixSeq;
+    poll(24000,feeds);
+    assert(car.position(24000).valid(24000)&&car.altitude.fresh(24000)==100);
+    puts("PASS file gaps and page changes retain original speed, GPS and height ages until new BMW samples");
+}
 static void accelerationTests(){
     const char* first=R"({"acceleration":{"lateral":-1.96,"longitudinal":0.98}})";
     const char* absent=R"({"acceleration":{"longitudinal":65535.00,"lateral":-0.19}})";
@@ -243,6 +327,7 @@ static void bodyTests(){
 }
 int main(int argc,char** argv){
     powerHealthTests();peakTests();thermalTests();learningModelTests();bodyTests();accelerationTests();
+    intervalTests();cacheTests();
     {
         Car car;Sample sample;
         car.fields[Car::Reported].receive("{\"SOCBatteryHybrid\":44.2}","sensors.SOCBatteryHybrid",0,100,1,7000);
@@ -527,11 +612,25 @@ int main(int argc,char** argv){
     Sessions s;Sample a;a.pack.amps=100;a.pack.volts=400;a.pack.temp=12;
     for(int i=1;i<=8;i++){a.powerAt=i*2000;s.step(a,40,a.powerAt);}
     assert(!s.confirmed && !s.trace.count);
+    a.pack.soc=60;
     for(int i=9;i<=13;i++){a.powerAt=i*2000;s.step(a,0,a.powerAt);}
-    assert(!s.confirmed);
+    assert(!s.confirmed&&!s.kwh&&!s.trace.count);
+    a.pack.soc=61;
     for(int i=14;i<=24;i++){a.powerAt=i*2000;s.step(a,0,a.powerAt);}
-    assert(s.confirmed&&s.trace.count>=3&&s.kwh>.2);
+    assert(s.confirmed&&s.trace.count>=3&&s.start==18000&&s.trace[0].time==s.start&&s.startSoc==60);
+    assert(fabs(s.kwh-40*30./3600)<1e-9);
     s.step(a,0,a.powerAt+6100);assert(!s.confirmed);
+    // Ignore a brief false start after a signal gap. Once the charge
+    // resumes, the new ramp counts, but the entire missing interval does not.
+    for(int i=28;i<=30;i++){a.powerAt=i*2000;s.step(a,0,a.powerAt);}
+    s.step(a,8,a.powerAt+100);
+    assert(!s.confirmed&&fabs(s.kwh-40*30./3600)<1e-9);
+    for(int i=31;i<=36;i++){
+        a.powerAt=i*2000;a.pack.amps=25+10*(i-31);
+        s.step(a,0,a.powerAt);s.step(a,0,a.powerAt+100);
+    }
+    assert(s.confirmed&&s.start==18000&&fabs(s.kwh-(40*30.+20*10.)/3600)<1e-9);
+    puts("PASS confirmed session counts first ten seconds, interrupted ramps and no power during gaps");
     assert(fabs(chargeMinutes(40,80,34.11,43)-.4*34.11/43*60)<.0001);
     assert(chargeMinutes(85,100,34.11,43)>chargeMinutes(70,85,34.11,43));
     assert(std::isnan(chargeMinutes(NAN,80,34.11,43)));

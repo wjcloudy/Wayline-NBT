@@ -154,7 +154,7 @@ function trendPlot(rows,selected=null,leg=false,count=0,history=-1){
  const ahead=history<0?nextEnergy(state):null;
  const onlyAhead=!rows?.length&&!!ahead;
  if(onlyAhead)rows=[[0,state.soc,state.soc,true]];
- if(!rows?.length)return '<div class="trendEmpty"><b>Waiting for live battery data</b><p>Start driving with the adapter connected. Wayline records actual charge about every half mile. Manual estimates never count as readings.</p></div>';
+ if(!rows?.length)return '<div class="trendEmpty"><b>Waiting for live battery data</b><p>In Car link → Car readings, turn on Read from iDrive. Wayline records the battery level about every half mile.</p></div>';
  const first=leg?Math.max(0,rows.map(r=>!!r[3]).lastIndexOf(true)):0;
  const last=rows.length-1,idx=selected==null?last:Math.max(first,Math.min(last,selected));
  const visible=rows.slice(first),r=rows[idx],gap=r[2]-r[1],a=r[4];
@@ -246,7 +246,7 @@ function chargeCharts(sessions){
 }
 function openTrend(){
  trendPosition=null;trendLeg=false;trendKey='';
- openSheet('trend','Route energy','<button class="secondary" id="energyDiagnostics">BMW iDrive readings</button><div id="trendBody"></div><div id="completedCharges"></div><button class="secondary" data-history>Trip history</button><button class="secondary" id="energyBattery">Battery &amp; adapter</button>');
+ openSheet('trend','Route energy','<button class="secondary" id="energyDiagnostics">BMW iDrive readings</button><div id="trendBody"></div><div id="completedCharges"></div><button class="secondary" data-history>Trip history</button><button class="secondary" id="energyBattery">Battery settings</button>');
  $('completedCharges').innerHTML=chargeCharts(JSON.parse(phone?.chargeHistory?.()||'[]'));
  $('energyDiagnostics').onclick=openDiagnostics;
  $('energyBattery').onclick=car;

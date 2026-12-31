@@ -170,6 +170,11 @@ def appearance(flags):
                     if target=="orange":return r>224 and 111<=g<=159 and b<93
                     return r>224 and g<103 and b<114
                 assert sum(map(selected,pixels(zone)))>86,(value,target)
+                # A half percentage must round the same way on Vehicle and
+                # in the top bar, even on systems with ties-to-even printf.
+                box = (871,262,938,298) if flags else (1235,322,1321,372)
+                if value == 31: rounded = f.crop(box).tobytes()
+                if value == 30.5: assert f.crop(box).tobytes() == rounded
             assert saved.read_bytes()[9]&12 == 12
         print("PASS",prefix,"Ember and clear rings, cancel, relaunch, 30% and 10% colours")
 

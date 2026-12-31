@@ -1,6 +1,7 @@
 #include "atlas.hpp"
 #include <cstdio>
 #include <cassert>
+#include <utime.h>
 using namespace wayline;
 struct Summary {
     unsigned roads=0,towns=0,water=0,labels=0;
@@ -15,6 +16,9 @@ struct Summary {
 int main(int argc,char** argv){
     using namespace atlas;
     if(argc!=2 && argc!=3)return 2;
+    assert(validDate(20200229)&&validDate(20960229)&&validDate(21001231));
+    for(unsigned bad:{20191231,20260229,20260431,20260001,20261200,20261301,21000229,21010101})
+        assert(!validDate(bad));
     if(argc==3&&!strcmp(argv[1],"--directories")){
         FastChargers sets;
         sets.assets=argv[2];
@@ -41,21 +45,32 @@ int main(int argc,char** argv){
         static uint8_t file[20+56*maxPlugs];
         size_t len=readFile(argv[2],slot,file,sizeof file);
         assert(len>20&&len<sizeof file);
+        time_t modified=1800000000;
         auto install=[&](unsigned day,bool accepted){
             memcpy(file+8,&day,4);
             assert(storeFile(folder,slot,file,len));
+            assert(fileName(path,sizeof path,folder,slot));
+            utimbuf times={modified,modified};++modified;
+            assert(!utime(path,&times));
             assert(sets.refresh(folder,false)&&sets.rejected()!=accepted);
             assert(sets.count()==total&&sets.country[0].count);
         };
         install(20990101,true);
         assert(sets.country[0].date==20990101&&!sets.refresh(folder,false));
         install(20200101,false);
+        install(20990230,false);
         file[len-1]^=1;
         install(20990102,false);
+        // Sending the same edition again repairs a damaged body even
+        // when the length, timestamp, header and checksum are unchanged.
+        file[len-1]^=1;
+        --modified;
+        install(20990102,true);
+        assert(!sets.refresh(folder,false));
         len=readFile(argv[2],"ccs-fr.wlc",file,sizeof file);
         assert(len>20&&len<sizeof file);
         install(20990103,false);
-        assert(sets.country[0].date==20990101);
+        assert(sets.country[0].date==20990102);
         assert(fileName(path,sizeof path,folder,slot)&&!unlink(path)&&!rmdir(folder));
         assert(sets.refresh(folder,false)&&!sets.rejected()&&sets.country[0].date==bundled);
         puts("PASS offline CCS in London, New York and Paris, replacement and rollback");

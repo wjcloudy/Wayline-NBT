@@ -8,17 +8,18 @@ import java.util.*;
 /** Drive information on Wayline's own navigation surface. The host supplies
  * the routing card, ETA and controls. Never target a fixed screen fraction. */
 final class AutoDriveHud {
-    private static final int WHITE=AutoStyle.TEXT,BLUE=AutoStyle.ACCENT,ICE=AutoStyle.SUB,
-        MINT=AutoStyle.POSITIVE,AMBER=AutoStyle.WARNING;
+    private static final int WHITE=0xfff8fcff,BLUE=0xff6acaff,ICE=0xffc3dcf1,
+        MINT=0xff62efd0,AMBER=AutoStyle.WARNING;
     private static final Typeface MEDIUM=Typeface.create("sans-serif-medium",Typeface.NORMAL);
     private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF energy=new RectF(),speed=new RectF(),street=new RectF(),signpost=new RectF(),
         incident=new RectF(),compass=new RectF();
     private final Rect safe=new Rect();
     private float u,topSize,bearing;
-    private boolean small,compact,excess,stop,warning;
-    private String main="",sub="",value="",units="",road="",sign="",cap="",destination="",event="";
-    private double fraction,reserve;
+    private boolean small,compact,excess,warning,details;
+    private String main="",value="",units="",road="",sign="",cap="",destination="",event="";
+    private MapBattery battery;
+    MapBattery.Mode batteryMode=MapBattery.Mode.TRIP;
     private int accent;
     private float width(String text,float size){
         p.setTypeface(MEDIUM);p.setTextSize(size*u);return p.measureText(text);
@@ -36,14 +37,25 @@ final class AutoDriveHud {
         value=Integer.toString(v);
         int posted=AutoRange.limit(s,now),rangeMax=AutoRange.reserveCap(s,now,System.currentTimeMillis());
         sign=posted>0?Integer.toString(posted):"";
-        cap=rangeMax>0&&rangeMax<posted&&!compact?Integer.toString(rangeMax):"";
+        cap=rangeMax>0?Integer.toString(rangeMax):"";
         excess=posted>0&&v>posted;
         float h=(small?62:compact?69:80)*u;
         float x=safe.left+gap,y=safe.bottom-gap;
-        float w=h*(1+(sign.isEmpty()?0:.96f)+(cap.isEmpty()?0:.83f));
+        float w=h*(1+(sign.isEmpty()?0:.96f)+(cap.isEmpty()?0:.94f));
         speed.set(x,y-h,x+w,y);
         if(add(speed,reserved))return;
         if(!cap.isEmpty()){
+            // A narrow host often puts its map credit on the last line.
+            // Try moving the complete group up before sacrificing MAX.
+            speed.set(x,y-h-27*u,x+w,y-27*u);
+            if(add(speed,reserved))return;
+            // In a tall, narrow map the arrow sits just above the credits.
+            // Fit the same three dials used in a short panel between them.
+            if(compact&&!small){
+                float bottom=safe.bottom-31*u,tight=62*u;
+                speed.set(x,bottom-tight,x+tight*2.9f,bottom);
+                if(add(speed,reserved))return;
+            }
             cap="";w=h*1.96f;speed.set(x,y-h,x+w,y);
             if(add(speed,reserved))return;
         }
@@ -51,43 +63,39 @@ final class AutoDriveHud {
         y-=27*u;speed.set(x,y-h,x+w,y);add(speed,reserved);
     }
     private void batteryLayout(JSONObject s,float gap,List<RectF> reserved){
-        AutoRange range=new AutoRange(s);
-        if(!range.known)return;
-        fraction=range.pct/100;reserve=range.reserve/100;
-        accent=fraction<=reserve?AMBER:MINT;
-        String level=Math.round(range.pct)+"%";
-        String distance=Double.isFinite(range.bmwMiles)?range.miles(range.bmwMiles):"";
-        main=level+(distance.isEmpty()?"":"   "+distance);
-        sub=range.leg(s,small);
-        stop=false;
-        JSONObject plan=AutoJourney.powered(s)?s.optJSONObject("plan"):null;
-        if(!small&&plan!=null&&AutoEnergy.charge(s).isEmpty()){
-            org.json.JSONArray rows=plan.optJSONArray("rows");
-            JSONObject next=rows==null?null:rows.optJSONObject(0);
-            if(!plan.optBoolean("possible")){
-                sub="Check charge plan";accent=AMBER;
-            }else if(next!=null&&!plan.optBoolean("active")){
-                sub=AutoJourney.suggested(s,next)?"Suggested stop  ·  "+AutoJourney.distance(s,next.optDouble("distance")):"Check charge plan";
-                accent=AMBER;stop=true;
-            }else stop=next!=null;
-        }
+        battery=MapBattery.read(s,batteryMode);
+        if(battery==null)return;
+        accent=battery.warning?AMBER:MINT;
+        String level=battery.level;
+        main=level+(battery.range.isEmpty()?"":"   "+battery.range);
         topSize=compact?23:25;
         float avail=safe.width()-2*gap;
-        if(small&&!sub.isEmpty()){
-            String combined=main+"   ·   "+sub;
-            if(width(combined,topSize)+76*u<=avail)main=combined;
-            else if(width(level+"  ·  "+sub,topSize)+76*u<=avail)main=level+"  ·  "+sub;
-            sub="";
-        }
-        float pad=(stop?49:29)*u;
-        if(width(sub,19)+pad>avail)sub="";
-        if(width(main,topSize)+76*u>avail)main=level;
-        float w=Math.max(width(main,topSize)+76*u,width(sub,19)+pad);
-        float h=(sub.isEmpty()?49:79)*u;
         float right=safe.right-gap,top=safe.top+gap;
-        energy.set(right-w,top,right,top+h);
-        if(!add(energy,reserved)&&!sub.isEmpty()){
-            sub="";energy.set(right-w,top,right,top+49*u);add(energy,reserved);
+        // Keep the map visible in dashboard slots. Reserve the same space
+        // across changes of power sign so labels do not shuffle every fix.
+        if(!small&&batteryMode!=MapBattery.Mode.COMPACT&&!battery.first.isEmpty()){
+            float w=Math.max(width(main,topSize)+76*u,
+                    (batteryMode==MapBattery.Mode.POWER||batteryMode==MapBattery.Mode.DRIVE?222:194)*u);
+            w=Math.max(w,width(battery.first,18)+width(battery.amount,20)+46*u);
+            w=Math.max(w,width(battery.second,18)+width(battery.detail,19)+46*u);
+            w=Math.max(w,width(battery.third,18)+width(battery.extra,19)+46*u);
+            float h=(!battery.third.isEmpty()?133:battery.second.isEmpty()?82:108)*u;
+            if(w<=avail*.55f){
+                energy.set(right-w,top,right,top+h);
+                if(add(energy,reserved)){details=true;return;}
+            }
+        }
+        details=false;
+        if(!battery.brief.isEmpty()){
+            String shortLine=level+"   ·   "+battery.brief;
+            if(width(shortLine,22)+76*u<=avail*.83f){
+                main=shortLine;topSize=22;
+            }else if(battery.warning)main=level;
+        }
+        if(width(main,topSize)+76*u>avail)main=level;
+        energy.set(right-width(main,topSize)-76*u,top,right,top+49*u);
+        if(!add(energy,reserved)&&!main.equals(level)){
+            main=level;energy.set(right-width(main,topSize)-76*u,top,right,top+49*u);add(energy,reserved);
         }
     }
     static String board(JSONObject s){
@@ -172,30 +180,55 @@ final class AutoDriveHud {
         c.drawText(text,x,y-(p.ascent()+p.descent())*.5f,p);
     }
     private void drawEnergy(Canvas c){
-        panel(c,energy,20*u);
+        panel(c,energy,15*u);
+        double fraction=battery.pct/100,reserve=battery.minimum/100;
         float y=energy.top+24*u,x=energy.left+15*u;
         p.setColor(accent);p.setStrokeWidth(2.4f*u);p.setStyle(Paint.Style.STROKE);
         c.drawRoundRect(x,y-9*u,x+30*u,y+9*u,3*u,3*u,p);
         p.setStyle(Paint.Style.FILL);
         c.drawRoundRect(x+32*u,y-4*u,x+35*u,y+4*u,u,u,p);
         if(fraction>0)c.drawRoundRect(x+3*u,y-6*u,x+(float)(3+24*fraction)*u,y+6*u,1.5f*u,1.5f*u,p);
-        label(c,main,(x+40*u+energy.right-10*u)/2,y,topSize,WHITE);
-        if(sub.isEmpty())return;
+        if(!details){
+            label(c,main,(x+40*u+energy.right-10*u)/2,y,topSize,battery.warning?AMBER:WHITE);
+            return;
+        }
         float a=energy.left+15*u,b=energy.right-15*u,cy=energy.top+45*u;
-        p.setColor(0xff4b5b70);c.drawRoundRect(a,cy,b,cy+3*u,2*u,2*u,p);
-        p.setColor(accent);c.drawRoundRect(a,cy,a+(b-a)*(float)fraction,cy+3*u,2*u,2*u,p);
+        label(c,battery.level,x+45*u+width(battery.level,topSize)/2,y,topSize,WHITE);
+        label(c,battery.range,b-width(battery.range,topSize-2)/2,y,topSize-2,WHITE);
+        p.setColor(0xff395779);c.drawRoundRect(a,cy-2*u,b,cy+2*u,2*u,2*u,p);
+        float end=a+(b-a)*(float)fraction;
+        p.setColor(Double.isFinite(battery.arrival)?BLUE:accent);
+        c.drawRoundRect(a,cy-2*u,end,cy+2*u,2*u,2*u,p);
+        if(fraction>0){
+            p.setColor(0x9cddfbff);c.drawRect(a,cy-2*u,end,cy-u,p);
+            p.setColor(WHITE);c.drawCircle(end,cy,2.8f*u,p);
+        }
+        if(Double.isFinite(battery.arrival)){
+            float at=a+(b-a)*(float)battery.arrival/100;
+            p.setColor(accent);c.drawRoundRect(a,cy-2*u,Math.min(at,end),cy+2*u,2*u,2*u,p);
+            p.setColor(0xff112031);c.drawCircle(at,cy,5.6f*u,p);
+            p.setColor(accent);c.drawCircle(at,cy,3.9f*u,p);
+        }
         if(reserve>0&&reserve<1){
             float cut=a+(b-a)*(float)reserve;
-            p.setColor(WHITE);c.drawRect(cut-u,cy-2*u,cut+u,cy+5*u,p);
+            p.setColor(0xff142031);c.drawRect(cut-2*u,cy-5*u,cut+2*u,cy+5*u,p);
+            p.setColor(WHITE);c.drawRect(cut-u,cy-5*u,cut+u,cy+5*u,p);
         }
-        float centre=energy.centerX();
-        if(stop){
-            float left=centre-width(sub,19)/2-13*u;
-            c.save();c.translate(left,energy.top+62*u);c.scale(u,u);
-            p.setColor(accent);Path bolt=new Path();bolt.moveTo(3,-10);bolt.lineTo(-6,1);bolt.lineTo(0,1);
-            bolt.lineTo(-2,10);bolt.lineTo(7,-2);bolt.lineTo(1,-2);bolt.close();c.drawPath(bolt,p);c.restore();centre+=10*u;
+        float line=energy.top+64*u;
+        label(c,battery.first,a+width(battery.first,18)/2,line,18,battery.warning?AMBER:ICE);
+        label(c,battery.amount,b-width(battery.amount,20)/2,line,20,
+                battery.warning||battery.recovery||Double.isFinite(battery.arrival)?accent:WHITE);
+        if(!battery.second.isEmpty()){
+            line+=25*u;
+            label(c,battery.second,a+width(battery.second,18)/2,line,18,ICE);
+            label(c,battery.detail,b-width(battery.detail,19)/2,line,19,
+                    battery.recovery&&Double.isFinite(battery.arrival)?MINT:WHITE);
         }
-        label(c,sub,centre,energy.top+62*u,19,accent==AMBER?AMBER:ICE);
+        if(!battery.third.isEmpty()){
+            line+=25*u;
+            label(c,battery.third,a+width(battery.third,18)/2,line,18,ICE);
+            label(c,battery.extra,b-width(battery.extra,19)/2,line,19,WHITE);
+        }
     }
     private void drawSpeed(Canvas c){
         float h=speed.height(),x=speed.left+h*.49f,y=speed.centerY();
@@ -208,9 +241,12 @@ final class AutoDriveHud {
         p.setColor(Color.WHITE);c.drawCircle(sx,y,r*.768f,p);
         label(c,sign,sx,y,(sign.length()>2?.66f:.89f)*r/u,0xff06111d);
         if(cap.isEmpty())return;
-        float cx=speed.right-h*.45f;
-        label(c,"Range",cx,speed.top+.285f*h,15,MINT);
-        label(c,cap,cx,speed.top+.622f*h,cap.length()>2?25:31,MINT);
+        float cx=speed.right-h*.51f;
+        p.setColor(0xff083433);c.drawCircle(cx,y,r,p);
+        p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2.8f*u);p.setColor(MINT);
+        c.drawCircle(cx,y,r-1.5f*u,p);
+        label(c,"MAX",cx,y-r*.435f,.38f*r/u,MINT);
+        label(c,cap,cx,y+r*.225f,(cap.length()>2?.68f:.85f)*r/u,WHITE);
     }
     void paint(Canvas c){
         if(!energy.isEmpty())drawEnergy(c);

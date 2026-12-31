@@ -15,19 +15,19 @@
 
 ## Install Wayline on iDrive
 
-1. **Download [wayline-0.5.13.nbt](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.13/wayline-0.5.13.nbt)** on the phone you use for NBT Manager. In Manager open **More → Downloads → Add file**, choose the file and check its version and permissions. For this developer build, verify the [public key](release/wayline-public.pem) against the [installation record](release/INSTALL.txt). The short fingerprint is `aac9 9184 8083 eb97`.
+1. **Download [wayline-0.5.14.nbt](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.14/wayline-0.5.14.nbt)** on the phone you use for NBT Manager. In Manager open **More → Downloads → Add file**, choose the file and check its version and permissions. For this developer build, verify the [public key](release/wayline-public.pem) against the [installation record](release/INSTALL.txt). The short fingerprint is `aac9 9184 8083 eb97`.
 2. **Install in NBT Manager.** If you already have a build from the same publisher, update it in place to keep settings and learning. Grant **Car data** and **Diagnostics**. Open **Wayline → OPTION → Car readings**. The first fresh BMW speed signal starts local readings unless you previously switched them off. Compare battery and tyre readings with the car while parked.
 3. **For background learning**, grant **Service**, enable **Start with the car** and leave **Background car readings** on. The service can collect while Android Auto is in front, as long as Manager and the car keep supplying fresh readings.
 
-That’s all you need for the car dashboard. No phone app or OBD adapter is required for local readings. See the [quick start PDF](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.13/Wayline-Start.pdf), [compatibility](docs/Compatibility.md), [parked checks](docs/ParkedTest.md) and [test record](release/results.txt).
+That’s all you need for the car dashboard. No phone app or OBD adapter is required for local readings. See the [quick start PDF](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.14/Wayline-Start.pdf), [compatibility](docs/Compatibility.md), [parked checks](docs/ParkedTest.md) and [test record](release/results.txt).
 
 ### Optional phone link and offline maps
 
-- Install [Wayline Auto 0.86](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.13/Wayline-Auto-0.86.apk) on Android. **Pair Wayline separately**, even if the Manager app is paired. [Scan the car QR code and confirm six digits](#1-pair-wayline-while-parked).
+- Install [Wayline Auto 0.87](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.14/Wayline-Auto-0.87.apk) on Android. **Pair Wayline separately**, even if the Manager app is paired. [Scan the car QR code and confirm six digits](#1-pair-wayline-while-parked).
 - Grant **Files** for [maps and directions](docs/Maps.md). Choose **Offline maps → Download a map instead**, select an area and tap **Send to iDrive**. To use a download from Drive, choose **Choose map files**. The [r2 packs](https://github.com/wjcloudy/Wayline-NBT/releases/tag/maps-20261231-r2) include terrain. Add the matching WLG for offline routing. **Install on this phone** updates Android separately.
 - Grant **Companion** for the local link. **Send car data** starts off. When enabled, all paired phones with Companion access can read current battery and tyre data until you turn sharing off or end the service. [Read the privacy guide](docs/Privacy.md).
 
-[Both installers with instructions](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.13/Wayline-i3-0.5.13-Auto-0.86-Parked.zip) · [Release and checksums](https://github.com/wjcloudy/Wayline-NBT/releases/tag/v0.5.13) · [All settings](docs/Settings.md) · [Build and test status](https://github.com/wjcloudy/Wayline-NBT/actions/workflows/build.yml)
+[Both installers with instructions](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.14/Wayline-i3-0.5.14-Auto-0.87-Parked.zip) · [Release and checksums](https://github.com/wjcloudy/Wayline-NBT/releases/tag/v0.5.14) · [All settings](docs/Settings.md) · [Build and test status](https://github.com/wjcloudy/Wayline-NBT/actions/workflows/build.yml)
 
 ### Where each feature runs
 
@@ -119,9 +119,19 @@ On Efficiency, press to change chart. The mint marker follows the car. Choose Tr
 
 ### Android Auto
 
-Open **Wayline Auto** in the Android Auto launcher for navigation. This simulated M40 drive shows Wayline’s map with traffic, speed limit and range. Android Auto adds the turn card, arrival time and controls. [Android Auto setup](docs/AndroidAuto.md)
+Open **Wayline Auto** for navigation or **Live i3**. The Android Auto host chooses the space each app gets. The images below use simulated readings. [Which screens can I use?](docs/AndroidAuto.md#what-appears-on-the-car-display)
 
-<a href="docs/screens/navigation-1440.png"><img alt="Wayline navigation on the M40 with roadworks, speed limit, battery and range" src="docs/screens/navigation-1440.png" width="800"></a>
+#### Live i3 instruments
+
+Drive shows the last 60 seconds of battery power. Charging shows a session curve. The other two pictures are available under **Battery details** when stopped. Android Auto lays out the surrounding text and controls.
+
+<a href="docs/screens/drive-art.png"><img alt="Power and range illustration with two peak marks and the last minute of power" src="docs/screens/drive-art.png" width="194"></a> <a href="docs/screens/charge-art.png"><img alt="Live i3 charge curve showing 41.1 kW and 18 minutes charging" src="docs/screens/charge-art.png" width="194"></a> <a href="docs/screens/tyre-art.png"><img alt="Individual tyre pressures and temperatures while stopped" src="docs/screens/tyre-art.png" width="194"></a> <a href="docs/screens/pack-art.png"><img alt="Battery temperature spread with minimum, maximum and average" src="docs/screens/pack-art.png" width="194"></a>
+
+#### Wayline navigation
+
+Wayline draws this map and its battery panel. Android Auto adds directions, arrival time and controls. The green **MAX** estimates the speed that would keep your planned reserve at the next stop. Follow signs and conditions. [Traffic example](docs/screens/navigation-1440.png) · [Compare map widths](docs/AndroidAuto.md#map-and-battery-widget)
+
+<a href="docs/screens/map-drive.png"><img alt="Wayline map with arrival charge, live power, efficiency and green MAX speed estimate" src="docs/screens/map-drive.png" width="800"></a>
 
 #### Battery widget
 
@@ -129,9 +139,9 @@ The same phone app includes **Wayline i3 battery**. On a shared trip the widget 
 
 <a href="docs/screens/widget-trip.png"><img alt="Battery widget on a shared trip, 33 miles to go and about 41% on arrival" src="docs/screens/widget-trip.png" width="262"></a> <a href="docs/screens/widget-car.png"><img alt="Battery widget without a route, showing power, pack voltage and cell temperatures" src="docs/screens/widget-car.png" width="262"></a> <a href="docs/screens/widget-charge.png"><img alt="Charging widget at 41.1 kW with about 13 minutes to 80%" src="docs/screens/widget-charge.png" width="262"></a>
 
-For background updates, choose **Car link → Car readings → Keep widget live** on the paired phone. Android Auto decides whether the widget can sit beside Google Maps. For an arrival estimate, [send the stop from Wayline](docs/Hybrid.md#hand-over-a-stop-from-wayline).
+For background updates, choose **Car link → Car readings → Keep widget live** on the paired phone. You can add the widget to your Android home screen. A slot beside Google Maps on the i3 remains unverified. Wayline cannot draw on top of Google Maps in Android Auto. For an arrival estimate, [send the stop from Wayline](docs/Hybrid.md#hand-over-a-stop-from-wayline).
 
-**Compact layouts** show the trip or charging figures when there’s less room. [Compare the map and widget side by side](docs/AndroidAuto.md#map-and-battery-widget).
+**Compact layouts** show the trip or charging figures when there’s less room. [View the green MAX widget](docs/screens/widget-max.png).
 
 <a href="docs/screens/widget-trip-wide.png"><img alt="Compact battery widget with arrival charge and miles to reserve" src="docs/screens/widget-trip-wide.png" width="396"></a> <a href="docs/screens/widget-charge-wide.png"><img alt="Compact charging widget with time to target, cell temperature and voltage spread" src="docs/screens/widget-charge-wide.png" width="396"></a>
 
@@ -149,7 +159,7 @@ Jog **Up** for the top menu. Turn to choose, press to open, or jog Down to retur
 - **Settings** offers Ice and Ember, Frost and Clear ring controller symbols, plus the arrow or i3 map marker. **Power updates → Live** requests faster samples when available. See [refresh limits](docs/Compatibility.md#refresh-and-speed-sources).
 - **Cabin** uses a single overhead view per trim. Press for doors and boot. The heated driver’s seat shows the reported level. **Vehicle** and the battery cutaway still rotate in three-degree steps on both i3 and i3s.
 
-[Controller and pairing guide](docs/Drive.md) · [Android Auto](docs/AndroidAuto.md) · [Google Maps and the widget](docs/Hybrid.md) · [Signal sources](docs/Compatibility.md) · [Screen gallery](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.13/Wayline-NBT.png)
+[Controller and pairing guide](docs/Drive.md) · [Android Auto](docs/AndroidAuto.md) · [Google Maps and the widget](docs/Hybrid.md) · [Signal sources](docs/Compatibility.md) · [Screen gallery](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.14/Wayline-NBT.png)
 
 ## Development and distribution
 

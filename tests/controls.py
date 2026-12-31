@@ -260,7 +260,15 @@ def run(service):
                 resumed=shot('dial-resume')
                 assert not (root/'resume.wlb').exists()
                 assert resumed.crop(label).tobytes()==navigating.crop(label).tobytes()
-                assert resumed.crop((23,101,505,184)).tobytes()==navigating.crop((23,101,505,184)).tobytes()
+                # Compare every visible turn glyph, ignoring the moving map
+                # behind the translucent card. The site title is opaque.
+                def turn_card(image):
+                    return image.crop((23,101,505,184)).getchannel('G').point(lambda g:255 if g>128 else 0)
+                banner=turn_card(navigating)
+                assert banner.histogram()[255]>2000
+                assert turn_card(resumed).tobytes()==banner.tobytes()
+                site=(883,88,1395,170)
+                assert resumed.crop(site).tobytes()==navigating.crop(site).tobytes()
                 print('PASS Manager foreground handover with accepted guidance and fresh GPS position')
             btn(64);turn(-1 if service else 1);shot('end-guidance');enter();fix(10)
             time.sleep(1.2)

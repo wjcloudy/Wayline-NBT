@@ -119,11 +119,16 @@ with tempfile.TemporaryDirectory(dir=pack.parent) as d:
                 report(9);enter(2)
                 started=time.monotonic()
                 index=10
-                while 'Offline routing:' not in log.read_text() and time.monotonic()<started+50:
+                # The ARM runner can flush the prefix, outcome and page
+                # count separately. Inspect only a complete status line.
+                outcome=None
+                while time.monotonic()<started+50:
+                    outcome=re.search(r'Offline routing: (.*)\n',log.read_text())
+                    if outcome:break
                     assert proc.poll() is None
                     report(index);index+=1
                     time.sleep(.43)
-                assert 'Offline routing: Offline guidance' in log.read_text(),log.read_text()[-520:]
+                assert outcome and outcome[1].startswith('Offline guidance'),log.read_text()[-520:]
                 print('PASS ARM on-device route calculation via BMW destination (%.1fs emulated)'%(time.monotonic()-started))
                 enter();time.sleep(1.0)
             btn(2);btn(2)

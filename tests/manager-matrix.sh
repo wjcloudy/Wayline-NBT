@@ -22,12 +22,14 @@ checkout() {
     git -C "$path" checkout -q --detach "$ref"
     git -C "$path" diff --quiet
 }
-for version in v0.57.4 v0.43.0; do
+for version in v0.60.6 v0.57.4 v0.43.0; do
     mgr="$checks/$version/manager"
     sdk="$checks/$version/sdk"
     checkout manager "$version" "$mgr"
     rev=$(tr -d '[:space:]' < "$mgr/sdk.ref")
-    if [[ "$version" == v0.57.4 ]]; then
+    if [[ "$version" == v0.60.6 ]]; then
+        test "$rev" = eacb0088501d7a9792f8f5a72b4c65ac287cda1c
+    elif [[ "$version" == v0.57.4 ]]; then
         test "$rev" = cc79fbdf0afd2ec16b7bcc3ea38d1556feef0e24
     else
         test "$rev" = 1f5d80e9dbb338fc4f04b935178fa97714adef05
@@ -45,4 +47,4 @@ for version in v0.57.4 v0.43.0; do
     make -s -j4 -C "$mgr" NBT_SDK_DIR="$sdk" "$mgr/build/nbt-verify"
     bash tests/manager.sh "$mgr" release
 done
-echo 'Checked the single Wayline build against both Manager tags'
+echo 'Checked the single Wayline build against all three Manager tags'

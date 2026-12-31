@@ -37,7 +37,7 @@ struct Header {
         endRows=le32(h+24);endShapes=le32(h+28);endNames=le32(h+32);
         endIndex=le32(h+36);size=le32(h+40);
         const U nodes=le32(h+12),arcs=le32(h+20);
-        if(date<20200101||date>21001231||!nodes||!le32(h+16)||
+        if(!atlas::validDate(date)||!nodes||!le32(h+16)||
            uint64_t(nodes)*8+uint64_t(arcs)*12!=endRows||
            endRows>=endShapes||endShapes>=endNames||endNames>=endIndex||endIndex>=size||
            size>2040u*1024*1024||(endIndex-endNames)%8||(endIndex-endNames)<16||

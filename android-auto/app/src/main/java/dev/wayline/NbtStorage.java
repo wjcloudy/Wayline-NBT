@@ -102,9 +102,18 @@ final class NbtStorage {
         final List<String> order;
         Plan(long after,long staging,List<String> order){this.after=after;this.staging=staging;this.order=order;}
     }
+    private long staging(Map<String,Long> incoming,List<String> order){
+        long change=0,peak=0;
+        for(String name:order){
+            long size=incoming.get(name);
+            peak=Math.max(peak,change+size);
+            change+=size-bytes(name);
+        }
+        return peak;
+    }
     Plan plan(Map<String,Long> incoming,int capMiB)throws Limit{
         long budget=Math.min(quota,Math.min(HARD_LIMIT,capMiB*MIB));
-        long usedAfter=used,peak=0;
+        long usedAfter=used;
         int total=count;
         List<String> order=new ArrayList<>(incoming.keySet());
         for(String name:order){
@@ -114,21 +123,31 @@ final class NbtStorage {
             if(!mapFile(name)||!extensions.contains(name.substring(3)))
                 throw new Limit("This iDrive build does not accept "+name+". Check Wayline and Files permissions.");
             if(n<=0||n>Math.min(maxFile,MAX_FILE))throw new Limit(name+" exceeds the iDrive file limit.");
-        }
-        // Reclaim room from smaller replacement files first. Stable order
-        // keeps the vector file as the switch point for a new region.
-        Collections.sort(order,(a,b)->Long.compare(Math.min(0,incoming.get(a)-bytes(a)),
-                                                    Math.min(0,incoming.get(b)-bytes(b))));
-        for(String name:order){
-            long size=incoming.get(name);
             if(!files.containsKey(name)&&++total>512)throw new Limit("Too many files in Manager.");
-            peak=Math.max(peak,usedAfter-used+size);
-            usedAfter+=size-bytes(name);
+            usedAfter+=n-bytes(name);
         }
         if(usedAfter>budget)throw new Limit("Wayline would use "+format(usedAfter)+" of "+format(budget)+
                 ". Raise the cap or leave offline roads off. Existing files are kept.");
+        // A replacement needs the entire new file before the old one is freed.
+        // For shrinking files stage the smallest first. For growing files
+        // release the largest old copy first. This minimises the disk peak.
+        order.sort((a,b)->{
+            boolean shrinkA=incoming.get(a)<=bytes(a),shrinkB=incoming.get(b)<=bytes(b);
+            if(shrinkA!=shrinkB)return shrinkA?-1:1;
+            return shrinkA?Long.compare(incoming.get(a),incoming.get(b)):Long.compare(bytes(b),bytes(a));
+        });
+        long peak=staging(incoming,order);
         if(peak>room)throw new Limit("Update needs "+format(peak)+" temporary space. iDrive has "+format(room)+
                 " available. Free space in Manager or choose a smaller pack.");
+        // The WLV switches the visible area. Prefer it last, including after
+        // the separate WLG, whenever the temporary space and quota allow it.
+        if(order.contains("uk.wlv")&&!order.get(order.size()-1).equals("uk.wlv")&&
+                usedAfter-incoming.get("uk.wlv")+bytes("uk.wlv")<=Math.max(used,budget)){
+            List<String> last=new ArrayList<>(order);
+            last.remove("uk.wlv");last.add("uk.wlv");
+            long needed=staging(incoming,last);
+            if(needed<=room)return new Plan(usedAfter,needed,last);
+        }
         return new Plan(usedAfter,peak,order);
     }
 }

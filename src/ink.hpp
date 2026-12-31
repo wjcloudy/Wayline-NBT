@@ -42,6 +42,33 @@ struct Ink {
             if(d>0)pixel(i,j,c,unsigned(std::min(1.,d)*alpha));
         }
     }
+    // A perspective route is a strip with varying width. Clamp to the
+    // nearest point on the segment for a round end at each shared vertex.
+    // Scan along the long axis to keep work proportional to the visible
+    // length, even when a local tile contains a very long diagonal.
+    void ribbon(double x,double y,double u,double v,double a,double b,unsigned c)const{
+        bool swap=fabs(y-v)>fabs(x-u);
+        if(swap){std::swap(x,y);std::swap(u,v);}
+        if(x>u){std::swap(x,u);std::swap(y,v);std::swap(a,b);}
+        double dx=u-x,dy=v-y,margin=std::max(a,b)+1;
+        if(dx<.01){disc(x,y,std::max(a,b),c);return;}
+        const double inv=1./(dx*dx+dy*dy),slope=dy/dx;
+        double extent=margin*sqrt(1+slope*slope);
+        int left=std::max(swap?y0:x0,int(floor(x-margin)));
+        int right=std::min(swap?y1:x1,int(ceil(u+margin)));
+        for(int i=left;i<right;i++){
+            const double offset=i-x,centre=y+offset*slope;
+            int begin=std::max(swap?x0:y0,int(floor(centre-extent)));
+            int end=std::min(swap?x1:y1,int(ceil(centre+extent)));
+            for(int j=begin;j<end;j++){
+                double t=std::min(1.,std::max(0.,(offset*dx+(j-y)*dy)*inv));
+                double r=a+t*(b-a),vx=offset-t*dx,vy=(j-y)-t*dy,d=vx*vx+vy*vy;
+                if(d>=(r+.5)*(r+.5))continue;
+                unsigned cover=r>=.5&&d<=(r-.5)*(r-.5)?255:unsigned(255*(r+.5-sqrt(d)));
+                pixel(swap?j:i,swap?i:j,c,cover);
+            }
+        }
+    }
     void stroke(double x,double y,double u,double v,double width,unsigned c,unsigned alpha=255)const{
         const double r=width*.5;
         if(std::max(x,u)+r+1<x0||std::min(x,u)-r-1>x1||

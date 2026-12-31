@@ -2,6 +2,21 @@
 #include <cassert>
 using namespace wayline;
 int main(){
+    {
+        // Tapered joins keep the same width whichever direction the leg runs.
+        unsigned a[64*64]={},b[64*64]={};
+        Ink forward(a,64,64),reverse(b,64,64);
+        forward.ribbon(8,12,52,46,2,9,0xffffff);
+        reverse.ribbon(52,46,8,12,9,2,0xffffff);
+        assert(!memcmp(a,b,sizeof a));
+        assert(a[12*64+8]&&a[46*64+59]&&!a[12*64+4]&&!a[46*64+62]);
+        forward.x0=6;forward.x1=57;
+        forward.ribbon(25,-4000,25,4000,3,7,0x7487aa);
+        for(int y=0;y<64;y++){
+            assert(a[y*64+25]==0x7487aa);
+            assert(a[y*64+5]==b[y*64+5]&&a[y*64+57]==b[y*64+57]);
+        }
+    }
     TravelCourse course;
     Fix fix;
     auto observe=[&](double x,double y,uint64_t now,double kph){
@@ -42,6 +57,44 @@ int main(){
     freeMap.yaw=3.13;
     assert(freeMap.turn(-3.13)>3.13&&freeMap.yaw<3.16);
     puts("PASS 25 fps map travel on 1 Hz fixes, coast bound, stopped jitter, jump reset and heading wrap");
+    // Synthetic right-angle bend. Exercise both sides, from a near-north
+    // approach, with fresh, noisy and backwards GPS headings.
+    static Route bend{};
+    bend.length=200;bend.count=3;
+    bend.line[0]={{0,51000000},0};bend.line[1]={{0,51000900},100};
+    double maxYaw=0,maxLag=0;
+    for(int sign:{-1,1})for(int frame:{16,33,50,100}){
+        bend.line[2]={{sign*1430,51000900},200};
+        MapTrack camera;
+        double prev=0,start=0;
+        for(int ms=0;ms<=6500;ms+=frame){
+            const double m=55+ms*.015;
+            camera.step(1000+ms,1000+ms,1,true,m,0,1,1,54);
+            const double gps=ms<1500?3.14:ms<2400?.04:NAN;
+            camera.followRoad(bend,m,54,gps,m);
+            if(!ms)start=camera.yaw;
+            double step=fabs(MapTrack::wrap(camera.yaw-prev));
+            assert(step<=1.35*frame*.001+.0006);
+            if(frame==33)maxYaw=std::max(maxYaw,step);
+            maxLag=std::max(maxLag,fabs(MapTrack::wrap(camera.pointer-camera.yaw)));
+            if(ms>2700&&ms<3150)assert(camera.yaw*sign>.12&&camera.yaw*sign<1.55);
+            prev=camera.yaw;
+        }
+        assert(fabs(start)<.001&&fabs(camera.yaw*sign-1.570796)<.002);
+        assert(!camera.settling);
+        camera.step(9000,9000,2,true,5,0,1,1,45);
+        camera.followRoad(bend,5,45,NAN,5);
+        assert(fabs(camera.yaw)<.001&&fabs(camera.pointer)<.001&&!camera.settling);
+    }
+    assert(maxLag>.05&&maxLag<.9);
+    MapTrack north;
+    north.steer(-.025,-.025);north.elapsed=.033;
+    for(int i=0;i<70;i++){
+        north.steer(6.31,6.31);
+        assert(fabs(north.yaw)<.05&&fabs(north.pointer)<.05);
+    }
+    printf("PASS road tangents and independent heading. Peak camera step %.2f degrees at 33 ms, peak offset %.2f degrees\n",
+           maxYaw*57.29578,maxLag*57.29578);
     using G=Chase::Ground;
     for(int angle=0;angle<360;angle++){
         Chase c;double a=angle*.01745329251994;

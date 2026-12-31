@@ -27,6 +27,23 @@ const out=path.join(__dirname,'../app/build/auto-checks');
   });
   for(const [width,height] of [[320,620],[360,740],[412,920],[820,395]]){
     await p.setViewportSize({width,height});await p.goto(file);await p.waitForSelector('#voicePlace');
+    const turn=await p.evaluate(()=>{
+      const yaw=new MapHeading(),car=new MapHeading(),side=100/METRES_PER_MILE;
+      const line=[[0,51,0],[0,51.0009,side],[.00143,51.0009,2*side]];
+      let last=0,largest=0,offset=0;
+      for(let f=0;f<210;f++){
+        const at=(55+f/2)/METRES_PER_MILE,dt=f===0?null:1/30;
+        const marker=roadHeading(line,at,15),view=roadHeading(line,at,15,true);
+        const next=yaw.update(marker+.72*Math.max(-.76,Math.min(.76,angleDelta(view,marker))),dt,true);
+        offset=Math.max(offset,Math.abs(angleDelta(car.update(marker,dt,false),next)));
+        largest=Math.max(largest,Math.abs(angleDelta(next,last)));last=next;
+      }
+      yaw.update(-.02,null,true);
+      const wrap=yaw.update(Math.PI*2+.02,.033,true);
+      return {largest,offset,last,wrap};
+    });
+    assert(turn.largest>0&&turn.largest<.046&&turn.offset>.05&&turn.offset<.9);
+    assert(Math.abs(turn.last-Math.PI/2)<.002&&Math.abs(turn.wrap)<.024);
     assert.equal(await p.locator('#ownChoice').getAttribute('aria-pressed'),'true');
     assert.equal(await p.evaluate(()=>document.documentElement.classList.contains('night')),true);
     assert.equal(await p.locator('#carFeed').count(),1);
@@ -121,6 +138,23 @@ const out=path.join(__dirname,'../app/build/auto-checks');
     if(width===412)await card.screenshot({path:path.join(out,'charge-card.png')});
     const unknown=await p.evaluate(()=>batteryPowerCard(null,undefined,[],null,null,{}));
     assert.doesNotMatch(unknown,/Live iDrive|41\.1|67\.3|mV|Outside/);assert.match(unknown,/No fresh reading/);
+    await p.evaluate(()=>{
+      window.packet={...demo(),tripId:trips[0].tripId,headUnit:true,batteryKnown:true,live:true,
+        soc:65.7,speed:0,source:'iDrive',status:'Test',speedFresh:true,review:false,plot:[],stops:[]};
+      Phone.state=()=>JSON.stringify(packet);sync();tripMenu();
+    });
+    assert.match(await p.innerText('#sheet'),/stays on your phone.*Android Auto decides/);
+    await p.click('#tripBattery');
+    assert.equal(await p.inputValue('#soc'),'65.7');
+    await p.evaluate(()=>{Object.assign(packet,{batteryKnown:false,live:false,soc:null,source:'iDrive unavailable'});sync()});
+    assert.equal(await p.inputValue('#soc'),'');
+    assert(await p.isDisabled('#soc'));
+    assert.equal(await p.isVisible('#sheet [data-charge]'),false);
+    assert.doesNotMatch(await p.innerText('#sheet'),/adapter|OBD|dongle/i);
+    await p.evaluate(()=>{Object.assign(packet,{batteryKnown:true,live:true,soc:0,source:'iDrive'});sync()});
+    assert.equal(await p.inputValue('#soc'),'0.0');
+    assert(await p.isDisabled('#soc'));
+    assert(await p.isVisible('#sheet [data-charge]'));
     console.log('PASS',width,height,'dark planner, head-unit only, charge curve, cell spread and unavailable data');
   }
   assert.deepEqual(errors,[]);

@@ -101,6 +101,45 @@ public class DriveFeedTest {
         assertFalse(lost.optBoolean("live"));assertFalse(lost.has("soc"));
         assertFalse(lost.has("arrival"));assertFalse(lost.has("plan"));
     }
+    @Test public void rangeMaxUsesNextLegDestinationReserveAndCheckIn()throws Exception{
+        Road road=d.road;
+        double length=road.miles;
+        JSONArray steps=new JSONArray().put(new JSONObject().put("distance",length*Road.METRES)
+                .put("duration",length*3600/65).put("ref","M40").put("name","M40")
+                .put("maneuver",new JSONObject().put("type","depart")))
+                .put(new JSONObject().put("distance",0).put("duration",0)
+                .put("maneuver",new JSONObject().put("type","arrive")));
+        Guide g=new Guide(road,steps);
+        double use=g.leg(0,length,60*Guide.KM,1).net;
+        Energy e=new Energy(34.11,3.7,12+use*100/34.11+.01,12);
+        Itinerary route=new Itinerary(g,0,70*Guide.KM,1,e,0);
+        assertEquals(60,route.ceiling(null,false));
+        assertEquals(95,route.ceiling(null,true));
+        Road.Stop ccs=new Road.Stop(AutoRenderer.point(road,length*.45),"CCS","50 kW");
+        ccs.plannedAt=length*.45;
+        assertEquals(70,route.ceiling(ccs,false));
+        e.destinationPct=e.soc-1;
+        Itinerary highGoal=new Itinerary(g,0,70*Guide.KM,1,e,0);
+        assertEquals(0,highGoal.ceiling(null,false));
+        assertEquals(70,highGoal.ceiling(ccs,false));
+        road.checkInAt=length*.25;e.checkInTarget=95;
+        assertEquals(0,new Itinerary(g,0,70*Guide.KM,1,e,0).ceiling(ccs,false));
+        assertEquals(-1,new Itinerary(g,length-.2,70*Guide.KM,1,e,0).ceiling(null,false));
+        assertTrue(new Itinerary(g,0,70*Guide.KM,1.25,new Energy(34.11,3.7,e.soc,12),0).ceiling(null,false)<60);
+    }
+    @Test public void oldRowCannotSendReplacementOrNextLeg(){
+        AutoJourney.TripAction row=new AutoJourney.TripAction(d);
+        assertTrue(row.current());
+        String id=d.tripId;d.tripId="replacement";
+        assertFalse(row.current());
+        d.tripId=id;d.visits.add(d.stations.get(0));
+        assertFalse(row.current());
+        AutoJourney.TripAction changed=new AutoJourney.TripAction(d);
+        assertTrue(changed.current());d.waitingAtCharger=true;
+        assertFalse(changed.current());d.waitingAtCharger=false;
+        d.visits.clear();d.generation++;
+        assertFalse(row.current());
+    }
     @Test public void serviceToChargerFinderAndLoss()throws Exception{
         HuReading sample=HuReadingTest.example(d.now());
         d.receiveHeadUnit(sample);d.publish();
@@ -781,6 +820,12 @@ public class DriveFeedTest {
         assertEquals((camera+1)%3,root.map.cameraMode());
         assertNotEquals(car,root.map.carMarker());assertNotEquals(zoom,root.map.autoZoom());
         assertFalse(d.showLimits);assertFalse(new JSONObject(Drive.snapshot).getBoolean("limitsEnabled"));
+        root.options();chooseRow(sm.getTop(),3);chooseRow(sm.getTop(),0);
+        androidx.car.app.model.ListTemplate display=rows(sm.getTop());
+        assertEquals(MapBattery.Mode.TRIP,root.map.batteryMode());
+        if(root.limit()>=5)chooseRow(sm.getTop(),4);
+        else rotaryPress(display.getActionStrip().getActions().get(0).getOnClickDelegate());
+        assertSame(root,sm.getTop());assertEquals(MapBattery.Mode.POWER,root.map.batteryMode());
         root.options();chooseRow(sm.getTop(),0);
         androidx.car.app.model.ListTemplate trip=rows(sm.getTop());
         assertEquals(4,trip.getSingleList().getItems().size());

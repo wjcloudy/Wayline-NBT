@@ -220,7 +220,7 @@ void settings(State& t){
             {"Drive","Jog right for Map or Instruments.","On the map, turn to zoom.","On dials, turn for power history.","Down swaps Road and Panorama.","Peak marks last 60 seconds."},
             {"Efficiency","Press to change the chart.","Turn to compare temperatures.","Jog down to select speed instead.","Mint is live. White is your pick.","OPTION opens Learn and save."},
             {"Controller","Turn to select. Press to open.","Turn to see available actions.","Jog left or press BACK to return.","OPTION opens page settings.","Hold OPTION for the control guide."},
-            {"Map updates","Park and keep iDrive awake.","On your phone, tap Offline maps.","Choose the ZIP and optional WLG.","Tap Send to iDrive.","Check the date under Map files."},
+            {"Map updates","Park and keep iDrive awake.","On your phone, tap Offline maps.","Tap Update phone and iDrive.","Already downloaded? Send to iDrive.","Check the date under Map files."},
             {"Touchpad test","Park, then draw on the controller.","Watch the counters below.","Touch gestures are off.","Other inputs may count too.","No strokes are saved."},
             {"Map data","~ OpenStreetMap contributors","openstreetmap.org/copyright","GB postcodes contain OS, Royal Mail","and National Statistics data ~ 2026.","See Maps.md for full credits."}
         };
@@ -234,7 +234,11 @@ void settings(State& t){
                 hintLine="";
             }
         }else hintLine="Press for the next page.";
-        rowLabel(Mark::Info,498,12,accent,"NBT   /   0.5.11   /   %d of %d",t.guide+1,int(State::HelpPages));
+#ifdef WAYLINE_VERSION
+        rowLabel(Mark::Info,498,12,accent,"NBT   /   %s   /   %d of %d",WAYLINE_VERSION,t.guide+1,int(State::HelpPages));
+#else
+        rowLabel(Mark::Info,498,12,accent,"NBT   /   %d of %d",t.guide+1,int(State::HelpPages));
+#endif
     }else if(t.cueMenu()){
         text(910,216,6,white,"%s",t.prefs.rings?"Clear ring":"Frost");
         cue(911,271,Control::Turn,"Turn",2);
@@ -404,13 +408,13 @@ void settings(State& t){
             const double shown=t.car.displayMph(t.now);
             stat(274,Mark::Speed,"BMW dial",shown,0," mph");
             stat(322,Mark::Speed,"Road speed",t.kph()/1.609344,0," mph");
-            text(911,381,1,dim,"Uses road speed if the dial is unavailable.");
-            text(911,412,1,dim,"Trip and learning use road speed.");
+            text(911,352,1,dim,"Uses road speed if the dial is unavailable.");
+            text(911,380,1,dim,"Trip and learning use road speed.");
             if(!t.editing)hintLine="Press to change the speed source.";
             break;
         }
         case Diagnostics:
-            if(t.inputHelp&&(!t.granted()||!t.car.connected)){
+            if(t.inputHelp){
                 text(910,216,5,white,"In NBT Manager");
                 text(910,272,2,dim,"1   Open Wayline permissions.");
                 fit(910,313,2,dim,433,"2   Allow Car data and Diagnostics.");
@@ -427,14 +431,16 @@ void settings(State& t){
                     rowLabel(Mark::Speed,312,2,dim,t.automatic()?"Waits for fresh speed data.":"Close other diagnostic tools.");
                     rowLabel(Mark::Phone,349,2,dim,t.sharing()?"Sharing with paired phones.":"Phone sharing is off.");
                 }
-                hintLine=!t.granted()||!t.car.connected?"Press for setup instructions.":
-                    t.readingSwitch()?"Press to turn off for all trips.":"Press to turn on for every trip.";
+                hintLine=t.service.awaiting?"Updating car readings...":t.readingSwitch()?"Press to turn off for all trips.":
+                    !t.granted()||!t.car.connected?"Press for setup instructions.":"Press to turn on for every trip.";
             }
             break;
         case Reserve:case Target:
             metric(t.menu==Reserve?t.reserve:t.targetPct,"%");
             rowLabel(Mark::Goal,331,2,dim,t.menu==Reserve?"Charge to keep on arrival.":"Target for charging estimates.");
-            rowLabel(Mark::Info,371,1,dim,t.menu==Reserve?"Used for the route range estimate.":"The car still controls charging.");break;
+            rowLabel(Mark::Info,371,1,dim,t.menu==Reserve?"Used for the route range estimate.":"The car still controls charging.");
+            rowLabel(t.goalsDirty?Mark::Warning:Mark::Save,498,12,t.goalsDirty?amber:dim,
+                     t.goalsDirty?"Could not save. Check storage.":"A new route can set its own values.");break;
         case RouteSlot:
             for(int i=0;i<3;i++){
                 mark(Mark::Route,909,208+59*i,i==t.book.selected?accent:dim);
@@ -455,23 +461,25 @@ void settings(State& t){
             bool invalid=false;
             const atlas::Region* area=nullptr;
             unsigned date=t.painter.date(invalid,&area);
-            if(date)rowLabel(Mark::Date,230,5,white,"%s   %02u / %02u / %04u",area->code,date%100,date/100%100,date/10000);
-            else rowLabel(Mark::Map,230,5,dim,"No map installed");
-            rowLabel(Mark::Station,279,2,dim,"%u map sites   /   %u CCS records",t.sites.count,t.fast.count());
-            if(date&&!area->uk())rowLabel(Mark::Location,319,2,dim,"%s   /   Keep %s",area->name,area->left?"left":"right");
-            else rowLabel(Mark::Location,319,2,dim,"%u GB postcodes",t.postcodes.count);
-            if(invalid||t.heights.rejected||t.fast.rejected()||t.sites.rejected||t.postcodes.rejected)rowLabel(Mark::Warning,364,2,amber,"Map files failed validation");
+            if(date)rowLabel(Mark::Date,200,5,white,"%s   %02u / %02u / %04u",area->code,date%100,date/100%100,date/10000);
+            else rowLabel(Mark::Map,200,5,dim,"No map installed");
+            rowLabel(Mark::Station,244,2,dim,"%u map sites   /   %u CCS records",t.sites.count,t.fast.count());
+            if(date&&!area->uk())rowLabel(Mark::Location,283,2,dim,"%s   /   Keep %s",area->name,area->left?"left":"right");
+            else rowLabel(Mark::Location,283,2,dim,"%u GB postcodes",t.postcodes.count);
+            if(invalid||t.heights.rejected||t.fast.rejected()||t.sites.rejected||t.postcodes.rejected)rowLabel(Mark::Warning,322,2,amber,"Map files failed validation");
             else if(t.hasGraph()){
                 unsigned d=t.planner.info.date;
-                rowLabel(Mark::Road,364,2,mint,"Offline roads   %02u / %02u / %04u",d%100,d/100%100,d/10000);
-            }else rowLabel(Mark::Road,364,2,t.planner.installed==offline::Bad?amber:accent,
+                rowLabel(Mark::Road,322,2,mint,"Offline roads   %02u / %02u / %04u",d%100,d/100%100,d/10000);
+            }else rowLabel(Mark::Road,322,2,t.planner.installed==offline::Bad?amber:accent,
                  t.planner.installed==offline::Bad?"Check the routing area and date":"Add uk.wlg for offline routes");
-            rowLabel(Mark::Layers,405,1,white,"Maps %u MiB   /   Manager cap 1536 MiB",
+            rowLabel(Mark::Layers,361,1,white,"Maps %u MiB   /   Manager cap 1536 MiB",
                      unsigned((t.mapBytes()+1048575)/1048576));
-            rowLabel(Mark::Study,449,1,t.heights.open()?mint:dim,t.heights.open()?"Elevation   /   Offline map":"Elevation   /   GPS when available");
-            rowLabel(Mark::Source,496,1,accent,"Routing   /   %s",t.manager.source==State::Manager::Offline?"Offline only":
+            rowLabel(Mark::Study,400,1,t.heights.open()?mint:dim,t.heights.open()?"Elevation   /   Offline map":"Elevation   /   GPS when available");
+            rowLabel(Mark::Source,439,1,accent,"Routing   /   %s",t.manager.source==State::Manager::Offline?"Offline only":
                 t.manager.source==State::Manager::Phone?"Phone only":"Phone first");
-            hintLine="Press to check for new files now.";break;
+            rule(460);
+            cue(910,503,Control::Press,"Check for new files",2);
+            return;
         }
         case SpokenTurns:
             statusLine(219,Mark::Voice,"English (UK)",t.prefs.speech?"On":"Off",t.prefs.speech?mint:dim);
@@ -524,9 +532,7 @@ void settings(State& t){
             if(t.saveFailed)rowLabel(Mark::Warning,373,1,amber,"Unable to save profile");
             hintLine=t.resetArmed?"Press again to clear. Back cancels.":"Press to review before clearing.";break;
     }
-    // The storage panel has a fifth line. Keep the separator clear of both
-    // its file total and the reload hint below it.
-    rule(!t.demo&&t.menu==MapFiles?420:394);
+    rule(394);
     if(t.managed(t.menu))hintLine="Set this to 'app' in NBT Manager.";
     if(t.parkedSetting()&&!t.parkedEntry())hintLine="Park and wait for speed data.";
     if(*hintLine){

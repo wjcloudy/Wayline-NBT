@@ -91,6 +91,23 @@ public class UpdateTest {
         assertTrue(assertThrows(NbtStorage.Limit.class,()->previous.plan(gb.files(false),1536))
             .getMessage().contains("0.5.13"));
     }
+    @Test public void smallReplacementCanFreeRoomForTheRoadNetwork()throws Exception{
+        NbtStorage state=NbtStorage.read(k->page(3,935*M,270*M,0)+
+            "uk.wlg\t"+700*M+"\nuk.wlh\t"+160*M+"\nuk.wlv\t"+75*M+"\n");
+        Map<String,Long> next=new LinkedHashMap<>();
+        next.put("uk.wlv",85*M);next.put("uk.wlh",16*M);next.put("uk.wlg",400*M);
+        // Trying the biggest saving first would need 400 MiB. Staging the
+        // terrain first releases 144 MiB, so this update fits on the car.
+        NbtStorage.Plan plan=state.plan(next,1024);
+        assertEquals(Arrays.asList("uk.wlh","uk.wlg","uk.wlv"),plan.order);
+        assertEquals(256*M,plan.staging);assertEquals(501*M,plan.after);
+        NbtStorage empty=NbtStorage.read(k->page(0,0,600*M,0));
+        assertEquals("uk.wlv",empty.plan(next,1024).order.get(2));
+        // Keep a valid alternate order available if the vector replacement
+        // itself must free the space for the other files.
+        NbtStorage tight=NbtStorage.read(k->page(1,440*M,120*M,0)+"uk.wlv\t"+440*M+"\n");
+        assertEquals("uk.wlv",tight.plan(next,1024).order.get(0));
+    }
     @Test public void interruptedTamperedAndCached()throws Exception{
         byte[] data=new byte[135233];new Random(91).nextBytes(data);
         String sha=MapDownload.hex(MessageDigest.getInstance("SHA-256").digest(data));

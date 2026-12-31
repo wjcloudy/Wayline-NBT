@@ -85,13 +85,13 @@ function openCharge(){
  <div id="chargeBody"></div>
  <label>Estimated net rate without a live reading<select id="chargePower">
  <option value="0">Automatic estimate</option><option value="3.5">3.5 kW</option><option value="6.5">6.5 kW</option><option value="10">10 kW</option><option value="20">20 kW</option><option value="30">30 kW</option><option value="42">42 kW</option></select></label>
- <button id="updateBattery" class="secondary">Update battery level</button>
+ <button id="updateBattery" class="secondary">Check iDrive connection</button>
  <button class="link" data-plan>Review charge plan</button>
  <p>Times start when power flows. Allow for temperature and taper. Verify the battery and port status before leaving.</p>`);
  if($('demoCharge'))$('demoCharge').oninput=()=>{state.soc=+$('demoCharge').value;render()};
  $('chargePower').value=String(chargePreset);
  $('chargePower').onchange=()=>{chargePreset=+$('chargePower').value;drawCharge()};
- $('updateBattery').onclick=car;
+ $('updateBattery').onclick=openDiagnostics;
  drawCharge();
 }
 function carLimit(s=state){

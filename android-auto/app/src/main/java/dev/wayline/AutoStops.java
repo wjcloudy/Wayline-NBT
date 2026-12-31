@@ -125,7 +125,7 @@ final class AutoStops extends Screen {
         if(filter==1&&(s==null||!s.optBoolean("live"))){filter=page=0;invalidate();}
         String signature=s==null?"":s.optString("tripId")+s.optInt("routeVersion")+"/"+s.optBoolean("valid")+s.optBoolean("positionFresh")+
             s.optBoolean("live")+s.optBoolean("searching")+s.optBoolean("wideBusy")+s.optBoolean("outerBusy")+s.optString("stops").hashCode()+
-            s.optString("plan").hashCode()+s.optString("firstDetours").hashCode();
+            s.optString("plan").hashCode()+s.optString("firstDetours").hashCode()+"|"+planWarning(s)+"|"+s.optBoolean("editing");
         if(!last.equals(signature)){last=signature;invalidate();}
     }
     static List<JSONObject> rows(JSONObject trip){
@@ -145,7 +145,9 @@ final class AutoStops extends Screen {
     }
     static boolean fits(JSONObject s,JSONObject trip){
         if(trip==null||!trip.optBoolean("live")||!trip.optBoolean("batteryKnown")||!trip.optBoolean("valid")||
-            !trip.optBoolean("positionFresh")||trip.optBoolean("editing")||trip.optBoolean("loadingTerrain")||trip.optBoolean("routeReview")||s.optBoolean("tooFar")||s.optInt("free",-1)==0)return false;
+            !trip.optBoolean("positionFresh")||trip.optBoolean("editing")||trip.optBoolean("loadingTerrain")||trip.optBoolean("routeReview")||blocked(s))return false;
+        if(s.has("leg")&&!planWarning(trip).isEmpty())return false;
+        if(directOnly(s,trip))return s.optBoolean("reachable")&&s.optDouble("directPct")>=trip.optDouble("reserve",101);
         return s.optDouble("arrival",Double.NaN)>=trip.optDouble("reserve",101)&&
             (s.has("leg")?s.optBoolean("safe"):s.optBoolean("reachableWithStops",s.optBoolean("reachable")));
     }
@@ -171,8 +173,12 @@ final class AutoStops extends Screen {
         int free=s.optInt("free",-1);
         String value=free<0?"Availability unknown":free==0?"None free":(s.optBoolean("partial")?"≥":"")+free+" free";
         if(free>=0&&s.has("age"))value+=" · "+(s.optInt("age")<1?"just now":s.optInt("age")+"m ago");
-        if(!nearby&&trip!=null&&trip.optBoolean("live")&&trip.optBoolean("batteryKnown")&&Double.isFinite(s.optDouble("arrival"))){
-            int arrival=(int)Math.floor(s.optDouble("arrival"));
+        if(!nearby&&AutoJourney.powered(trip)){
+            String warning=siteWarning(s,trip);
+            if(!warning.isEmpty())return warning+" · "+value;
+            double pct=siteArrival(s,trip);
+            if(!Double.isFinite(pct))return value;
+            int arrival=(int)Math.floor(pct);
             String range=arrival<0?"Out of range":arrival<trip.optDouble("reserve")?"Below reserve":arrival+"% on arrival";
             if(s.has("leg")&&s.has("target")){
                 if(Itinerary.noTopUp(s))range+=" · No charge needed";
@@ -188,6 +194,51 @@ final class AutoStops extends Screen {
         if(plan==null||!plan.optBoolean("active"))return null;
         JSONArray rows=plan.optJSONArray("rows");
         return rows==null?null:rows.optJSONObject(trip.optBoolean("chargingNow")?1:0);
+    }
+    private static boolean blocked(JSONObject stop){
+        return stop!=null&&(stop.optBoolean("full")||stop.optBoolean("tooFar")||
+                !stop.optBoolean("safe",true)||stop.optInt("free",-1)==0);
+    }
+    // Keep the actual stop available for plan edits, even when the driver
+    // cannot rely on an arrival prediction or a requested charge target.
+    static String planWarning(JSONObject trip){
+        if(!AutoJourney.powered(trip))return "";
+        String first=departure(trip);
+        if(!first.isEmpty())return first;
+        if(trip.optBoolean("mapsPending"))return "Route changed";
+        if((trip.optBoolean("external")||trip.optBoolean("maps"))&&
+                (!trip.optBoolean("external")||!trip.optBoolean("legShared")))return "No shared stop";
+        JSONObject plan=trip.optJSONObject("plan");
+        if(plan!=null&&(!plan.optBoolean("possible")||blocked(next(trip))))return "Check charge plan";
+        return "";
+    }
+    private static String siteWarning(JSONObject site,JSONObject trip){
+        if(!site.has("leg"))return "";
+        String warning=planWarning(trip);
+        return !warning.isEmpty()?warning:blocked(site)?"Check charge plan":"";
+    }
+    // While waiting for charge, alternatives must use the actual battery
+    // level, not the energy the current plan expects us to add here.
+    private static boolean directOnly(JSONObject site,JSONObject trip){
+        return !site.has("leg")&&!departure(trip).isEmpty();
+    }
+    private static double siteArrival(JSONObject site,JSONObject trip){
+        return site.optDouble(directOnly(site,trip)?"directPct":"arrival");
+    }
+    // 'chargingNow' means that we are at a planned charger. The first
+    // row's target is not energy in the pack. Never report the onward
+    // arrival until the measured level covers that planned departure.
+    static String departure(JSONObject s){
+        if(!AutoJourney.powered(s)||!s.optBoolean("chargingNow")||s.optBoolean("review")||
+           s.optBoolean("mapsPending"))return "";
+        JSONObject plan=s.optJSONObject("plan");
+        JSONArray rows=plan==null?null:plan.optJSONArray("rows");
+        JSONObject here=rows==null?null:rows.optJSONObject(0);
+        int target=here==null?0:here.optInt("target");
+        double soc=s.optDouble("soc");
+        if(here==null||!plan.optBoolean("active")||!plan.optBoolean("possible")||
+           here.optBoolean("tooFar")||target<1||target>100||!(soc>=0&&soc<=100))return "Check charge plan";
+        return soc<target?"Charge to "+target+"% first":"";
     }
     static String proposal(JSONObject trip){
         JSONObject plan=trip==null?null:trip.optJSONObject("plan");
@@ -253,9 +304,10 @@ final class AutoStops extends Screen {
                 .setTitle(heading).setHeaderAction(Action.BACK).build();
             boolean planned=site.has("leg")&&trip.optJSONObject("plan")!=null&&trip.optJSONObject("plan").optBoolean("active");
             String match=proposal(trip);
-            boolean ready=trip.optBoolean("live")&&trip.optBoolean("batteryKnown");
+            String warning=siteWarning(site,trip);
+            boolean ready=AutoJourney.powered(trip)&&warning.isEmpty();
             boolean eligible=fits(site,trip);
-            double arrival=ready?site.optDouble("arrival"):Double.NaN;
+            double arrival=ready?siteArrival(site,trip):Double.NaN;
             int target=site.optInt("target",-1);
             boolean topping=site.has("leg")&&arrival>=0&&target>arrival&&target<=100&&!Itinerary.noTopUp(site)&&!site.optBoolean("tooFar");
             Pane.Builder b=new Pane.Builder();
@@ -263,14 +315,15 @@ final class AutoStops extends Screen {
             b.addRow(AutoHome.row("CCS charging"+(power.isEmpty()?"":"  ·  "+power),notes(site,null,true),null));
             String distance=AutoJourney.distance(trip,site.optDouble("distance"));
             if(site.optInt("detourMinutes")>0)distance+="  ·  +"+site.optInt("detourMinutes")+" min detour";
-            String energy=arrival<0?"Out of range":!Double.isFinite(arrival)?"No verified charge level":
+            String energy=!warning.isEmpty()?warning:arrival<0?"Out of range":!Double.isFinite(arrival)?"No verified charge level":
                 (int)Math.floor(arrival)+"% on arrival"+(arrival<trip.optDouble("reserve")?"  ·  Below reserve":"");
             if(topping)energy+="  →  "+target+"% target";
             b.addRow(AutoHome.row("Route  ·  "+distance,energy,null));
             String plan=planned?"On your route":site.has("leg")?"Suggested stop":"Charge plan";
             String timing=site.has("leg")&&ready&&Itinerary.noTopUp(site)?"No charge needed":
                 site.optInt("minutes")>0&&ready?site.optInt("minutes")+" min charging":"Duration after routing";
-            if(!planned&&!eligible){
+            if(!warning.isEmpty())timing="Review charging stops";
+            else if(!planned&&!eligible){
                 timing=site.optInt("free",-1)==0?"Choose another site":!ready?"Route without an energy estimate":
                     trip.optBoolean("routeReview")?"Confirm the route first":trip.optBoolean("loadingTerrain")?"Checking elevation":"Check reserve and availability";
             }else if(!planned&&site.has("leg")&&match.contains("|")){

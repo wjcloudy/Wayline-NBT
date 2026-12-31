@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 bash tools/sdk.sh
-manager=107cb9595957fd72d36453b900face69227aedc1
+manager=8bb8696bb7091321833f838ab0c44be06bc669d2
 if [ ! -d deps/manager ]; then
   git init -q deps/manager
   git -C deps/manager remote add origin https://github.com/NBTFoundry/manager.git

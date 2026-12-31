@@ -16,7 +16,9 @@
 
 Android Auto draws [media playback](https://developer.android.com/training/cars/media) from an audio app. Its [supported categories](https://developer.android.com/training/cars/apps/library/set-up-project) do not give a navigation service an arbitrary second panel alongside a different navigator. Wayline does not publish fake track metadata, take audio focus for a battery gauge, read notifications or draw over projection. Music keeps its controls.
 
-Google describes [widgets on cars](https://developer.android.com/design/ui/mobile/guides/widgets/adapt) as a rollout. Android Auto 18.2.664664 on the test Pixel did not appear as a bound widget host. That observation alone cannot establish availability on other phones. The phone widget's compact and wide layouts were rendered in Android tests. No widget beside Google Maps was demonstrated.
+Google describes [widgets on cars](https://developer.android.com/design/ui/mobile/guides/widgets/adapt) as a rollout. Its [18.3 beta announcement](https://www.reddit.com/r/AndroidAuto/comments/1yih9wb/the_new_android_auto_experience_is_heading_to/) put rotary-only displays in a later group. Google [clarified](https://www.reddit.com/r/Android/comments/1yihjbj/the_new_android_auto_experience_is_heading_to/) that the previewed widgets were absent from that beta. Android Auto 18.2.664664 on the test Pixel did not appear as a bound widget host. No widget beside Google Maps has been demonstrated on the i3. The [map and widget tests](AndroidAuto.md#map-and-battery-widget) exercise separate components.
+
+When you select Wayline for navigation, the blue map, arrival panel and green MAX speed estimate all belong to Wayline. If Android Auto shrinks the map, Wayline arranges those elements inside its remaining space. Opening Google Maps hands the map area to Google. A media card does not grant Wayline the same space.
 
 ## Hand over a stop from Wayline
 

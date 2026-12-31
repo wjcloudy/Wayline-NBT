@@ -3,6 +3,16 @@
 
 namespace wayline {
 namespace atlas {
+// Use the same calendar checks as Android's MapRegion.validDate, including
+// for packages copied directly into Manager Files.
+inline bool validDate(unsigned date){
+    if(date<20200101||date>21001231)return false;
+    const unsigned year=date/10000,month=date/100%100,day=date%100;
+    if(!month||month>12||!day)return false;
+    static const unsigned days[]={31,28,31,30,31,30,31,31,30,31,30,31};
+    const bool leap=!(year%4)&&((year%100)||!(year%400));
+    return day<=days[month-1]+unsigned(month==2&&leap);
+}
 // Stable on-disk spatial frames in whole degrees, not political boundaries.
 // Do not change an origin once files exist. A wide extract can be split into
 // smaller packs sharing the same frame. Keep MapRegion.java in sync.

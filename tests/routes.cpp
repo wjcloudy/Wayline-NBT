@@ -103,6 +103,35 @@ int main(){
     Estimate stranded;
     stranded.calculate(book,200,history,5.,70.,5.,12);
     assert(std::isnan(stranded.arrival)&&stranded.surplus<0);
+    assert(!stranded.dwell&&!stranded.topUp);
+    // A new prediction replaces all of the previous route's sections,
+    // stops and energy, even when position drops out between samples.
+    stranded.calculate(book,300,history,5.,70.,74.,12);
+    assert(stranded.n==estimate.n&&stranded.draw==estimate.draw&&stranded.dwell==19);
+    assert(stranded.arrival==estimate.arrival&&stranded.stops==1&&stranded.topUp);
+    stranded.calculate(book,8200,history,5.,70.,74.,12);
+    assert(!stranded.valid&&!stranded.n&&!stranded.first&&!stranded.dwell&&std::isnan(stranded.arrival));
+    // Reaching the planned target clears the wait immediately, even while
+    // the charger is still within the map's 30 m departure allowance.
+    auto& feed=book.feeds[book.feedFront];
+    Station& stop=feed.stops[feed.stops[0].planned()?0:1];
+    book.progress=stop.at;
+    Estimate visit;
+    visit.calculate(book,300,history,5.,0.,79.,12);
+    assert(visit.topUp&&visit.dwell==19);
+    const double withWait=visit.minutes;
+    visit.calculate(book,300,history,5.,0.,80.,12);
+    assert(visit.first==&stop&&!visit.topUp&&!visit.dwell&&fabs(withWait-visit.minutes-19)<1e-6);
+    visit.calculate(book,300,history,5.,0.,NAN,12);
+    assert(!visit.hasPower&&visit.dwell==19);
+    stop.target=0;
+    visit.calculate(book,300,history,5.,0.,80.,12);
+    assert(!visit.topUp&&visit.dwell==19);
+    stop.target=80;
+    book.progress+=30;
+    visit.calculate(book,300,history,5.,10.,81.,12);
+    assert(visit.first==&stop&&!visit.topUp&&!visit.dwell);
+    book.progress=0;
     for(int i=0;i<4;i++){history.bins[4][i].add(100,25);history.bins[2][i].add(100,33);}
     Estimate winter;winter.calculate(book,300,history,5.,70.,74.,12);
     assert(!winter.adjusted&&winter.draw==estimate.draw&&winter.arrival==estimate.arrival);

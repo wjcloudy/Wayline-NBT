@@ -126,10 +126,17 @@ final class WidgetPanel {
             double distance=stop==null?trip.optDouble("miles"):stop.optDouble("distance");
             double safe=new AutoRange(trip).safe();
             boolean available=Double.isFinite(safe);
+            SpeedLimits.Sign cap=AutoRange.sharedMax(trip,now,System.currentTimeMillis());
+            double goal=stop==null?trip.optDouble("destinationReserve",reserve):reserve;
             fields(stop==null?"To go":"To stop",miles(distance),stop==null?"Arrival":"At stop",
-                    fmt(Math.floor(arrival),"~%.0f%%"),available?"To reserve":"Reserve",
-                    available?miles(safe):reserve>=0&&reserve<=100?fmt(reserve,"%.0f%%"):NA,
-                    arrival<reserve?AMBER:MINT);
+                    fmt(Math.floor(arrival),"~%.0f%%"),cap!=null?"MAX":available?"To reserve":"Reserve",
+                    cap!=null?cap.value+" "+cap.unit:available?miles(safe):reserve>=0&&reserve<=100?fmt(reserve,"%.0f%%"):NA,
+                    arrival<goal?AMBER:MINT);
+            if(cap!=null){
+                rv.setContentDescription(R.id.right_label,"Estimated range maximum");
+                rv.setTextColor(R.id.right_label,MINT);
+                rv.setTextColor(R.id.right_value,MINT);
+            }
         }else if(wide){
             fields("Cell avg",cells(),"Cell delta",spread(),"Pack",voltage(),BLUE);
         }else if(voltsShown){
@@ -141,6 +148,11 @@ final class WidgetPanel {
         }
     }
     private RemoteViews bind(){
+        rv.setContentDescription(R.id.right_label,null);
+        // A host may reapply to the existing view. Reset the previous
+        // speed advice colour before drawing range or charging statistics.
+        rv.setTextColor(R.id.right_value,WHITE);
+        rv.setTextColor(R.id.right_label,AutoStyle.SUB);
         boolean demo=context.getPackageName().equals("dev.wayline.dhu");
         String range=h==null?(HeadUnitFeed.enabled(context)?"Car Wi-Fi":"Link off"):
                 Double.isFinite(h.rangeKm)?"BMW "+miles(h.rangeKm/Guide.KM):"BMW —";
@@ -175,6 +187,7 @@ final class WidgetPanel {
                 rv.setContentDescription(R.id.energy_trace,graph.period()+", "+graph.peak());
             }
             if(!known)hint=h.source=='C'?"Verify CDS on phone":"Waiting for battery";
+            else if(!charge&&!AutoStops.departure(trip).isEmpty())hint=AutoStops.departure(trip);
             else if(!charge&&other&&!shared)hint=AutoCockpit.Snapshot.routeStatus(trip);
             else if(!charge&&trip!=null&&!trip.optBoolean("vehicleOnly")&&!shared&&trip.has("plan"))hint="Check charge plan";
         }

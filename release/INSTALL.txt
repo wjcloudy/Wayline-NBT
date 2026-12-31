@@ -1,15 +1,15 @@
-Wayline 0.5.13   /   BMW i3 NBT EVO   /   Android 0.86
+Wayline 0.5.14   /   BMW i3 NBT EVO   /   Android 0.87
 Beta software for NBT Manager. Install and use at your own risk.
 Test while parked. No firmware is included.
 
 If NBT Manager is installed
 1. On the parked i3 open Media/Radio > App Manager. Check that the Manager
-   accepts bridge 1.26. Version 0.57.4 accepted the package in local tests.
+   accepts bridge 1.26. Versions 0.60.6 and 0.57.4 passed local checks.
    Version 0.43.0 cannot grant it. Never override a refusal.
 2. Use the paired NBT Manager phone app. More > Downloads > Add file,
-   select wayline-0.5.13.nbt, check version and permissions and install.
+   select wayline-0.5.14.nbt, check version and permissions and install.
    This is one signed package including the optional background service.
-   The version sequence is 24. The private signing key stays off the phone.
+   The version sequence is 25. The private signing key stays off the phone.
 3. A new developer key, if needed, is added under Car > Developer keys.
    Only import wayline-public.pem. Compare both devices with the expected
    fingerprint aac9 9184 8083 eb97. Stop on a mismatch.
@@ -57,7 +57,7 @@ Accepted native routes use English cues while Wayline is in front. Test
 volume and the radio or Bluetooth mix before use. No phone update needed.
 
 Optional phone and navigation
-Install phone/Wayline-Auto-0.86.apk. Keep the NBT Manager app paired.
+Install phone/Wayline-Auto-0.87.apk. Keep the NBT Manager app paired.
 Wayline needs a separate pairing. On iDrive open NBT Manager > Settings
 > Pair a phone. On Android tap Pair Wayline. Choose Scan car QR code
 on Android 10+ or join the Wi-Fi manually. Tap Request code. Match all six digits. Accept on iDrive
@@ -111,8 +111,8 @@ navigation. If Manager declines the package, check bridge 1.26 and
 permissions. Do not change the car firmware for a phone or desktop test.
 
 SHA-256
-dd40250392d54e9d5f3124c22d61c4896e62cd0dffe9c2d402acbb9b4aef334d  wayline-0.5.13.nbt
-a6fa45e2776ebef7359a642dc372f262c12ad30a4dee6a1fc979a69e6c6af112  phone/Wayline-Auto-0.86.apk
+806dd07ecbe102315eaa63f67a6eccf031424f74ad3dd3f0b69d04af5f828ed7  wayline-0.5.14.nbt
+858e4cc55a8e1ea2ca7966d0fafaac28009c4e048b39640f8f6403b1c08e0875  phone/Wayline-Auto-0.87.apk
 aac991848083eb978e957c8964a44aea0a13569039e07f48cea303796c622595  NBT public key DER
 54565e4171bea0d565a6395970ce6091d4d59f00dcd5174b0ebfb29fa4305f63  wayline-public.pem
 89639c41120d62e0e0d8032ea7447d2df67fd09f45881ea8c6832623762a1de1  Wayline-UK-20261227-r2.zip

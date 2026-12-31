@@ -60,7 +60,8 @@ public class Drive extends Service implements LocationListener {
         if(!freshFix)return;
         out.put("speedUntil",System.currentTimeMillis()+4000-age);
         boolean mapsOverlay=overlay.visible(external,Main.inFront);
-        if(!showLimits || ((google || external) && !mapsOverlay) || waitingAtCharger || missed!=0 ||
+        boolean shared=showLimits&&legShared()&&(EnergyWidget.bound(this)||NbtLink.enabled(this));
+        if(!showLimits || ((google || external) && !mapsOverlay&&!shared) || waitingAtCharger || missed!=0 ||
            editing || reviewing || !speedFix.hasAccuracy() || speedFix.getAccuracy()<=0 ||
            road.guide.onTransport(progress) || speedFix.getAccuracy()>20 || road.miles-progress<.025)return;
         if(!loadingLimits && now()>=retryLimits &&
@@ -2000,8 +2001,11 @@ public class Drive extends Service implements LocationListener {
                 }
                 double remaining=arrival*energy.full()/100;
                 double[] terrain=g.terrain(progress,road.miles);
-                int ceiling=g.ceiling(progress,waypoint==null?road.miles:Math.max(progress,waypoint.plannedAt),energy.capacity*(energy.soc-(waypoint==null?energy.destination():energy.reserve))/100,energy.capacity*(100-(waypoint==null?energy.destination():energy.reserve))/100,modelFactor,inFrance);
-                if(ceiling>0 && inFrance!=metric)ceiling=(int)Math.floor(ceiling*(metric?Guide.KM:1/Guide.KM));
+                boolean localMetric=out.has("speedLimit")?"km/h".equals(out.optString("limitUnit")):inFrance;
+                int ceiling=trip.ceiling(waypoint,localMetric);
+                // Never round the mapped MAX through two unit conversions.
+                if(out.has("speedLimit"))out.put("roadCeiling",ceiling);
+                if(ceiling>0 && localMetric!=metric)ceiling=(int)Math.floor(ceiling*(metric?Guide.KM:1/Guide.KM));
                 out.put("pace",(int)Math.round(cruise/(metric?1:Guide.KM)));
                 out.put("arrival",arrival).put("ceiling",ceiling).put("terrain",g.heights!=null)
                     .put("ascent",Math.round(terrain[0])).put("descent",Math.round(terrain[1])).put("use",draw);
@@ -2152,7 +2156,7 @@ public class Drive extends Service implements LocationListener {
             }
             snapshot=updates.publish(out,shape,log);
             AutoService.changed(this,out);
-            EnergyWidget.updateAll(this,false);
+            EnergyWidget.updateAll(this,false,out);
             if(!autoSimulation)NbtLink.update(this,out);
             checkpoint();
             if(overlay.visible(external,Main.inFront))card=Companion.overlay(out,appearance,card);

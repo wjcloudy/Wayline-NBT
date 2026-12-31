@@ -75,6 +75,25 @@ const out=path.join(__dirname,'../app/build/auto-checks');
       assert(await p.locator('#preferences').evaluate(el=>el.scrollWidth<=el.clientWidth+1),id+' overflow at '+width);
       await p.click('#prefBack');
     }
+    // Back cancels the draft. An invalid number must not trap the user
+    // in Settings or leak to a different page on its next Save.
+    await p.click('[data-pref="carOptions"]');
+    const original=await p.inputValue('#reserve');
+    await p.fill('#reserve','4');
+    await p.click('#prefBack');
+    await p.click('[data-pref="carOptions"]');
+    assert.equal(await p.inputValue('#reserve'),original);
+    await p.fill('#reserve','999');
+    await p.evaluate(()=>back());
+    assert.equal(await p.isVisible('#prefIndex'),true);
+    assert.equal(await p.inputValue('#reserve'),original);
+    await p.click('[data-pref="navPrefs"]');
+    assert.match(await p.innerText('#navPrefs'),/stays on your phone.*Android Auto decides/);
+    await p.selectOption('#unit','km');
+    await p.click('#overlayChoice');
+    await p.click('#prefBack');
+    assert.equal(await p.inputValue('#unit'),'auto');
+    assert.equal(await p.evaluate(()=>wantCard),false);
     await p.click('#prefSave');
     await p.evaluate(()=>showDestinations([
       {name:'Oxford Parkway, Oxfordshire',lat:51.8,lon:-1.28},{name:'Oxford station, Oxford',lat:51.75,lon:-1.27}]));

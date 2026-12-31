@@ -68,7 +68,7 @@ public:
         uint8_t head[20];
         bool ok=readExact(file,head,sizeof head)&&!memcmp(head,"WLPOST01",8);
         unsigned n=ok?le32(head+12):0;
-        ok=ok&&n&&n<=2500000&&le32(head+8)>=20200101&&le32(head+8)<=21001231;
+        ok=ok&&n&&n<=2500000&&atlas::validDate(le32(head+8));
         unsigned total=ok?(n+Rows-1)/Rows:0,bytes=total*Entry;
         uint8_t* dirBytes=ok?static_cast<uint8_t*>(malloc(bytes)):nullptr;
         ok=dirBytes&&readExact(file,dirBytes,bytes)&&crc(dirBytes,bytes)==le32(head+16)&&

@@ -150,7 +150,9 @@ final class NbtProtocol {
         return request("/v1/companion",content(ascii("wayline\n")),true,200);
     }
     void controlEvent(String value)throws Exception{
-        if(!value.matches("[0-9a-f]{16}[0-5][0-3]"))throw new IllegalArgumentException();
+        // Match NbtRequest.event and Receipt in src/handset.hpp. Modes 4–6
+        // advertise navigation without music or with incident reports.
+        if(value==null||!value.matches("[0-9a-f]{16}[0-5][0-6]"))throw new IllegalArgumentException();
         confirm(request("/v1/companion/event",content(ascii("wayline\tdesk\t"+value+"\n")),true,200));
     }
     void musicEvent(String id,String value)throws Exception{
