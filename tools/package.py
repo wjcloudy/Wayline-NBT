@@ -72,7 +72,7 @@ files = [Path(s) for s in (
     "android-auto/app/src/main/res/drawable-nodpi/i3_studio.png", "android-auto/app/src/main/assets/wayline-night.png", "android-auto/README.md", "android-auto/NETWORKS.md", "release/drive.png", "release/cabin.png",
     f"release/notes/{version}.md", "maps/README.md", "maps/catalogue.txt", "docs/CockpitPlan.md",
     "assets/i3.wl3", "assets/i3s.wl3", "build/resources/i3.wl3", "build/resources/i3s.wl3",
-    "assets/english.wlvoice", "assets/instruments.wli", "build/resources/english.wlvoice",
+    "assets/english.wlvoice", "assets/instruments.wli", "assets/type.wli", "build/resources/english.wlvoice",
     "build/resources/Runtime-NOTICE.txt", "build/resources/Map-NOTICE.txt", "build/resources/Wayline-NOTICE.txt", "build/resources/MPL-2.0.txt",
     "build/resources/NBTFoundry-NOTICE.txt", "build/resources/Lato.txt",
     "build/resources/Tabler-LICENSE.txt", "build/resources/Readings-NOTICE.txt",

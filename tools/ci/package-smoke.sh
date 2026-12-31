@@ -7,6 +7,7 @@ trap 'rm -rf -- "$scratch"' EXIT
 umask 077
 openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out "$scratch/test.key" 2>/dev/null
 openssl pkey -in "$scratch/test.key" -pubout -out "$scratch/public.pem"
+sha256sum build/wayline.so build/resources/wayline.bin
 ver=$(awk '/^VER :=/{print $3}' Makefile)
 seq=$(awk '/^SEQ :=/{print $3}' Makefile)
 python3 deps/manager/tools/package.py @release/package.args --key "$scratch/test.key" \

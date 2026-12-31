@@ -1,5 +1,5 @@
 """Pack the 1440 × 540 dashboard layers and a bounded native font atlas."""
-from PIL import Image, ImageDraw
+from PIL import Image
 import math, json
 import numpy as np
 from pathlib import Path
@@ -91,23 +91,14 @@ with open('build/atlas.h','w') as h, open('build/resources/wayline.bin','wb') as
     print('static const int mark_offset=%d;'%out.tell(),file=h)
     out.write(marks)
     print('struct Glyph {int pos,x,y,w,h,advance;};\nstatic const Glyph glyphs[][96]={',file=h)
-    fonts=[(16,'Regular'),(20,'Regular'),(23,'Regular'),(24,'Semibold'),
-           (26,'Regular'),(28,'Bold'),(30,'Semibold'),(34,'Semibold'),
-           (40,'Regular'),(79,'Medium'),(100,'Medium'),(132,'Medium'),
-           (18,'Semibold'),(43,'Semibold'),(53,'Semibold'),(62,'Medium')]
-    for size,weight in fonts:
-        f=glass.face(size,weight)
+    for row in glass.faces(Path('assets/type.wli').read_bytes()):
         print('{',file=h)
-        for ch in [chr(c) for c in range(32,127)]+['°']:
-            if size>=79 and ch not in '0123456789.-:':
+        for item in row:
+            if item is None:
                 print('{},',file=h)
                 continue
-            if ch=="~":ch="©"
-            x,y,r,b=f.getbbox(ch,anchor='ls')
-            glyph=Image.new('L',(r-x,b-y))
-            ImageDraw.Draw(glyph).text((-x,-y),ch,font=f,fill=255,anchor='ls')
-            advance=round(f.getlength(ch))-(3 if size>=79 else 0)
-            print('{%d,%d,%d,%d,%d,%d},'%(out.tell(),x,y,r-x,b-y,advance),file=h)
-            out.write(glyph.tobytes())
+            metrics, pixels=item
+            print('{%d,%d,%d,%d,%d,%d},'%(out.tell(),*metrics),file=h)
+            out.write(pixels)
         print('},',file=h)
     print('};\nstatic const int asset_size=%d;'%out.tell(),file=h)

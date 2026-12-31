@@ -33,6 +33,12 @@ python3 -B tools/guide.py
 python3 -B tools/guide.py --check
 ```
 
+## Native text and reproducibility
+
+The ARM module contains the size and position of every letter in `wayline.bin`. Build both from the same source. Different Linux font renderers can measure a letter a pixel apart and move every later offset. Ordinary builds read the reviewed Lato masks and measurements in `assets/type.wli`. They do not rasterise fonts. The NBT workflow prints SHA-256 for the module and its screen data together.
+
+To change the text sizes or type, review the font licence before changing `tools/glass.py`. The original masks use Lato 2.015 from Ubuntu, Pillow 12.1.1 and FreeType 2.14.2. For a comparison, run `python3 -B tools/glass.py build/type.wli` with `fonts-lato` installed and compare the result to the committed asset. After a deliberate replacement, review the new fingerprint, rebuild the module and screen data, run `python3 -B tests/glyphs.py` and inspect the simulator captures.
+
 ## Hosted checks
 
 Pushes and pull requests use the small test maps in the checkout. Four Android tests that need the complete national and regional downloads are skipped. The job summary reports how many tests ran.

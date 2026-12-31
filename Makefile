@@ -9,7 +9,7 @@ all: $(APP)
 $(CORE):
 	$(MAKE) -s -C $(SDK) $@
 MARKERS := assets/i3-markers.zip assets/i3s-markers.zip
-build/atlas.h build/resources/wayline.bin build/m40.wlmap &: tools/assets.py tools/glass.py assets/instruments.wli assets/example.js assets/base.png assets/road.png assets/i3-side.png assets/symbols.png assets/i3-front.png assets/i3-top.png $(MARKERS)
+build/atlas.h build/resources/wayline.bin build/m40.wlmap &: tools/assets.py tools/glass.py assets/type.wli assets/instruments.wli assets/example.js assets/base.png assets/road.png assets/i3-side.png assets/symbols.png assets/i3-front.png assets/i3-top.png $(MARKERS)
 	mkdir -p build/resources
 	$(ASSET_PY) tools/assets.py
 STUDIO := build/resources/i3.wl3 build/resources/i3s.wl3 build/resources/cabin.wl3 build/resources/cabins.wl3 build/resources/i3-NOTICE.txt build/resources/english.wlvoice build/resources/Tabler-LICENSE.txt build/resources/Readings-NOTICE.txt \
@@ -61,6 +61,7 @@ test-roads: $(APP) build/probe test-offline
 	$(HOST_PY) tests/offline_ui.py
 test-core: $(HOST_TESTS) build/state-test test-offline
 	mkdir -p build/test-files-profile build/test-postcodes build/test-settings
+	python3 -B tests/glyphs.py
 	python3 -B tests/regions.py
 	./build/state-test
 	./build/model-test
