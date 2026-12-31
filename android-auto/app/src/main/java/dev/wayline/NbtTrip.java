@@ -73,13 +73,14 @@ final class NbtTrip {
                     t.type.equals("depart")||t.at>=road.miles)continue;
             if(++n>=MAX_TURNS)throw new IllegalArgumentException();
             turns.i32(metres(t.at));turns.i32(Math.min(total,(int)Math.ceil(60*road.guide.eta(t.at,cruise))));
-            turns.u8(action(t));
+            // Keep legacy UK packets byte-compatible. Bit 7 marks right-hand traffic.
+            turns.u8(action(t)|("right".equals(t.drivingSide)?128:0));
             turns.u8(Math.max(0,Math.min(255,t.roundExit)));
             String directive=t.direction==null?"Continue":t.direction.split(" onto ",2)[0];
             if(t.exit!=null&&!t.exit.isEmpty()&&!directive.contains(t.exit))directive+="  "+t.exit;
             turns.text(directive,56);turns.text(t.road,28);turns.text(t.sign,44);
         }
-        turns.i32(length);turns.i32(0);turns.u8(9);turns.u8(0);
+        turns.i32(length);turns.i32(0);turns.u8(9|(!steps.isEmpty()&&"right".equals(steps.get(steps.size()-1).drivingSide)?128:0));turns.u8(0);
         turns.text("Arrive at destination",56);turns.text(roadName(name),28);turns.text("",44);
         Bytes b=new Bytes();
         b.i32(points);b.u16(n+1);b.u16(road.guide.junctions.size());b.i32(length);b.i32(total);
@@ -95,7 +96,7 @@ final class NbtTrip {
         for(Guide.LaneGroup group:road.guide.junctions){
             int mask=0;
             for(int j=0;j<group.valid.length();j++)if(group.valid.charAt(j)=='1')mask|=1<<j;
-            b.i32(metres(group.at));b.u8(group.arrows.length);b.u8(mask);
+            b.i32(metres(group.at));b.u8(group.arrows.length|(group.rightTraffic?128:0));b.u8(mask);
             for(int indications:group.arrows)b.u8(indications);
         }
         return b.packet("WLROUTE1",id,utc,1024*1024);

@@ -5,7 +5,6 @@ import android.app.*;
 import android.content.*;
 import android.content.pm.PackageManager;
 import android.graphics.*;
-import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.*;
 import android.provider.Settings;
@@ -15,44 +14,55 @@ import java.text.DateFormat;
 import java.util.Date;
 
 /** Device-local setup. Opening this page alone never pairs or sends any data. */
-public final class NbtScreen extends Activity {
-    private static final int EXPORT=761,IMPORT=762,LOCAL=763;
-    private static final int WHITE=AutoStyle.TEXT,BLUE=AutoStyle.ACCENT,DIM=AutoStyle.SUB;
+public final class NbtScreen extends PhonePage {
+    private static final int EXPORT=761;
+    private enum Section { HUB, PAIR, CONNECTION, READINGS, PHONE_TRIP, CAR_TRIP, MUSIC }
+    private Section section;
+    private boolean paired,fromMaps,binding;
     private final Handler ui=new Handler(Looper.getMainLooper());
-    private TextView state,heading,details;
-    private TextView controlsInfo,relayInfo,packInfo,musicInfo;
-    private Button cds,music,access,dashboard,face;
-    private TextView dashboardInfo;
-    private LinearLayout audio;
-    private PackPlot plot;
-    private Button relay,controls,previews,connect,check,send,save,upload,forget;
-    private Switch sync;
-    private RadioGroup network;
     private final int directId=View.generateViewId(),hotspotId=View.generateViewId();
-    private boolean binding;
+    private RadioGroup network;
+    private TextView networkHelp;
+    private boolean manualNetwork;
+    private LinearLayout step,choices,widget;
+    private TextView state,details,code,reading,readHint,tripHint,navHint,songHint,musicInfo,controlsInfo,dashboardInfo;
+    private PhoneReadings data;
+    private boolean metric;
+    private Button relay,cds,connect,check,forget,controls,previews,dashboard,face,music,access,send,save;
+    private Switch sync;
     private final Runnable tick=new Runnable(){
         public void run(){refresh();NbtControls.poll(NbtScreen.this);ui.postDelayed(this,700);}
     };
-    private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
-    private LinearLayout box(){
-        LinearLayout v=new LinearLayout(this);v.setOrientation(LinearLayout.VERTICAL);return v;
+    static Intent pairing(Context c){
+        return new Intent(c,NbtScreen.class).putExtra("fromMaps",true);
     }
-    private TextView label(LinearLayout into,String title,int sp,int color,int top){
-        TextView v=new TextView(this);v.setText(title);v.setTextSize(sp);v.setTextColor(color);
-        v.setPadding(0,dp(top),0,dp(4));v.setLineSpacing(dp(2),1);into.addView(v);return v;
+    static Intent phoneTrip(Context c){
+        return new Intent(c,NbtScreen.class).putExtra("page",Section.PHONE_TRIP.name()).putExtra("direct",true);
     }
-    private Button action(LinearLayout into,String title,boolean primary,Runnable task){
-        Button b=new Button(this);b.setText(title);b.setAllCaps(false);b.setTextSize(16);
-        b.setTextColor(primary?0xff001831:WHITE);b.setMinHeight(dp(50));
-        GradientDrawable tint=new GradientDrawable();tint.setColor(primary?BLUE:AutoStyle.CONTROL);
-        tint.setCornerRadius(dp(26));b.setBackground(new android.graphics.drawable.RippleDrawable(
-            android.content.res.ColorStateList.valueOf(0x3544bfff),tint,null));
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(10);
-        b.setOnClickListener(v->task.run());into.addView(b,p);return b;
+    private void open(Section target){startActivity(new Intent(this,NbtScreen.class).putExtra("page",target.name()));}
+    private void openMaps(){startActivity(new Intent(this,OfflineMaps.class).putExtra("fromCar",true));}
+    private void requestNetwork(int id){
+        requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},id);
     }
-    private void explain(String title,String message,String yes,Runnable run){
-        new AlertDialog.Builder(this).setTitle(title).setMessage(message).setNegativeButton("Cancel",null)
-            .setPositiveButton(yes,(d,id)->run.run()).show();
+    @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){
+        super.onRequestPermissionsResult(request,permissions,results);
+        boolean precise=checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED;
+        boolean notifications=Build.VERSION.SDK_INT<33||
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED;
+        boolean location=request==111||request==113||request==115;
+        if(results.length==0||!(location?precise:notifications)){
+            explain(location?"Car network unavailable":"Notifications are off",location?
+                "Allow precise location while using Wayline so Android can identify your car’s Wi-Fi.":
+                "Allow notifications so you can stop the link without opening the app.",
+                "App settings",()->startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:"+getPackageName()))));
+            return;
+        }
+        // Re-open the consent dialog. Permission alone never starts a session.
+        if(request==111&&section==Section.PAIR&&!NbtLink.pending())pair();
+        if((request==113||request==114)&&section==Section.READINGS&&!NbtDashboard.running())widgetLink();
+        if((request==115||request==116)&&section==Section.CAR_TRIP&&!NbtNavigation.running())navigationLink();
+        if(request==112&&section==Section.MUSIC&&!NbtMusic.running())musicLink();
     }
     private void chooseFace(){
         new AlertDialog.Builder(this).setTitle("Widget battery display")
@@ -68,7 +78,7 @@ public final class NbtScreen extends Activity {
     private void navigationLink(){
         if(NbtNavigation.running()){NbtNavigation.stop();refresh();return;}
         if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED){
-            requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},115);
+            requestNetwork(115);
             return;
         }
         if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
@@ -82,19 +92,19 @@ public final class NbtScreen extends Activity {
             return;
         }
         boolean traffic=TrafficKey.saved(this);
-        String info="Start while parked on trusted car Wi-Fi. The local link is unencrypted. Other paired Manager phones can read requests. Android needs precise location permission to identify the Wi-Fi. The car supplies GPS. Android searches for places. Public OSRM receives the start and destination. The car keeps the latest preview and up to five search results.\n\nChoose a charger for immediate guidance, or another place for a preview. You can lock the phone. Stop here or in the notification.";
-        if(traffic)info+="\n\nWith traffic, iDrive shares progress rounded to 100 m on the paired link. This phone checks TomTom for incidents ahead about every four minutes, using your saved key and shared request allowance. Requires Wayline NBT 0.5.7 or newer.";
+        String info="The car provides GPS and displays directions. This phone uses mobile data for searches and sends the start and destination to the public OSRM route service. The car keeps the last route preview and up to five matches.\n\nUse your own car Wi-Fi. The local connection is unencrypted and other paired Manager phones can read requests. Android needs precise location to recognise the network. You can lock this phone and stop from the notification.";
+        if(traffic)info+="\n\nWith traffic, iDrive shares progress rounded to 100 m. This phone checks TomTom about every four minutes using your saved key and request allowance. Requires Wayline NBT 0.5.7 or later.";
         else info+="\n\nFor optional incident updates, first save a TomTom key in Traffic & data.";
         AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle("Navigate from iDrive?")
             .setMessage(info).setNegativeButton("Cancel",null)
-            .setPositiveButton(traffic?"Route only":"Start navigation",(box,which)->{NbtNavigation.start(this);refresh();});
+            .setPositiveButton(traffic?"Route only":"Start link",(box,which)->{NbtNavigation.start(this);refresh();});
         if(traffic)dialog.setNeutralButton("With traffic",(box,which)->{NbtNavigation.start(this,true);refresh();});
         dialog.show();
     }
     private void widgetLink(){
         if(NbtDashboard.running()){NbtDashboard.stop();refresh();return;}
         if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED){
-            requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},113);
+            requestNetwork(113);
             return;
         }
         if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
@@ -137,184 +147,292 @@ public final class NbtScreen extends Activity {
     private void pair(){
         if(NbtLink.pending()){NbtLink.confirm(getApplicationContext());return;}
         if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED){
-            requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},111);
+            requestNetwork(111);
             return;
         }
         String host=network.getCheckedRadioButtonId()==hotspotId?NbtLink.HOTSPOT:NbtLink.DIRECT;
-        explain("Pair Wayline Auto?",
-            "While parked, open Pair a phone in NBT Manager. Wayline will create its own signing key and use one phone slot. Compare the six digits before confirming on the car. Only pair on your own car Wi-Fi.",
-            "Request code",()->NbtLink.pair(getApplicationContext(),host));
+        explain("Request a pairing code?",
+            "This uses one phone slot in NBT Manager. Compare the six digits on both screens before confirming on iDrive. Pair only on your own car Wi-Fi.",
+            "Request code",()->{NbtLink.pair(getApplicationContext(),host);refresh();});
     }
     @Override public void onCreate(Bundle saved){
         super.onCreate(saved);
-        ScrollView scroll=new ScrollView(this);
-        scroll.setBackgroundColor(AutoStyle.BASE);
-        LinearLayout col=box();col.setPadding(dp(22),dp(14),dp(22),dp(26));
-        scroll.addView(col,new ScrollView.LayoutParams(-1,-2));
-        scroll.setOnApplyWindowInsetsListener((v,ins)->{
-            v.setPadding(ins.getSystemWindowInsetLeft(),ins.getSystemWindowInsetTop(),
-                ins.getSystemWindowInsetRight(),ins.getSystemWindowInsetBottom());return ins;
-        });
-        TextView back=label(col,"‹   Wayline settings",16,BLUE,0);
-        back.setMinHeight(dp(44));back.setGravity(Gravity.CENTER_VERTICAL);back.setOnClickListener(v->finish());
-        label(col,"BMW iDrive",32,WHITE,3);
-        label(col,"NBT EVO   /   Wayline 0.5.7   /   Parked setup",14,BLUE,0);
-        LinearLayout panel=box();panel.setPadding(dp(16),dp(14),dp(16),dp(14));
-        GradientDrawable bg=new GradientDrawable();bg.setColor(AutoStyle.SURFACE);
-        bg.setCornerRadius(dp(22));panel.setBackground(bg);
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(18);col.addView(panel,p);
-        heading=label(panel,"",19,WHITE,0);
-        state=label(panel,"",16,BLUE,3);state.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        details=label(panel,"",14,DIM,2);
-        LinearLayout instruments=box();col.addView(instruments);
-        relayInfo=label(instruments,"",15,BLUE,12);
-        plot=new PackPlot(this);
-        LinearLayout.LayoutParams plotBounds=new LinearLayout.LayoutParams(-1,dp(182));
-        plotBounds.topMargin=dp(10);instruments.addView(plot,plotBounds);
-        label(col,"Car connection",21,WHITE,20);
-        label(col,"Use the same car Wi-Fi as wireless Android Auto. Open App Manager for pairing. Wayline signs requests. The local HTTP link is unencrypted.",15,DIM,2);
-        action(col,"Wi-Fi settings",false,()->startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS)));
-        network=new RadioGroup(this);col.addView(network);
+        fromMaps=getIntent().getBooleanExtra("fromMaps",false);
+        paired=NbtLink.paired(this);
+        String target=getIntent().getStringExtra("page");
+        section=target==null?Section.HUB:Section.valueOf(target);
+        if(!paired&&section!=Section.PHONE_TRIP)section=Section.PAIR;
+        else if(fromMaps&&paired){finish();return;}
+        String back=section==Section.HUB?"Trip planner":getIntent().getBooleanExtra("direct",false)?"Trip":"Car link";
+        switch(section){
+            case PAIR: connection(saved);break;
+            case CONNECTION: manage();break;
+            case HUB: home();break;
+            case READINGS: readings(back);break;
+            case PHONE_TRIP: trip(back);break;
+            case CAR_TRIP: navigation(back);break;
+            case MUSIC: music(back);break;
+        }
+    }
+    @Override protected void onSaveInstanceState(Bundle b){
+        if(network!=null&&manualNetwork)b.putBoolean("hotspot",network.getCheckedRadioButtonId()==hotspotId);
+        super.onSaveInstanceState(b);
+    }
+    private void connection(Bundle saved){
+        page("Pair Wayline",fromMaps?"Offline maps":"Wayline");
+        note(root,"Wayline needs its own pairing, even if you already use the NBT Manager app. Keep that pairing too.");
+        step=card(CAR,"1   On iDrive");
+        note(step,"Park, then open NBT Manager → Settings → Pair a phone. Leave that screen open.");
+        choices=card(LINK,"2   On this phone");
+        networkHelp=note(choices,"");
+        network=new RadioGroup(this);add(choices,network,5);
         for(int i=0;i<2;i++){
             RadioButton b=new RadioButton(this);b.setId(i==0?directId:hotspotId);b.setTextColor(WHITE);b.setTextSize(16);
-            b.setText(i==0?"Wi-Fi Direct":"Car hotspot · wireless Android Auto");b.setMinHeight(dp(48));network.addView(b);
+            b.setTypeface(getResources().getFont(R.font.lato_regular));
+            b.setButtonTintList(android.content.res.ColorStateList.valueOf(BLUE));
+            b.setText(i==0?"Wi-Fi Direct":"Car hotspot (wireless Android Auto)");
+            b.setMinHeight(dp(48));network.addView(b);
         }
-        network.check(directId);
-        connect=action(col,"Pair with iDrive",true,this::pair);
-        check=action(col,"Check Files access",false,()->NbtLink.test(getApplicationContext()));
-        sync=new Switch(this);sync.setText(R.string.nbt_transfer);sync.setTextColor(WHITE);sync.setTextSize(17);
-        sync.setMinHeight(dp(60));col.addView(sync);
-        sync.setOnCheckedChangeListener((b,value)->{
-            if(binding)return;
-            if(!value){NbtLink.enable(this,false);return;}
-            binding=true;sync.setChecked(false);binding=false;
-            explain("Share active trips?",
-                "Share the destination, route, progress, energy settings, traffic and charger reports with this car whenever phone guidance is active. Up to three routes remain in Wayline Files until replaced or removed. No VIN, traffic API key or trip log is sent.",
-                "Enable transfer",()->{NbtLink.enable(this,true);refresh();});
+        manualNetwork=saved!=null&&saved.containsKey("hotspot");
+        network.check(manualNetwork&&saved.getBoolean("hotspot")?hotspotId:directId);
+        network.setOnCheckedChangeListener((group,id)->{
+            if(!binding){manualNetwork=true;updateNetworkHint();}
         });
-        label(col,"Routes from the iDrive knob",19,WHITE,14);
-        label(col,"Keep mobile data on for directions. On iDrive, press a charger to navigate or choose a place to preview.",15,DIM,4);
-        previews=action(col,"Start iDrive navigation",true,this::navigationLink);
-        controls=action(col,"Phone review and music",false,()->{
-            if(NbtControls.enabled()){NbtControls.stop();refresh();return;}
-            explain("Review on this phone instead?",
-                "Only on trusted car Wi-Fi. This link uses cleartext. While this page is open, iDrive can search via Android’s geocoder and send a place here for review. Up to five results remain in Wayline Files. Use Start iDrive navigation for charger guidance. Previous, play, pause and next can control the active player during this session and an active phone trip. A separate YouTube Music link takes priority.",
-                "Allow this session",()->{NbtControls.start(this);refresh();});
-        });
-        controlsInfo=label(col,"",14,DIM,4);
-        audio=box();col.addView(audio);
-        label(audio,"YouTube Music",21,WHITE,16);
-        label(audio,"Optional track details and dial controls while your phone plays over Bluetooth. Start music on the phone first.",15,DIM,3);
-        music=action(audio,"Set up track details",false,this::musicLink);
-        musicInfo=label(audio,"",14,DIM,4);
-        access=action(audio,"Manage media access",false,()->NbtMusic.settings(this));
-        label(col,"i3 readings",21,WHITE,16);
-        label(col,"On iDrive, turn on Car readings and Send car data in Wayline settings. The phone reads the battery and tyres through NBT Manager.",15,DIM,3);
-        relay=action(col,"Read from iDrive",true,()->{
+        action(choices,"Wi-Fi settings",false,()->startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS)));
+        LinearLayout panel=card(LINK,"3   Match the codes");
+        code=label(panel,"",34,WHITE,4);code.setLetterSpacing(.12f);code.setGravity(Gravity.CENTER_HORIZONTAL);
+        state=updates(panel);
+        connect=action(panel,"Request code",true,this::pair);
+        forget=action(panel,"Cancel pairing",false,this::forget);
+        note(root,"Android needs precise location to identify the Wi-Fi. Use your own car network. The local connection is unencrypted.");
+        if(!fromMaps){
+            link(MAP,"Offline maps","Download to the phone or save for USB",this::openMaps);
+            link(TRIP,"Save a trip","Export an active phone route as a ZIP",()->open(Section.PHONE_TRIP));
+        }
+    }
+    private void updateNetworkHint(){
+        String suggestion=NbtWifi.suggestion(this);
+        if(suggestion.isEmpty()){
+            text(networkHelp,"Connect to the car’s Wi-Fi, then select the network you joined.");
+            return;
+        }
+        boolean direct=NbtLink.DIRECT.equals(suggestion);
+        if(!manualNetwork){
+            binding=true;network.check(direct?directId:hotspotId);binding=false;
+        }
+        String name=direct?"Wi-Fi Direct":"the car hotspot";
+        text(networkHelp,"This Wi-Fi looks like "+name+". Check that it’s your car.");
+    }
+    private void forget(){
+        boolean cancel=NbtLink.pending();
+        explain(cancel?"Cancel pairing?":"Forget this car?",cancel?"Cancel the request on iDrive too.":
+            "This stops sharing and removes the phone’s key. Remove Wayline Auto and any saved routes separately in NBT Manager.",
+            cancel?"Cancel pairing":"Forget",()->{NbtLink.forget(getApplicationContext());refresh();});
+    }
+    private void manage(){
+        page("Car connection","Car link");
+        LinearLayout box=card(LINK,"Paired with iDrive");
+        note(box,networkTitle()+". Pairing is saved even when you leave the car.");
+        note(box,"Join the car’s network before checking file access. This sends a request to NBT Manager.");
+        check=action(box,"Check file access",true,()->{NbtLink.test(getApplicationContext());refresh();});
+        state=updates(box);
+        action(box,"Wi-Fi settings",false,()->startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS)));
+        details=note(root,"");
+        forget=action(root,"Forget this car",false,this::forget);forget.setTextColor(AMBER);
+    }
+    private String networkTitle(){
+        return NbtLink.DIRECT.equals(NbtLink.prefs(this).getString("host",""))?"Wi-Fi Direct":"Car hotspot";
+    }
+    private void home(){
+        page("Car link","Wayline");metric=PhoneReadings.metric(this);
+        LinearLayout summary=card(CAR,"BMW iDrive");
+        reading=label(summary,"",20,WHITE);strong(reading);
+        note(summary,"Paired via "+networkTitle()+". Turn on each feature separately.");
+        readHint=link(WAVE,"Car readings","",()->open(Section.READINGS));
+        tripHint=link(TRIP,"Send trip","",()->open(Section.PHONE_TRIP));
+        navHint=link(NAV,"Navigate from iDrive","",()->open(Section.CAR_TRIP));
+        link(MAP,"Offline maps","Update this phone or send files to the car",this::openMaps);
+        songHint=link(AUDIO,"YouTube Music","",()->open(Section.MUSIC));
+        link(LINK,"Car connection","Check file access or forget this car",()->open(Section.CONNECTION));
+    }
+    private void readings(String back){
+        page("Car readings",back);
+        LinearLayout box=card(CAR,"Battery and tyres");
+        reading=label(box,"",18,BLUE);
+        readHint=note(box,"");
+        data=new PhoneReadings(this);box.addView(data.content);
+        relay=action(box,"Read from iDrive",true,()->{
             if(HeadUnitFeed.enabled(this)){HeadUnitFeed.configure(this,false,false);refresh();return;}
-            explain("Use this car’s readings?",
-                "Use trusted car Wi-Fi only. Manager responses are unencrypted. Wayline reads charge, power, temperatures, range and tyres while the app or Android Auto session is open, or during a trip. No location is requested from iDrive. Revoke this here or stop sharing on iDrive.",
+            explain("Show car data on this phone?",
+                "Use your own car Wi-Fi. The connection is unencrypted. This phone reads charge, power, temperatures, range and tyres while Wayline or Android Auto is open, or during a trip. It does not request your location from the car. Turn this off here or stop sharing on iDrive.",
                 "Read from iDrive",()->{HeadUnitFeed.configure(this,true,false);refresh();});
         });
-        dashboard=action(col,"Keep battery widget live",false,this::widgetLink);
-        dashboardInfo=label(col,"",14,DIM,4);
-        face=action(col,faceLabel(),false,this::chooseFace);
-        cds=action(col,"Verify BMW CDS percentage",false,()->{
+        cds=action(box,"Check dashboard percentage",false,()->{
             if(HeadUnitFeed.verified(this)){HeadUnitFeed.configure(this,true,false);refresh();return;}
-            explain("Does this match the dashboard?",
-                "The BMW hybrid SOC channel may be missing or use a different scale on your firmware. Check several levels against your i3 first. The pack reading always takes priority.",
-                "I checked the percentage",()->{HeadUnitFeed.configure(this,true,true);refresh();});
+            explain("Does it match the dashboard?",
+                "Some cars report battery charge on a different scale. Compare several readings with the dashboard before using this backup value (CDS). Wayline always uses the battery controller when available.",
+                "Values match",()->{HeadUnitFeed.configure(this,true,true);refresh();});
         });
-        label(col,"Route and map",21,WHITE,12);
-        label(col,"Wait for a recent GPS fix on the phone route. Sending or saving a route shares the destination, route, energy settings and a snapshot of reports. Remove old files in NBT Manager.",15,DIM,2);
-        send=action(col,"Send current route",true,()->NbtLink.send(Drive.active));
-        save=action(col,"Save route ZIP",false,()->startActivityForResult(
+        widget=card(WAVE,"Battery widget");
+        dashboardInfo=note(widget,"");
+        dashboard=action(widget,"Keep widget live",false,this::widgetLink);
+        face=action(widget,faceLabel(),false,this::chooseFace);
+        note(root,"Android Auto decides whether a widget can sit beside navigation. Changing the widget here leaves the native iDrive display unchanged.");
+    }
+    private void trip(String back){
+        page(paired?"Send trip":"Save a trip",back);
+        LinearLayout box=card(PHONE,"Route from this phone");
+        tripHint=note(box,"");
+        if(paired){
+            send=action(box,"Send trip to iDrive",true,()->explain("Send the active route?",
+                "This shares your destination, route, energy settings and current reports with Wayline on iDrive. Use your own car Wi-Fi.",
+                "Send trip",()->{NbtLink.send(Drive.active);refresh();}));
+        }
+        save=action(box,"Save route ZIP",!paired,()->startActivityForResult(
             new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                 .setType("application/zip").putExtra(Intent.EXTRA_TITLE,"Wayline-route.zip"),EXPORT));
-        packInfo=label(col,"",14,DIM,12);
-        action(col,"Update Android Auto offline files",false,()->explain("Store a pack on this phone?",
-            "Choose the Wayline UK ZIP for detailed roads and charger updates, or a single uk.wlv, uk.wlc or gb.wlx file. This changes only Android Auto. The separate Send button updates iDrive.",
-            "Choose file",()->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),LOCAL)));
-        upload=action(col,"Send UK files to iDrive",false,()->explain("Update the car’s offline map?",
-            "Choose the UK ZIP for maps, chargers and postcodes, or a single file. For offline routing, send uk.wlg separately to NBT 0.5.7 or later. It adds about 905 MB. The phone verifies each file before sending. Keep this page open and the car powered while parked. NBT Manager can also import from USB.",
-            "Choose file",()->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),IMPORT)));
-        label(col,"Without a direct link, import the ZIP using Wayline’s Files page in NBT Manager. Traffic needs a configured provider. Verify any lane or charger information before relying on it.",14,DIM,13);
-        label(col,"© OpenStreetMap contributors · ODbL. Contains Ordnance Survey, Royal Mail and National Statistics data © Crown, Royal Mail and database rights 2026. GB postcodes are approximate.",14,DIM,8);
-        forget=action(col,"Forget this car",false,()->explain("Forget this car?",
-            "Stop transfers and delete this phone’s Wayline key. Remove Wayline Auto and any saved routes separately in NBT Manager.",
-            "Forget",()->NbtLink.forget(getApplicationContext())));
-        setContentView(scroll);
+        state=updates(box);
+        note(box,"The ZIP includes the destination, route, energy settings and reports. Import it in NBT Manager → Wayline → Files.");
+        if(!paired)return;
+        LinearLayout auto=card(TRIP,"Future trips");
+        sync=toggle(auto,"Send trips automatically");
+        note(auto,"Send each route when phone guidance starts and keep progress updated while connected. A preview stays on this phone.");
+        sync.setOnCheckedChangeListener((b,value)->{
+            if(binding)return;
+            if(!value){NbtLink.enable(this,false);refresh();return;}
+            binding=true;sync.setChecked(false);binding=false;
+            explain("Send active trips automatically?",
+                "Share your destination, route, progress, energy settings, traffic and charger reports over car Wi-Fi. The last three routes stay in Wayline Files. Your VIN, traffic key and trip log stay private.",
+                "Enable transfer",()->{NbtLink.enable(this,true);refresh();});
+        });
+    }
+    private void navigation(String back){
+        page("Navigate from iDrive",back);
+        LinearLayout box=card(NAV,"Use the iDrive controller");
+        note(box,"Start the link here. In Wayline on iDrive, select a charger for directions or choose a place to preview the route.");
+        note(box,"The car supplies GPS and shows the route. Keep mobile data on for searches, directions and optional traffic. You can lock this phone.");
+        previews=action(box,"Start iDrive navigation",true,this::navigationLink);
+        controlsInfo=updates(box);
+        choices=card(PHONE,"Review on the phone");
+        note(choices,"To check a place here first, allow phone review and leave this page open. Select the place on iDrive to send it here.");
+        controls=action(choices,"Allow phone review",false,()->{
+            if(NbtControls.enabled()){NbtControls.stop();refresh();return;}
+            explain("Review a place here?",
+                "On your own car Wi-Fi, iDrive can search through Android and send a place here. The connection is unencrypted. Wayline Files keeps up to five results. The dial can also play, pause or skip tracks during this session and an active phone trip. A separate YouTube Music link takes priority.",
+                "Allow this session",()->{NbtControls.start(this);refresh();});
+        });
+    }
+    private void music(String back){
+        page("YouTube Music",back);
+        LinearLayout car=card(AUDIO,"Audio through Bluetooth");
+        note(car,"Choose Bluetooth audio in BMW iDrive and start YouTube Music on your phone. The music plays through the car as usual.");
+        LinearLayout audio=card(PHONE,"Track details on iDrive");
+        note(audio,"To see titles and use the dial in Wayline, allow media access and start a link. Turn on Music in Wayline on iDrive.");
+        musicInfo=updates(audio);
+        music=action(audio,"Set up track details",true,this::musicLink);
+        access=action(audio,"Manage notification access",false,()->NbtMusic.settings(this));
+    }
+    private static String unit(double value,String pattern){
+        return HuReading.fmt(value,pattern);
+    }
+    private String charge(HuReading h,long now){
+        return unit(h.soc,"%.1f%%")+"  ·  "+PhoneReadings.range(h,metric)+"  ·  "+unit(h.outside,"%.1f °C");
+    }
+    private void refreshReadings(){
+        long now=SystemClock.elapsedRealtime();
+        boolean on=HeadUnitFeed.enabled(this),verified=HeadUnitFeed.verified(this);
+        HuReading h=on?HeadUnitFeed.current():null;
+        boolean live=h!=null&&h.level(now),backup=live&&h.source=='C';
+        text(reading,!on?"Readings are off":!live?HeadUnitFeed.status(this):
+            backup&&!verified?"Check the dashboard percentage":backup?"Live · Dashboard":"Live · Battery controller");
+        text(readHint,!live?"On iDrive, open Wayline → Settings. Turn on Car readings and Send car data. Connect this phone to the car’s Wi-Fi.":
+            backup&&!verified?"Compare this percentage with the dashboard before using it for trips.":"");
+        visible(readHint,readHint.length()>0);
+        data.show(h,now);
+        text(relay,on?"Stop reading iDrive":"Read from iDrive");
+        visible(cds,on&&(verified||backup));text(cds,verified?"Stop using backup percentage":"Check dashboard percentage");
+        boolean background=NbtDashboard.running();
+        visible(dashboard,on||background);enabled(dashboard,background||h!=null);
+        text(dashboard,background?"Stop background updates":"Keep widget live");
+        String message=NbtDashboard.label();
+        text(dashboardInfo,!on?"Enable car readings to keep the widget up to date.":!message.isEmpty()?message:
+            h==null?"Waiting for readings from iDrive.":"Keep readings available when another app, such as Google Maps, is open.");
     }
     private void refresh(){
-        packInfo.setText(AutoPack.status(this));
-        boolean paired=NbtLink.paired(this),busy=NbtLink.busy(),pending=NbtLink.pending();
+        boolean busy=NbtLink.busy(),pending=NbtLink.pending();
         if(busy)getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        heading.setText(paired?"Paired with iDrive":pending?"Pairing code":"No car paired");
-        String next=NbtLink.status();
-        if(!next.contentEquals(state.getText()))state.setText(next);
-        long last=NbtLink.lastSent();
-        details.setText(last>0?"Last file transfer  "+DateFormat.getTimeInstance().format(new Date(last)):
-            paired?(NbtLink.DIRECT.equals(NbtLink.prefs(this).getString("host",""))?"Wi-Fi Direct":"Car hotspot"):
-            "You can still save a route for import.");
-        network.setVisibility(paired||pending?View.GONE:View.VISIBLE);
-        connect.setVisibility(paired?View.GONE:View.VISIBLE);connect.setText(pending?"Check confirmation":"Pair with iDrive");
-        for(View v:new View[]{check,sync,send,upload})v.setVisibility(paired?View.VISIBLE:View.GONE);
-        forget.setVisibility(paired||pending?View.VISIBLE:View.GONE);
-        for(View v:new View[]{connect,check,send,upload,save,forget}){
-            v.setEnabled(!busy);v.setAlpha(busy?.5f:1f);
+        if(paired!=NbtLink.paired(this)){
+            if(fromMaps||section==Section.CONNECTION||section==Section.PHONE_TRIP){finish();return;}
+            recreate();return;
         }
-        relay.setVisibility(paired?View.VISIBLE:View.GONE);
-        relay.setText(HeadUnitFeed.enabled(this)?"Stop reading iDrive":"Read from iDrive");
-        relayInfo.setVisibility(paired?View.VISIBLE:View.GONE);
-        relayInfo.setText(HeadUnitFeed.details(this));
-        HuReading h=HeadUnitFeed.current();
-        plot.setVisibility(paired&&h!=null&&h.power(SystemClock.elapsedRealtime())&&HeadUnitFeed.history.size()>0?View.VISIBLE:View.GONE);
-        plot.invalidate();
-        boolean background=NbtDashboard.running();
-        dashboard.setVisibility(HeadUnitFeed.enabled(this)||background?View.VISIBLE:View.GONE);
-        dashboardInfo.setVisibility(dashboard.getVisibility());
-        dashboard.setEnabled(background||h!=null);
-        dashboard.setAlpha(dashboard.isEnabled()?1f:.5f);
-        dashboard.setText(background?"Stop background widget":"Keep battery widget live");
-        String hintWidget=NbtDashboard.label();
-        dashboardInfo.setText(!hintWidget.isEmpty()?hintWidget:h==null?"Waiting for iDrive readings.":
-                "Optional when using Maps. Android Auto controls whether a widget can appear beside navigation.");
-        boolean verified=HeadUnitFeed.verified(this);
-        cds.setVisibility(HeadUnitFeed.enabled(this)&&(verified||(h!=null&&h.source=='C'&&h.level(SystemClock.elapsedRealtime())))?View.VISIBLE:View.GONE);
-        cds.setText(verified?"Stop using CDS percentage":"Verify BMW CDS percentage");
-        boolean dial=NbtNavigation.running();
-        controls.setVisibility(paired&&!dial?View.VISIBLE:View.GONE);
-        controlsInfo.setVisibility(paired||dial?View.VISIBLE:View.GONE);
-        previews.setVisibility(paired||dial?View.VISIBLE:View.GONE);
-        previews.setEnabled(dial||(!busy&&Drive.active==null));
-        previews.setAlpha(previews.isEnabled()?1f:.5f);
-        previews.setText(dial?"Stop iDrive navigation":"Start iDrive navigation");
-        controls.setText(NbtControls.enabled()?"Stop phone controls":"Phone review and music");
-        controlsInfo.setText(!dial&&Drive.active!=null?"End phone guidance to start an iDrive route.":NbtControls.state());
-        boolean allowed=NbtMusic.granted(this),musicActive=NbtMusic.running();
-        audio.setVisibility(paired||allowed||musicActive?View.VISIBLE:View.GONE);
-        music.setVisibility(paired||musicActive?View.VISIBLE:View.GONE);
-        access.setVisibility(allowed?View.VISIBLE:View.GONE);
-        music.setEnabled(!busy||musicActive);
-        music.setText(musicActive?"Stop YouTube Music link":!allowed?"Set up track details":
-            NbtMusic.canShowStop(this)?"Link YouTube Music":"Enable Stop notification");
-        String hint=NbtMusic.label();
-        musicInfo.setText(!hint.isEmpty()?hint:allowed?"Access granted. Sharing stays off until you start the link.":
-            "No track details shared. Basic phone buttons work without media access.");
-        binding=true;sync.setChecked(NbtLink.enabled(this));binding=false;
+        switch(section){
+        case PAIR:
+            visible(step,!pending);visible(choices,!pending);
+            visible(code,pending);text(code,NbtLink.pairingCode());
+            String next=NbtLink.status();
+            text(state,pending?"If both codes match, confirm on iDrive. Then check confirmation here.":
+                next.equals("Ready to connect")?"Request a code and compare all six digits on both screens.":next);
+            text(connect,pending?"Check confirmation":"Request code");
+            visible(forget,pending);enabled(forget,!busy);enabled(connect,!busy);
+            break;
+        case CONNECTION:
+            text(state,"Ready to connect".equals(NbtLink.status())?"":NbtLink.status());
+            visible(state,state.length()>0);enabled(check,!busy);enabled(forget,!busy);
+            long time=NbtLink.lastSent();
+            text(details,time>0?"Last file transfer  "+DateFormat.getTimeInstance().format(new Date(time)):"");
+            visible(details,time>0);break;
+        case HUB:
+            HuReading h=HeadUnitFeed.enabled(this)?HeadUnitFeed.current():null;
+            long now=SystemClock.elapsedRealtime();
+            boolean live=HeadUnitFeed.usable(this,h,now);
+            text(reading,live?charge(h,now):HeadUnitFeed.enabled(this)?"Waiting for car readings":"Car readings are off");
+            reading.setTextColor(live?MINT:WHITE);
+            text(readHint,live?"Live · Battery, tyres and widget":HeadUnitFeed.enabled(this)?HeadUnitFeed.status(this):
+                "Show the battery and tyre pressures here");
+            text(tripHint,NbtLink.enabled(this)?"Automatic transfer on":"Send a phone route to the car or save a ZIP");
+            text(navHint,NbtNavigation.running()?"Link active · Use the dial in the car":NbtControls.enabled()?"Phone review on":"Use the car’s GPS and this phone’s internet");
+            text(songHint,NbtMusic.running()?"Track details linked":"Bluetooth audio and optional track details");
+            break;
+        case READINGS:refreshReadings();break;
+        case PHONE_TRIP:
+            boolean ready=NbtLink.routeReady(Drive.active);
+            text(tripHint,ready?"Active phone route ready.":Drive.active==null||Drive.active.reviewing?
+                "Start directions on this phone first. Then open Trip → Send to iDrive.":"Waiting for an active route and an accurate phone GPS fix.");
+            if(paired){enabled(send,!busy&&ready);binding=true;sync.setChecked(NbtLink.enabled(this));binding=false;}
+            enabled(save,!busy&&ready);
+            text(state,NbtLink.status());visible(state,!"Ready to connect".contentEquals(state.getText()));
+            break;
+        case CAR_TRIP:
+            boolean active=NbtNavigation.running();
+            text(previews,active?"Stop iDrive navigation":"Start iDrive navigation");
+            enabled(previews,active||(!busy&&Drive.active==null));
+            visible(choices,!active);enabled(controls,NbtControls.enabled()||!busy);
+            text(controls,NbtControls.enabled()?"Stop phone review":"Allow phone review");
+            text(controlsInfo,!active&&Drive.active!=null?"End the phone trip before starting iDrive navigation.":NbtControls.state());
+            break;
+        case MUSIC:
+            boolean allowed=NbtMusic.granted(this),playing=NbtMusic.running();
+            visible(access,allowed);enabled(music,!busy||playing);
+            text(music,playing?"Stop YouTube Music link":!allowed?"Set up track details":
+                NbtMusic.canShowStop(this)?"Link YouTube Music":"Enable Stop notification");
+            String hint=NbtMusic.label();
+            text(musicInfo,!hint.isEmpty()?hint:allowed?"Permission granted. Start the link to share track details.":"No track details shared.");
+            break;
+        }
     }
-    @Override protected void onResume(){super.onResume();HeadUnitFeed.watch(this,this);NbtControls.attach(this);tick.run();}
-    @Override protected void onPause(){HeadUnitFeed.leave(this);NbtControls.detach(this);ui.removeCallbacks(tick);super.onPause();}
+    @Override protected void onResume(){
+        super.onResume();if(isFinishing())return;
+        if(network!=null&&!NbtLink.pending())updateNetworkHint();
+        HeadUnitFeed.watch(this,this);NbtControls.attach(this);tick.run();
+    }
+    @Override protected void onPause(){
+        HeadUnitFeed.leave(this);NbtControls.detach(this);ui.removeCallbacks(tick);super.onPause();
+    }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
-        if(result!=RESULT_OK||data==null)return;
+        if(result!=RESULT_OK||data==null||request!=EXPORT)return;
         Uri uri=data.getData();
-        if(uri==null||!"content".equals(uri.getScheme()))return;
-        if(request==EXPORT)NbtLink.export(Drive.active,uri);
-        if(request==LOCAL)NbtLink.localPack(getApplicationContext(),uri);
-        if(request==IMPORT&&NbtLink.paired(this))NbtLink.pack(getApplicationContext(),uri);
+        if(uri!=null&&"content".equals(uri.getScheme()))NbtLink.export(Drive.active,uri);
     }
 }

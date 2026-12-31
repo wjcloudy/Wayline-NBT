@@ -130,14 +130,18 @@ final class NbtProtocol {
            !car[1].matches("(?:[0-9a-f]{2}:){5}[0-9a-f]{2}"))throw new Problem(-2);
         return car[1];
     }
-    void checkFiles()throws Exception{
-        String result=request("/v1/files/list",content(ascii("wayline\t\n")),true,200);
-        if(!result.startsWith("FILES\t")||!result.split("\n")[0].contains("wlr"))throw new Problem(-3);
+    NbtStorage storage()throws Exception{
+        return NbtStorage.read(after->request("/v1/files/list",content(ascii("wayline\t"+after+"\n")),true,200));
+    }
+    void checkFiles()throws Exception{storage();}
+    void removeMap(String name)throws Exception{
+        if(!NbtStorage.mapFile(name))throw new IllegalArgumentException();
+        confirm(request("/v1/files/remove",content(ascii("wayline\t"+name+"\n")),true,200));
     }
     void put(String name,byte[] data)throws Exception{put(name,content(data));}
     void put(String name,Content data)throws Exception{
         if(!name.matches("(?:route[0-2]|preview)\\.wlr|(?:updates|preview)\\.wlf|uk\\.wl[vcg]|gb\\.wlx|places\\.wlp")||data.length()<20||
-           data.length()>(name.equals("uk.wlg")?1536L:512L)*1024*1024||data.digest().length!=32)throw new IllegalArgumentException();
+           data.length()>(name.equals("uk.wlg")?1024L:512L)*1024*1024||data.digest().length!=32)throw new IllegalArgumentException();
         String header="wayline\t"+name+"\t"+data.length()+"\t"+hex(data.digest())+"\n";
         confirm(request("/v1/files/put",content(ascii(header)),true,200));
         confirm(request("/v1/files/data",data,true,200));

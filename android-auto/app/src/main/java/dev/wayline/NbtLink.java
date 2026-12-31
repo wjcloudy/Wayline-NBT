@@ -69,6 +69,7 @@ final class NbtLink {
     static boolean enabled(Context c){return paired(c)&&prefs(c).getBoolean("transfer",false);}
     static boolean busy(){return busy.get();}
     static boolean pending(){return !pin.isEmpty()&&SystemClock.elapsedRealtime()<pendingUntil;}
+    static String pairingCode(){return pending()?pin:"";}
     static String status(){
         if(pending())return "Compare "+pin+" on iDrive. Confirm there only if the numbers match, then tap Check confirmation.";
         if(!pin.isEmpty())return "Pairing expired. Open Pair a phone again.";
@@ -105,7 +106,7 @@ final class NbtLink {
         return connect(c,false,p.getString("host",""),p.getString("bssid",""));
     }
     interface Operation {void run()throws Exception;}
-    private static void task(String message,Operation op){
+    static void task(String message,Operation op){
         if(!busy.compareAndSet(false,true))return;
         if(message!=null)status=message;
         worker.execute(()->{
@@ -115,6 +116,7 @@ final class NbtLink {
         });
     }
     static String explain(Exception ex){
+        if(ex instanceof NbtStorage.Limit)return ex.getMessage();
         if(ex instanceof NbtProtocol.Problem){
             switch(((NbtProtocol.Problem)ex).code){
                 case -2:return "Pairing declined or identity mismatch. Cancel on iDrive.";
@@ -125,6 +127,7 @@ final class NbtLink {
                 case 403:return "Access refused. Check the pairing on iDrive.";
                 case 404:return "Install Wayline NBT and grant Files access.";
                 case 409:return "Manager busy. Retry after other transfers finish.";
+                case 507:return "Manager reports insufficient space on iDrive.";
                 case 413:return "Check file size and free space in NBT Manager.";
             }
         }
@@ -159,14 +162,15 @@ final class NbtLink {
     static void forget(Context app){
         if(busy())return;
         HeadUnitFeed.configure(app,false,false);NbtNavigation.stop();NbtControls.stop();NbtMusic.stop();enable(app,false);pin="";
-        prefs(app).edit().remove("host").remove("bssid").apply();
+        MapUpdater.disconnected();
+        prefs(app).edit().remove("host").remove("bssid").remove("map-sent").apply();
         task("Removing the local key…",()->{
             NbtWifi.release();store().deleteEntry(ALIAS);
             status="Link removed. Also remove Wayline Auto in NBT Manager.";
         });
     }
     static void test(Context app){
-        task("Checking access…",()->{connect(app).checkFiles();status="Connected to Wayline Files.";});
+        task("Checking access…",()->{status=MapUpdater.inspect(app).summary();});
     }
     private static byte[] feed(Drive d,RouteState r,JSONObject plan){
         long age=d.now()-d.trafficAt;
@@ -183,6 +187,7 @@ final class NbtLink {
         return d!=null&&!d.autoSimulation&&!d.closed&&d.road!=null&&d.road.guide!=null&&!d.stale&&!d.routing&&
              d.here!=null&&d.lastFix>0&&d.now()>=d.lastFix&&d.now()-d.lastFix<8000;
     }
+    static boolean routeReady(Drive d){return usable(d)&&!d.reviewing;}
     private static JSONObject plan(){
         try{return new JSONObject(Drive.snapshot).optJSONObject("plan");}
         catch(Exception ignored){return null;}
@@ -210,7 +215,7 @@ final class NbtLink {
         }
     }
     static void send(Drive d){
-        if(!usable(d)){status="Start a route and wait for an accurate GPS fix.";return;}
+        if(!routeReady(d)){status="Start a route and wait for an accurate GPS fix.";return;}
         try{publish(d,plan(),true,true);}catch(Exception e){status=explain(e);}
     }
     private static void publish(Drive d,JSONObject plan,boolean force,boolean ok){
@@ -265,7 +270,7 @@ final class NbtLink {
         });
     }
     static void export(Drive d,Uri uri){
-        if(!usable(d)){status="No current route to export.";return;}
+        if(!routeReady(d)){status="No current route to export.";return;}
         try{
             RouteState r=new RouteState(d);byte[] info=feed(d,r,plan());
             Context app=d.getApplicationContext();
@@ -285,12 +290,12 @@ final class NbtLink {
         task("Checking offline files…",()->{
             try{
                 NbtPack input=new NbtPack(()->app.getContentResolver().openInputStream(uri),
-                    (file,n,all)->status="Android Auto · "+file+" · "+(n*100/all)+"%");
+                    (file,n,all)->status="On phone · "+file+" · "+(n*100/all)+"%");
                 if(input.files.size()==1&&input.files.get(0).name.equals("uk.wlg")){
                     status="uk.wlg is for native iDrive. Use Send to iDrive.";return;
                 }
                 AutoPack.install(app,input);
-                status="Android Auto offline files updated.";
+                status="Phone and Android Auto updated. The map on iDrive is unchanged.";
             }catch(Exception bad){status="Update failed. Check the pack and available storage.";}
         });
     }
@@ -303,24 +308,16 @@ final class NbtLink {
                 pack=new NbtPack(()->app.getContentResolver().openInputStream(uri),
                     (file,n,all)->status=(sending[0]?"Sending ":"Checking ")+file+" · "+n*100/all+"%");
             }catch(IOException error){
-                status="Unable to validate the UK pack. Select the UK ZIP, uk.wlv, uk.wlc, gb.wlx or uk.wlg.";
+                status="Choose a valid regional map ZIP or a Wayline .wlv, .wlc, .wlx or .wlg file.";
                 return;
             }
             if(token!=change||!paired(app))return;
-            NbtProtocol client=connect(app);
-            client.checkFiles();
             sending[0]=true;
-            int sent=0;
-            for(NbtPack.Part file:pack.files){
-                if(token!=change)return;
-                try{client.put(file.name,file);}
-                catch(Exception failed){
-                    if(sent==0)throw failed;
-                    status=file.name+" failed. Retry the same pack to finish the update.";return;
-                }
-                sent++;
-            }
-            status=(sent==3?"UK map, chargers and GB postcodes":sent==2?"UK map and chargers":pack.files.get(0).name)+" stored. Wayline checks for changes every 15 seconds.";
+            NbtStorage result=MapUpdater.transfer(app,MapUpdater.cap(app),()->{
+                if(token!=change||!paired(app))throw new java.util.concurrent.CancellationException();
+            },pack);
+            status=pack.region().name+" · "+(pack.files.size()==1?pack.files.get(0).name:"Map and search")+
+                " stored. Allow 15 seconds to reload.\n"+result.summary();
         });
     }
 }

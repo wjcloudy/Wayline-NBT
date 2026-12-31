@@ -1,4 +1,6 @@
-SDK := $(abspath deps/sdk)
+# The community builder checks out the SDK next to this repository.
+SDK := $(abspath $(or $(NBT_SDK_DIR),deps/sdk))
+ASSET_PY ?= python3
 CORE := $(SDK)/build/lib/libnbt-sdk-host.a
 CXXFLAGS := -std=c++11 -Wall -Wextra -Werror -O2 -fno-rtti -fno-exceptions -Isrc -Ibuild -I$(SDK)/include
 APP := build/wayline
@@ -7,14 +9,16 @@ all: $(APP)
 $(CORE):
 	$(MAKE) -s -C $(SDK) $@
 MARKERS := assets/i3-markers.zip assets/i3s-markers.zip
-build/atlas.h build/resources/wayline.bin build/icon.png build/m40.wlmap &: tools/assets.py tools/glass.py assets/instruments.wli assets/example.js assets/base.png assets/road.png assets/i3-side.png assets/symbols.png assets/i3-front.png assets/i3-top.png $(MARKERS)
+build/atlas.h build/resources/wayline.bin build/m40.wlmap &: tools/assets.py tools/glass.py assets/instruments.wli assets/example.js assets/base.png assets/road.png assets/i3-side.png assets/symbols.png assets/i3-front.png assets/i3-top.png $(MARKERS)
 	mkdir -p build/resources
-	python3 tools/assets.py
-STUDIO := build/resources/i3.wl3 build/resources/i3s.wl3 build/resources/cabin.wl3 build/resources/cabins.wl3 build/resources/i3-NOTICE.txt build/resources/english.wlvoice build/resources/Tabler-LICENSE.txt build/resources/Readings-NOTICE.txt
+	$(ASSET_PY) tools/assets.py
+STUDIO := build/resources/i3.wl3 build/resources/i3s.wl3 build/resources/cabin.wl3 build/resources/cabins.wl3 build/resources/i3-NOTICE.txt build/resources/english.wlvoice build/resources/Tabler-LICENSE.txt build/resources/Readings-NOTICE.txt \
+          build/resources/Lato.txt build/resources/NBTFoundry-NOTICE.txt build/resources/MPL-2.0.txt \
+          build/resources/Map-NOTICE.txt build/resources/Wayline-NOTICE.txt
 $(STUDIO): build/resources/%: assets/%
 	mkdir -p build/resources
 	cp $< $@
-$(APP): build/m40.wlmap src/*.cpp src/*.hpp src/ui/*.inc build/atlas.h build/resources/wayline.bin build/icon.png $(CORE) | $(STUDIO)
+$(APP): build/m40.wlmap src/*.cpp src/*.hpp src/ui/*.inc build/atlas.h build/resources/wayline.bin $(CORE) | $(STUDIO)
 	$(CXX) $(CXXFLAGS) src/*.cpp $(SDK)/ui/frame.cpp $(SDK)/ui/gl_presenter.cpp $(CORE) -lX11 -lEGL -lGLESv2 -lm -ldl -lpthread -o $@
 build/playback: tests/playback.cpp $(APP) | $(STUDIO)
 	$(CXX) $(CXXFLAGS) $< $(filter-out src/main.cpp,$(wildcard src/*.cpp)) $(SDK)/ui/frame.cpp $(SDK)/ui/gl_presenter.cpp $(CORE) -lX11 -lEGL -lGLESv2 -lm -ldl -lpthread -o $@
@@ -39,6 +43,14 @@ build/probe: tests/route_probe.cpp src/router.cpp src/*.hpp
 build/endpoint-probe: tests/endpoint_probe.cpp src/router.cpp src/*.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
+build/regional/regions: tests/regions.cpp src/router.cpp src/*.hpp
+	mkdir -p build/regional
+	$(CXX) $(CXXFLAGS) $< src/router.cpp -o $@
+.PHONY: test-luxembourg
+LUX ?= build/regional/LU
+test-luxembourg: build/regional/regions
+	mkdir -p build/regional/test-lu
+	./build/regional/regions "$(LUX)/uk.wlg" build/regional/test-lu
 test-uk-chargers: build/endpoint-probe
 	python3 tests/uk_chargers.py
 test-offline: build/offline-test
@@ -49,6 +61,7 @@ test-roads: $(APP) build/probe test-offline
 	$(HOST_PY) tests/offline_ui.py
 test-core: $(HOST_TESTS) build/state-test test-offline
 	mkdir -p build/test-files-profile build/test-postcodes build/test-settings
+	python3 -B tests/regions.py
 	./build/state-test
 	./build/model-test
 	./build/telemetry-test $(REPLIES)
@@ -93,12 +106,16 @@ test-worker:
 	python3 tests/worker.py "$(JAVA)" "$(UK_ZIP)"
 
 MGR := $(abspath deps/manager)
-VER := 0.5.9
-SEQ := 20
+VER := 0.5.11
+SEQ := 22
 PACKAGE := release/wayline-$(VER).nbt
 NBT_MOD_ROOT := $(SDK)
 NBT_MOD_BUILD := $(SDK)/build
+ifeq ($(strip $(NBT_SDK_DIR)),)
+ifneq (,$(wildcard $(HOME)/.cache/wayline/nbt-toolchain-1.6.0/VERSION))
 NBT_TOOLCHAIN ?= $(HOME)/.cache/wayline/nbt-toolchain-1.6.0
+endif
+endif
 include $(SDK)/module/flags.mk
 # Only the runtime, input and GL are needed, no emulators or LVGL.
 NBT_MOD_SDK_LIBS := $(addprefix $(SDK)/build/lib/,libnbt-sdk-mod.a libnbt-module-gl.a)
@@ -114,7 +131,7 @@ build/evo/%.o: src/%.cpp src/*.hpp src/ui/*.inc build/atlas.h | arm-sdk
 build/evo/%.o: $(SDK)/ui/%.cpp | arm-sdk
 	mkdir -p build/evo
 	$(NBT_MOD_CXX) $(NBT_MOD_CXXFLAGS) $(CXXFLAGS) -c $< -o $@
-module: $(ARMOBJ) | $(STUDIO)
+module: $(ARMOBJ) build/resources/wayline.bin $(STUDIO)
 	$(call nbt_module_link,build/wayline.so,$(ARMOBJ),LicenseRef-Wayline AND MPL-2.0)
 package: module
 	@set -eu; tmp=$$(mktemp -d build/signed.XXXXXX); \

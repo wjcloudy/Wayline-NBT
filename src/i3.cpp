@@ -4,6 +4,26 @@
 namespace wayline {
 namespace vehicle3d {
 namespace {
+// Run lengths never allocate memory. Byte 128 followed by zero means
+// literal 128. A nonzero length means that many zeros plus two more.
+struct ZeroStream {
+    const uint8_t* p;
+    const uint8_t* end;
+    unsigned zeros;
+    explicit ZeroStream(const Buffer& b):p(b.p),end(b.p+b.left),zeros(0){}
+    unsigned next(){
+        if(zeros){--zeros;return 0;}
+        if(p==end)return 256;
+        unsigned v=*p++;
+        if(v!=128)return v;
+        if(p==end)return 256;
+        unsigned n=*p++;
+        if(!n)return 128;
+        zeros=n+1;
+        return 0;
+    }
+    bool finished()const{return p==end&&!zeros;}
+};
 inline float unit(float v){return v<=0?0:v>=1?1:v;}
 inline unsigned colour(const uint8_t* p){
     return unsigned(p[0])<<16|unsigned(p[1])<<8|p[2];
@@ -38,7 +58,7 @@ bool Model::open(const char* dir,bool asSport,bool cabin){
     if(f<0)return false;
     uint8_t header[16];
     bool good=readExact(f,header,sizeof header)&&!memcmp(header,interior?"WLC3":"WL3D",4)&&
-        le16(header+4)==1&&le16(header+6)==Width&&le16(header+8)==Height&&
+        le16(header+4)==2&&le16(header+6)==Width&&le16(header+8)==Height&&
         le16(header+10)==unsigned(entries)&&readExact(f,table,length)&&
         le32(header+12)==crc(table,length);
     unsigned end=sizeof header+length;
@@ -95,31 +115,41 @@ bool Model::Frame::decode(int index,const uint8_t* data,size_t n){
     if(!image)image=static_cast<unsigned*>(malloc(Width*Height*sizeof(unsigned)));
     if(!image)return false;
     memset(image,0,Width*Height*sizeof(unsigned));
-    unsigned palette[255]={0};
+    // The fixed part holds a palette per band and (start, width) per
+    // row. Check all stream boundaries before using a single index.
+    const size_t meta=254*3*((Height+31)/32)+4*Height;
+    const uint8_t* header=input.take(meta);
+    unsigned deltaSize=input.u32(),literals=input.u32();
+    if(!input.ok||literals>unsigned(Width*Height))return false;
+    const uint8_t* codes=input.take(deltaSize);
+    const uint8_t* rgb=input.take(3*literals);
+    if(!input.ok)return false;
+    Buffer rows(header,meta);
+    ZeroStream delta(Buffer(codes,deltaSize)),alpha(input);
+    unsigned palette[255]={0},i=0;
     for(int y=0;y<Height;y++){
         if(y%32==0){
-            const uint8_t* p=input.take(254*3);
+            const uint8_t* p=rows.take(254*3);
             if(!p)return false;
             for(int k=1;k<=254;k++,p+=3)palette[k]=colour(p)|0xff000000u;
         }
-        unsigned first=input.u16(),count=input.u16(),literals=input.u16();
-        if(!input.ok||first+count>Width||literals>count)return false;
-        const uint8_t* bytes=input.take(count);
-        const uint8_t* literal=input.take(literals*4);
-        if(!input.ok)return false;
+        unsigned first=rows.u16(),count=rows.u16();
+        if(!rows.ok||first+count>Width)return false;
         unsigned* out=image+y*Width+first;
         for(unsigned k=0;k<count;k++){
-            unsigned i=bytes[k];
-            if(i==255){
-                if(!literals)return false;
-                literals--;
-                out[k]=colour(literal)|(unsigned(literal[3])<<24);
-                literal+=4;
-            }else out[k]=palette[i];
+            const unsigned step=delta.next();
+            if(step>255)return false;
+            i=(i+step)&255;
+            if(i!=255){out[k]=palette[i];continue;}
+            if(!literals)return false;
+            const unsigned fade=alpha.next();
+            if(fade>255)return false;
+            const unsigned g=rgb[1],r=(rgb[0]+g)&255,b=(rgb[2]+g)&255;
+            out[k]=((255-fade)<<24)|(r<<16)|(g<<8)|b;
+            rgb+=3;--literals;
         }
-        if(literals)return false;
     }
-    if(!input.finished())return false;
+    if(literals||!rows.finished()||!delta.finished()||!alpha.finished())return false;
     id=index;
     return true;
 }
@@ -327,10 +357,11 @@ void Model::Frame::current(Ink& dst,int x,int y,double power,uint64_t ms)const{
     }
     dst.disc(x+a[10].x,y+a[10].y,3.5,0xd7fff9,206);
 }
-bool Model::cutaway(Ink& dst,int x,int y,float camera,double heat,const double* doors,
+bool Model::cutaway(Ink& dst,int x,int y,double heat,const double* doors,
                     bool showDoors,uint64_t tick){
-    if(fd<0||!interior||!std::isfinite(camera)||camera<0||camera>CabinFrames-1)return false;
-    const int index=int(lroundf(camera));
+    if(fd<0||!interior)return false;
+    // The cutaway contains just one overhead pair, unlit and heated.
+    const int index=0;
     const int level=(heat==1||heat==2||heat==3)?int(heat):0;
     if(!load(index,false))return false;
     Frame& base=layers[0];

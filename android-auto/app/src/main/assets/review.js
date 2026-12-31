@@ -223,7 +223,7 @@ function departureSteps(confirmed){
 }
 function departureDock(action,rows,s,firstLeg){
  const confirm=action==='confirm',busy=confirm&&!!confirmingStops;
- const label=busy?'Checking stops…':confirm?'Confirm '+countStops(rows.length):s.maps?'Open Google Maps':'Start Wayline navigation';
+ const label=busy?'Checking stops…':confirm?'Confirm '+countStops(rows.length):s.maps?'Open Google Maps':'Start on phone';
  let hint;
  if(busy)hint='Checking the route through your stops.';
  else if(rows[0]?.atStart)hint=confirm?'Confirm to include this charge and plan the drive from here.':
@@ -233,7 +233,7 @@ function departureDock(action,rows,s,firstLeg){
  else if(s.maps)hint=firstLeg?'Maps opens the first leg. Return here after charging.':'Check the route in Maps and tap Start if prompted.';
  else hint=rows.length?'Start directions to your first charger.':'Start directions to your destination.';
  return `<div class="startDock departureDock">
-   <div class="departureHint" role="status">${hint}</div>
+   <div class="departureHint" role="status">${hint}${confirm?'':tripTransferHint()}</div>
    <button class="primary" data-review="${action}" data-id="${escapeText(rows.map(r=>r.id).join('|'))}" ${busy?'disabled':''}>
    ${icon(confirm?'check':'nav',20)} ${label}</button></div>`;
 }
@@ -301,7 +301,7 @@ function drawReview(){
  const mapsLeg=s.maps&&(s.mapsNextOnly??(rows.length+(s.shuttle?1:0)>3));
  const selecting=choosingFirst&&!active;
  let text=possible&&first&&!selecting?departureSteps(active):'';
- text+=`<div class="reviewHero${s.roads?.length&&!s.firstId&&!locked?' compactRoute':''}"><div>${s.maps?'Google Maps':'Wayline'}${s.shuttle?(s.ukBound?' · Calais → Folkestone':' · Folkestone → Calais'):s.crossingMiles?' · Ferry / rail':''}</div>
+ text+=`<div class="reviewHero${s.roads?.length&&!s.firstId&&!locked?' compactRoute':''}"><div>Phone · ${s.maps?'Google Maps':'Wayline'}${s.shuttle?(s.ukBound?' · Calais → Folkestone':' · Folkestone → Calais'):s.crossingMiles?' · Ferry / rail':''}</div>
  <strong>${escapeText(s.name.split(',')[0])}</strong>
  <div>${s.valid?dist(s.miles)+' · '+duration(s.minutes+(possible?p.minutes+(p.detours||0):0))+(possible&&rows.length?' incl. charging':' route time'):escapeText(s.status||'Finding route…')}</div>
  ${ready?`<div class="reviewStats"><span>Start<b>${Math.floor(s.soc)}%</b></span><span>${s.destinationPct?'Dest. reserve':'Reserve'}<b>${arrivalLabel()}</b></span><span>Arrival<b>${possible?pct(p.finalPct):'—'}</b></span></div>`:''}</div>`;

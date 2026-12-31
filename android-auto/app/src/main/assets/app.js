@@ -1,7 +1,20 @@
 const $=s=>document.getElementById(s),phone=window.Phone;
 const escapeText=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+// Use the same packaged type and car artwork as the Android surfaces.
+const phoneAsset=(dir,file)=>location.pathname.startsWith('/android_asset/')
+ ?'file:///android_res/'+dir+'/'+file:'../res/'+(dir==='drawable'?'drawable-nodpi':dir)+'/'+file;
+if(window.FontFace){
+ for(const [name,weight] of [['regular','400'],['medium','500'],['semibold','600']]){
+   const url=phoneAsset('font','lato_'+name+'.ttf');
+   document.fonts.add(new FontFace('Wayline','url('+url+')',{weight,display:'swap'}));
+ }
+}
 const paths={
+  thermometer:'M10 13V5a3 3 0 0 1 6 0v8a5 5 0 1 1-6 0ZM13 9v9m-1-1a1 1 0 1 0 2 0 1 1 0 0 0-2 0M6 6h1m-1 4h1',
   star:'M11.1 3.2Q12 1.35 12.9 3.2L15.45 8.3 21.1 9.15Q23.1 9.45 21.65 10.86L17.55 14.85 18.5 20.45Q18.85 22.38 17.1 21.45L12 18.78 6.9 21.45Q5.15 22.38 5.5 20.45L6.45 14.85 2.35 10.86Q.9 9.45 2.9 9.15L8.55 8.3Z',
+  device:'M7 2.5h10q1.5 0 1.5 1.5v16q0 1.5-1.5 1.5H7q-1.5 0-1.5-1.5V4Q5.5 2.5 7 2.5M10 18.5h4',
+  monitor:'M4 5h16a2 2 0 0 1 2 2v10H2V7a2 2 0 0 1 2-2M7 20h10M8 13l2.5-3 3 2 3-4',
+  route:'M6 15V9a4 4 0 0 1 4-4h3m-1 5 5-5-5-4M6 15a3 3 0 1 0 .01 0',
   atlas:'M2.5 5.5 9 3l6 2.5L21.5 3v15.5L15 21l-6-2.5L2.5 21zM9 3v15.5M15 5.5V21',
   pin:'M12 22S4 15 4 10a8 8 0 1 1 16 0c0 5-8 12-8 12M15 10a3 3 0 1 0-6 0 3 3 0 0 0 6 0',
   search:'M16 16l5 5M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0',

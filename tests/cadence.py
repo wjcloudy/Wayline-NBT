@@ -64,8 +64,8 @@ class DelayedReply:
 def measure(together):
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
-        # Orbit has extra G, motor, wheel, charge and temperature demand.
-        prefs = b'WLC4' + bytes((12 << 4, 6, 2, 0, 3, 3))
+        # Road and Panorama request the same drive unit, tyres and cells.
+        prefs = b'WLC5' + bytes((0 if together else 16, 6, 2, 0, 3, 3))
         (root/'cockpit.bin').write_bytes(prefs + struct.pack('<I', zlib.crc32(prefs)))
         bus, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
         delayed = DelayedReply(bus, together)
@@ -107,14 +107,14 @@ def measure(together):
                     worker.join(2)
             assert not sim.errors, sim.errors
             assert delayed.probes >= 1
-            for did, period in [(0xdea7, 1), (0xdea6, 8), (0xddc0, 8), (0xddbc, 4),
+            for did, period in [(0xdea7, 1), (0xdea6, 8), (0xde8c, 10), (0xddc0, 8), (0xddbc, 4),
                                 (0xd111, 7)] + [(0xdc98+i, 30) for i in range(4)]:
                 times = delayed.received[did]
                 assert len(times) >= 2, (hex(did), len(times))
                 assert min(b-a for a, b in zip(times, times[1:])) >= period-.01, hex(did)
-            for did in (0xde8c, 0xde86, 0xd10d, 0xdcdd, 0x6335, 0xddbf):
+            for did in (0xde86, 0xd10d, 0xdcdd, 0x6335, 0xddbf):
                 assert not delayed.received[did], hex(did)
-            print('PASS Orbit with slow replies, per-signal clocks, all four tyres and unrelated reads absent')
+            print('PASS', 'Road' if together else 'Panorama', 'with slow replies, sensor clocks, all tyres and no unrelated reads')
 
 
 if __name__ == '__main__':

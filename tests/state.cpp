@@ -146,31 +146,60 @@ static void curveTests(){
 }
 static void instrumentTests(){
     s.demo=false;s.directory=s.controlsVisible=false;s.sessions.clear();s.prefs=Cockpit();
-    s.go(Drive);assert(s.panorama()&&!s.driveMap()&&s.driveView()==Cockpit::Horizon);
-    s.horizontal(1);assert(s.driveMap());
-    s.tilt(1);s.dial(2);s.horizontal(1);
-    assert(s.comparing()&&s.driveView()==Cockpit::Orbital&&!s.driveMap());s.back();
-    assert(s.driveMap()&&s.driveView()==Cockpit::Horizon);
-    s.back();assert(s.panorama());
-    for(int v=0;v<Cockpit::ViewCount;v++){
-        s.prefs.view=v;s.tilt(1);s.horizontal(1);s.press();
-        assert(s.driveMap()&&s.driveView()==v&&!s.comparing());
-        auto share=ReadingPlan::visible(s);
-        assert((share.feeds&ReadingPlan::Location)&&!share.rate);
-        Cockpit saved;
-        assert(saved.load(s.storage)&&saved.view==v&&saved.shared);
-        s.horizontal(-1);assert(!s.driveMap()&&s.page==Drive);
-        s.tilt(-1);assert(s.inShortcuts());s.back();assert(!s.inShortcuts());
+    s.narrow=false;s.layout=0;
+    s.go(Drive);assert(s.fullDrive()&&!s.panorama()&&!s.driveMap());
+    const unsigned sensors=ReadingPlan::Windings|ReadingPlan::Electronics|ReadingPlan::Rotation|
+                           ReadingPlan::Cells|ReadingPlan::Wheels|ReadingPlan::ChargeLevel;
+    for(bool narrow:{false,true}){
+        s.narrow=narrow;
+        for(bool wide:{false,true}){
+            s.tilt(1);assert(s.page==Options&&s.menu==InstrumentLayout&&!s.editing);
+            s.press();assert(s.editing);
+            s.dial(1);s.back();assert(!s.editing&&!s.prefs.wideInstruments);
+            s.press();s.dial(wide?-1:2);s.press();s.back();
+            assert(s.page==Drive&&s.panorama()==wide&&!s.driveMap());
+            auto p=ReadingPlan::visible(s);
+            assert(p.panels==(sensors|ReadingPlan::Cluster)&&!(p.feeds&ReadingPlan::AllInputs));
+            s.horizontal(1);assert(s.driveMap()&&!s.panorama());
+            p=ReadingPlan::visible(s);
+            assert(p.panels==(sensors|(narrow?unsigned(ReadingPlan::Cluster):0u)));
+            assert((p.feeds&ReadingPlan::Location)&&!(p.feeds&ReadingPlan::AllInputs)&&!p.rate);
+            Cockpit saved;
+            assert(saved.load(s.storage)&&saved.wideInstruments==wide&&saved.shared);
+            s.tilt(1);s.horizontal(1);s.dial(1);s.horizontal(-1);s.back();
+            assert(s.driveMap()&&s.prefs.wideInstruments==wide);
+            s.press();assert(s.tripView&&!s.driveMap()&&!s.panorama());
+            s.back();assert(s.driveMap());
+            if(narrow)s.horizontal(-1);else s.horizontal(1);
+            assert(s.page==Drive&&!s.driveMap()&&s.panorama()==wide);
+            assert(saved.load(s.storage)&&!saved.shared&&saved.wideInstruments==wide);
+            s.tilt(-1);assert(s.inShortcuts());s.back();assert(!s.inShortcuts());
+        }
+        s.prefs=Cockpit();
     }
-    s.prefs.view=Cockpit::Pulse;
-    auto p=ReadingPlan::visible(s);
-    assert(p.panels&ReadingPlan::Rotation);
-    assert(p.panels&ReadingPlan::Electronics);
-    assert(!(p.panels&ReadingPlan::Wheels));
-    s.horizontal(1);p=ReadingPlan::visible(s);assert(!(p.panels&ReadingPlan::Electronics));
-    s.menuButton();p=ReadingPlan::visible(s);
+    s.menuButton();auto p=ReadingPlan::visible(s);
     assert(!p.rate&&p.panels==ReadingPlan::ChargeLevel);
-    puts("PASS all 16 layouts, full and shared, preview, save, cancel, shortcuts and data demands");
+    puts("PASS Road and Panorama, map, split, trip, cancel, save, shortcuts and sensor demand");
+
+    // Exercise every former high nibble, including 1, which was not A4.
+    for(unsigned old=0;old<16;old++){
+        uint8_t b[14]={'W','L','C','4',uint8_t(old*16+15),6,2,39,5,2};
+        uint32_t sum=crc(b,10);memcpy(b+10,&sum,4);
+        assert(storeFile(s.storage,"cockpit.bin",b,sizeof b));
+        Cockpit migrated;assert(migrated.load(s.storage));
+        assert(!migrated.wideInstruments&&migrated.shared&&migrated.sport&&migrated.speech);
+        assert(!migrated.autoViews&&!migrated.music&&migrated.start==6&&migrated.rate==2);
+        assert(migrated.tariff==39&&migrated.focus==1&&migrated.markers==2);
+        assert(!migrated.ember&&!migrated.rings);
+        migrated.ember=(old&1)!=0;migrated.rings=(old&2)!=0;
+        migrated.wideInstruments=true;assert(migrated.save(s.storage));
+        Cockpit verify;assert(verify.load(s.storage)&&verify.wideInstruments&&verify.shared&&verify.speech);
+        assert(verify.ember==migrated.ember&&verify.rings==migrated.rings&&verify.markers==2);
+        b[3]='5';b[4]=32;sum=crc(b,10);memcpy(b+10,&sum,4);
+        assert(storeFile(s.storage,"cockpit.bin",b,sizeof b));
+        assert(!verify.load(s.storage)&&verify.wideInstruments);
+    }
+    puts("PASS WLC4 layouts, WLC5 theme and ring round trips and reserved bit refusal");
 }
 static void radioTests(){
     Radio r;uint8_t buffer[512]={};

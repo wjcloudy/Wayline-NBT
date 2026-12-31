@@ -32,20 +32,53 @@ document.addEventListener('click',e=>{
 });
 function stopDiscovery(){monitor=null}
 function scanStatus(){}
+function tripTransferHint(){
+ if(!phone?.carPaired?.())return ' Pair Wayline separately, even if the NBT Manager app is already paired.';
+ return phone.sendsTrips?.()?' Routes go to iDrive automatically when GPS is ready.':
+   ' Start a trip, then tap Trip → Send to iDrive.';
+}
 function checkParkedCharge(){
  const label=$('carFeed');
  if(!label)return;
- const summary=phone?.huSummary?.()||'';
- label.textContent=phone?.huStatus?.()||'BMW iDrive';
- const note=$('carReading');
- if(note){
-   note.textContent=summary||'Enable Send car data in Wayline on iDrive for battery estimates. Directions work while you wait.';
-   note.classList.toggle('hasBattery',!!summary);
+ const paired=!!phone?.carPaired?.();
+ const on=paired&&!!phone?.carReadings?.();
+ let car=null;
+ if(on){
+   try{car=JSON.parse(phone.huDashboard?.()||'null')}catch{}
+   if(!Number.isFinite(car?.soc)||car.soc<0||car.soc>100)car=null;
  }
+ const set=(id,value)=>{const el=$(id);if(el.textContent!==value)el.textContent=value};
+ set('carFeed',car?'Live':on?'Waiting':paired?'Paired':'Not paired');
+ label.classList.toggle('live',!!car);
+ $('pairNote').hidden=paired;
+ set('linkLabel',paired?'Car link':'Pair Wayline');
+ set('linkSub',car?'Car readings':paired?'Connection':'With iDrive');
+ $('pairHelp').hidden=!!car;
+ $('carStats').hidden=!car;
+ const metric=prefs.unit==='km'||(prefs.unit!=='mi'&&isTrip&&state.metric);
+ const range=Number.isFinite(car?.rangeKm)&&car.rangeKm>=0;
+ const air=Number.isFinite(car?.outside);
+ $('carRange').hidden=!range;
+ $('airReading').hidden=!air;
+ set('rangeNumber',range?String(Math.round(car.rangeKm/(metric?1:1.609344))):'');
+ $('rangeNumber').classList.toggle('long',$('rangeNumber').textContent.length>2);
+ set('rangeUnit',range?(metric?'km':'mi'):'');
+ set('airNumber',air?Number(car.outside.toFixed(1))+' °C':'');
+ set('levelNumber',car?Number(car.soc.toFixed(1))+'%':'');
+ const fill=$('levelFill');
+ fill.style.width=(car?car.soc:0)+'%';
+ $('carStats').dataset.level=car&&car.soc<=10?'low':car&&car.soc<=30?'reserve':'normal';
+ set('pairHelp',car?'':!paired?'Range and charge appear here.':!on?
+   'Open Car link to turn on car readings.':
+   /CDS/.test(phone?.huStatus?.()||'')?'Check the battery level in Car link.':
+   'Check the network and Send car data on iDrive.');
+ set('phoneMap',phone?.phoneMap?.()||'UK overview');
+ set('transferHint',tripTransferHint().trim());
 }
 function setupAdapter(){
  checkParkedCharge();
  $('openHeadUnit').onclick=()=>phone?.nbtLink?.();
+ $('openOffline').onclick=()=>phone?.nbtMaps?phone.nbtMaps():phone?.nbtLink?.();
 }
 function startError(text){
  clearTimeout(startWatch);waitingTrip='';
@@ -86,16 +119,19 @@ function setupNavigator(){
  wantCard=isTrip&&typeof state.floating==='boolean'?state.floating:!!prefs.card||(!prefs.cardDisabled&&cardAllowed());
  $('overlayChoice').onclick=()=>{wantCard=!wantCard;prefs.cardDisabled=!wantCard;overlayStatus()};
  function choose(maps){
-   mapsMode=maps;
-   $('navSummary').textContent=maps?'Directions in Maps with Wayline range estimates.':'Live map, spoken turns and charging stops in Wayline.';
    $('mapsChoice').setAttribute('aria-pressed',String(maps));
    $('ownChoice').setAttribute('aria-pressed',String(!maps));
-   destinationAction();
-   overlayStatus();
  }
  $('mapsChoice').onclick=()=>choose(true);
  $('ownChoice').onclick=()=>choose(false);
- choose(prefs.maps===true);
+ applyPhoneNavigator(prefs.maps===true);
+ overlayStatus();
+}
+function applyPhoneNavigator(maps){
+ mapsMode=maps;
+ $('phoneNavigator').textContent=maps?'Google Maps':'Wayline';
+ $('mapsChoice').setAttribute('aria-pressed',String(maps));
+ $('ownChoice').setAttribute('aria-pressed',String(!maps));
 }
 function returnToMaps(){
  if(!isTrip)return;
@@ -181,6 +217,7 @@ function tripMenu(){
  <div class="tripSection">Car</div>
  <div class="tripGroup">
  ${obdControl()}
+ ${phone?.nbtTrip?'<button id="tripSend">'+icon('arrow',20)+' Send to iDrive '+icon('next')+'</button>':''}
  <button id="tripBattery">${icon('car',20)} Battery &amp; iDrive ${icon('next')}</button>
  </div>
  <div class="tripSection">Guidance <span id="guideState"></span></div>
@@ -203,6 +240,7 @@ function tripMenu(){
  };
  $('resumeGuide').onclick=()=>{if(state.muted||state.external||state.maps)phone.mute(false);followCar();back();render()};
  $('handoff').onclick=openMaps;
+ if($('tripSend'))$('tripSend').onclick=()=>phone.nbtTrip();
  $('tripBattery').onclick=car;$('tripChange').onclick=plan;
  $('tripEnd').onclick=()=>{phone.end();back()};
  refreshRecalc();

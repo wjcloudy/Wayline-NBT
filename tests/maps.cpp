@@ -18,7 +18,7 @@ int main(int argc,char** argv){
     Tiles m;
     Chargers c;
     assert(m.open(argv[1])&&!m.rejected);
-    assert(c.open(argv[1])&&!c.rejected&&c.count&&m.date==c.date);
+    assert(c.open(argv[1],m.region)&&!c.rejected&&c.count&&m.date==c.date);
     Summary summary;
     unsigned maxBytes=0;
     for(unsigned i=0;i<m.count();i++){
@@ -32,7 +32,8 @@ int main(int argc,char** argv){
     assert(summary.roads>0&&summary.towns>0);
     printf("PASS %u %u tiles (%u bytes max), %u road records across levels, %u charge POIs\n",
            m.date,m.count(),maxBytes,summary.roads,c.count);
-    if(argc==3){
+    if(argc==3)assert(strcmp(argv[2],"uk")==0?m.region->uk():!strcmp(m.region->code,argv[2]));
+    if(argc==3&&m.region->uk()){
         const Geo cities[]={Geo::degrees(-.13,51.51),Geo::degrees(-1.257,51.75),Geo::degrees(-3.18,51.48),
             Geo::degrees(-3.19,55.95),Geo::degrees(-5.93,54.60),Geo::degrees(-1.144,60.15),
             Geo::degrees(-5.54,50.12)};

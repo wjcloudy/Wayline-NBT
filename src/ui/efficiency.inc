@@ -77,10 +77,10 @@ struct Field {
     }
     void node(double x,double y,int i,int j)const{
         bool has=std::isfinite(e[i][j]);
-        halo(int(x),int(y),21,21,blue,139);
-        screen.disc(x,y,9,0x051b32);
+        halo(int(x),int(y),21,21,accent,139);
+        screen.disc(x,y,9,skin(0x051b32));
         screen.disc(x,y,7.7,white);
-        screen.disc(x,y,5.6,0x031326);
+        screen.disc(x,y,5.6,skin(0x031326));
         if(has)screen.disc(x,y,3.,colour(e[i][j]));
     }
 };
@@ -89,16 +89,16 @@ struct Field {
 void reticle(double x,double y){
     halo(int(x),int(y),31,26,0x00e7b0,164);
     for(int i:{-1,1}){
-        screen.stroke(x+i*6,y,x+i*15,y,4.2,0x02172b,225);
-        screen.stroke(x,y+i*6,x,y+i*15,4.2,0x02172b,225);
+        screen.stroke(x+i*6,y,x+i*15,y,4.2,skin(0x02172b),225);
+        screen.stroke(x,y+i*6,x,y+i*15,4.2,skin(0x02172b),225);
         screen.stroke(x+i*6,y,x+i*15,y,2.1,mint);
         screen.stroke(x,y+i*6,x,y+i*15,2.1,mint);
     }
-    screen.disc(x,y,9.4,0x041124);screen.disc(x,y,7.8,0x63ffe1);
-    screen.disc(x,y,5.3,0x041522);screen.disc(x,y,2.8,white);
+    screen.disc(x,y,9.4,skin(0x041124));screen.disc(x,y,7.8,0x63ffe1);
+    screen.disc(x,y,5.3,skin(0x041522));screen.disc(x,y,2.8,white);
 }
 void beam(double x,double y,double u,double v){
-    screen.stroke(x,y,u,v,5.1,0x021528,205);
+    screen.stroke(x,y,u,v,5.1,skin(0x021528),205);
     screen.stroke(x,y,u,v,2.45,0x67ffde,248);
 }
 
@@ -187,12 +187,12 @@ void axes(const Field& f){
         int y=Sheet::Y-Sheet::DY*i;
         bool major=i%2==0;
         if(major)text(-91,y+6,12,dim,i?"%d":"<%d",FineGrid::degrees(i?i:1));
-        rect(102,y,11,1,major?0x9bc6e7:0x42668b);
-        rect(112,y,684,1,major?0x203c56:0x162f4c);
+        rect(102,y,11,1,major?skin(0x9bc6e7):skin(0x42668b));
+        rect(112,y,684,1,major?skin(0x203c56):skin(0x162f4c));
     }
     for(int j=0;j<cols;j++){
         int x=Sheet::X+Sheet::DX*j;
-        rect(x,189,1,241,0x233e5e);
+        rect(x,189,1,241,skin(0x233e5e));
         f.speedLabel(x,453,j);
     }
     text(-92,453,12,dim,"mph");
@@ -220,7 +220,7 @@ void contours(const Field& f){
                 screen.disc(px,py,2.3,tone);
             }
             screen.disc(px,py,1.35,white,159);
-        }else screen.disc(px,py,1.35,0x537394);
+        }else screen.disc(px,py,1.35,skin(0x537394));
     }
     gridCursors(f);
 }
@@ -267,14 +267,14 @@ void surface(const Field& f){
     auto line3=[](Corner a,Corner b,unsigned col,unsigned alpha,double w){
         screen.stroke(a.x,a.y,b.x,b.y,w,col,alpha);
     };
-    halo(430,346,391,118,0x1057bb,51);
+    halo(430,346,391,118,skin(0x1057bb),51);
     for(int j=0;j<cols;++j){
-        line3(floorAt(0,j),floorAt(rows-1,j),0x739bc0,104,1.1);
+        line3(floorAt(0,j),floorAt(rows-1,j),skin(0x739bc0),104,1.1);
         f.speedLabel(x+dx*j,453,j);
     }
     text(683,453,1,dim,"mph");
     for(int i=0;i<rows;++i){
-        line3(floorAt(i,0),floorAt(i,cols-1),0x789cbe,81,1.);
+        line3(floorAt(i,0),floorAt(i,cols-1),skin(0x789cbe),81,1.);
         if(i%2)continue;
         int y=417-i*11;
         text(-83,y+6,12,dim,i?"%d":"<%d",FineGrid::degrees(i?i:1));
@@ -308,11 +308,11 @@ void surface(const Field& f){
                     auto next=project(i,j-1+u,f.lineAt(i,j-1,u));
                     bool selected=i==f.temp;
                     if(selected)line3(last,next,f.colour(e),85,5.);
-                    line3(last,next,selected?white:0xbef4ff,selected?222:109,selected?1.7:1.);
+                    line3(last,next,selected?white:skin(0xbef4ff),selected?222:109,selected?1.7:1.);
                     last=next;
                 }
             }
-            if(i<rows-1&&std::isfinite(f.e[i+1][j]))line3(b,point(i+1,j),0xe4ffff,97,.92);
+            if(i<rows-1&&std::isfinite(f.e[i+1][j]))line3(b,point(i+1,j),skin(0xe4ffff),97,.92);
             screen.disc(b.x,b.y,1.15,white,145);
         }
     }
@@ -324,7 +324,7 @@ void surface(const Field& f){
             const bool first=std::isfinite(f.e[a][b]),last=std::isfinite(f.e[c][d]);
             if(first!=last)return;
             auto u=point(a,b),v=point(c,d);
-            line3(u,v,0x041529,218,5.2);line3(u,v,0x65ffdc,251,2.5);
+            line3(u,v,skin(0x041529),218,5.2);line3(u,v,0x65ffdc,251,2.5);
         };
         for(int k=1;k<cols;k++)trace(i,k-1,i,k);
         for(int k=1;k<rows;k++)trace(k-1,j,k,j);
@@ -353,7 +353,7 @@ void curves(const Field& f,uint64_t now){
     }
     text(54,168,1,dim,"mi/kWh");
     for(int s=0;s<2;s++){
-        unsigned c=s?blue:mint;
+        unsigned c=s?accent:mint;
         int left=s?541:318;
         if(!s)for(int i=0;i<40;i+=13)screen.stroke(left+i,161,left+7+i,161,3,c);
         else screen.stroke(left,161,left+43,161,3,c);
@@ -362,7 +362,7 @@ void curves(const Field& f,uint64_t now){
     const double ticks=(f.maximum-f.minimum)>3?1.:.5;
     for(double v=f.minimum;v<=f.maximum;v+=ticks){
         text(-105,int(y(v))+6,12,dim,"%.1f",v);
-        rect(121,int(y(v)),674,1,0x244561);
+        rect(121,int(y(v)),674,1,skin(0x244561));
     }
     int selected=x+int(lround(dx*motion.speed.value(now)));
     for(int j=top;j<base;j+=8)screen.stroke(selected,j,selected,j+3,1.6,dim,157);
@@ -379,17 +379,17 @@ void curves(const Field& f,uint64_t now){
                 if(s){
                     for(int k=0;k<dx;k++){
                         int h=int(p+(v-p)*k/dx);
-                        for(int r=h;r<base;r++)screen.pixel(int(a-dx+k),r,0x1999ff,unsigned(97*ease((base-r)/double(base-h))));
+                        for(int r=h;r<base;r++)screen.pixel(int(a-dx+k),r,skin(0x1999ff),unsigned(97*ease((base-r)/double(base-h))));
                     }
-                    screen.stroke(a-dx,p,a,v,12,0x18baff,42);
-                    screen.stroke(a-dx,p,a,v,3.5,blue);
+                    screen.stroke(a-dx,p,a,v,12,skin(0x18baff),42);
+                    screen.stroke(a-dx,p,a,v,3.5,accent);
                 }else for(int k=0;k<dx;k+=15){
                     int end=std::min(dx,k+9);
                     screen.stroke(a-dx+k,p+(v-p)*k/dx,a-dx+end,p+(v-p)*end/dx,3,mint);
                 }
             }
-            screen.disc(a,v,6,0x03182d);
-            screen.disc(a,v,4.3,s?blue:mint);
+            screen.disc(a,v,6,skin(0x03182d));
+            screen.disc(a,v,4.3,s?accent:mint);
             if(s&&j==f.speed){
                 char buf[15];snprintf(buf,sizeof buf,"%.2f",next);
                 double otherY=std::isfinite(f.e[other][j])?y(f.e[other][j]):NAN;
@@ -398,7 +398,7 @@ void curves(const Field& f,uint64_t now){
                 // away from the dashed reference, with its own dark halo.
                 int baseline=int(v)+(below?31:-15);
                 if(otherY<v&&v-otherY<48&&!below)baseline=int(otherY)-14;
-                halo(int(a),baseline-7,43,18,0x041327,204);
+                halo(int(a),baseline-7,43,18,skin(0x041327),204);
                 centre(int(a),baseline,1,white,buf);
                 f.node(a,v,i,j);
             }
@@ -425,12 +425,12 @@ void coverage(const Field& f){
     for(int i=0;i<rows;i++)for(int j=0;j<cols;j++){
         int x=Sheet::X+j*Sheet::DX,y=Sheet::Y-i*Sheet::DY;
         const double miles=f.c.bins[i][j].miles;
-        const unsigned c=miles>0.?trainedColour(miles):0x193651;
+        const unsigned c=miles>0.?trainedColour(miles):skin(0x193651);
         const double light=miles<=0?0.:.38+.62*std::min(1.,miles/5.);
         for(int k=-4;k<=4;k++){
             int w=abs(k)==4?13:abs(k)==3?15:16;
             unsigned a=unsigned(85+light*(k<0?147:93));
-            unsigned shade=blend(0x092440,c,unsigned(121+103*ease((4.-k)/8.)));
+            unsigned shade=blend(skin(0x092440),c,unsigned(121+103*ease((4.-k)/8.)));
             screen.span(x-w,x+w,y+k,shade,a);
         }
         if(miles>0){
@@ -454,17 +454,17 @@ void learningDetail(const Field& f,const State& t,double distance,double ratio){
     int at=text(907,222,distance>999?7:9,white,"%.1f",distance);
     text(at+14,222,5,dim,"mi");
     const bool valid=std::isfinite(f.e[i][j]);
-    const unsigned tint=!valid?dim:i==ref?blue:std::isfinite(ratio)?mint:amber;
+    const unsigned tint=!valid?dim:i==ref?accent:std::isfinite(ratio)?mint:amber;
     rowLabel(Mark::Study,262,2,tint,"%s",!distance?"No miles in this cell":distance<5?
         "First reading at 5 mi":!valid?"Waiting for valid net energy":
         i==ref?"Reference temperature":std::isfinite(ratio)?"Ready for comparison":"More miles needed");
     rule(285);
     stat(325,Mark::Reference,"At 16-17\177C",f.c.bins[ref][j].miles,1," mi");
-    if(i==ref)statusLine(367,Mark::Adjust,"Adjustment","Baseline",blue);
+    if(i==ref)statusLine(367,Mark::Adjust,"Adjustment","Baseline",accent);
     else stat(367,Mark::Scale,"Model weight",100*f.c.strength(i,j),0,"%",tint);
     rowLabel(Mark::Trip,406,1,dim,"20 mi in both cells to compare");
     rowLabel(Mark::Sample,442,1,white,"%d / %d sampled",f.observed,rows*cols);
-    text(-1335,442,1,blue,"%d ready",f.filled);
+    text(-1335,442,1,accent,"%d ready",f.filled);
     rule(460);
     liveCaption(f,t,504);
 }
@@ -487,27 +487,27 @@ void cells(const Field& f,const State& t){
         const bool here=selected&&k==cell;
         const double v=s.net.efficiency();
         if(here){
-            halo(340,y,380,43,0x1b88eb,67);
+            halo(340,y,380,43,skin(0x1b88eb),67);
             screen.disc(44,y,4,mint);
         }
         text(61,y+7,2,here?white:dim,"%s",intervals[k]);
-        screen.stroke(181,y,449,y,19,0x14314f,200);
+        screen.stroke(181,y,449,y,19,skin(0x14314f),200);
         if(std::isfinite(v)){
             const double end=181+268.*v/max;
             unsigned tone=f.colour(v);
             screen.stroke(181,y,end,y,21,tone,33);
             for(int r=-8;r<=8;r++){
                 unsigned shine=r<0?unsigned(150-100*(r+8)/8):unsigned(45+r*6);
-                unsigned shade=blend(0x114aa0,tone,148+r*12);
-                screen.stroke(181,y+r,end,y+r,1.6,blend(shade,0xd0f5ff,shine/3),210);
+                unsigned shade=blend(skin(0x114aa0),tone,148+r*12);
+                screen.stroke(181,y+r,end,y+r,1.6,blend(shade,skin(0xd0f5ff),shine/3),210);
             }
-            screen.stroke(182,y-8,end,y-8,1.4,0xc8f7ff,187);
+            screen.stroke(182,y-8,end,y-8,1.4,skin(0xc8f7ff),187);
             halo(int(end),y,24,16,tone,100);
             screen.disc(end,y,5,tone);
             screen.disc(end,y,2.75,white);
         }
         value(-529,y+8,3,white,v,2);
-        value(-631,y+8,2,blue,s.meanAux(),2);
+        value(-631,y+8,2,accent,s.meanAux(),2);
         value(-784,y+8,s.net.miles>=10000?12:2,trainedColour(s.net.miles),s.net.miles,s.net.miles<1000?1:0);
     }
     text(56,468,1,dim,"Same air and speed   /   5 mi for net efficiency");
@@ -524,7 +524,7 @@ void cellDetail(const Field& f,const State& t){
         text(x+12,263,5,dim,"\177C");
     }else text(910,251,6,dim,"No reading");
     rule(289);
-    stat(335,Mark::Road,"Paired distance",total,1," mi",blue);
+    stat(335,Mark::Road,"Paired distance",total,1," mi",accent);
     if(k>=0)stat(384,Mark::Heat,"At this cell temp",slice[k].net.miles,1," mi");
     else statusLine(384,Mark::Adjust,"Cell correction","Off",dim);
     if(weight>0)stat(431,Mark::Scale,"Available weight",100*weight,0,"%",mint);
@@ -535,9 +535,9 @@ void cellDetail(const Field& f,const State& t){
 }
 void detail(const Field& f,const State& t){
     int i=f.temp,j=f.speed;
-    mark(Mark::Outside,909,101,blue,true);
+    mark(Mark::Outside,909,101,accent,true);
     text(961,131,5,white,"%s\177C",labels[i]);
-    text(-1339,131,3,blue,"%s",bands[j]);
+    text(-1339,131,3,accent,"%s",bands[j]);
     double v=f.e[i][j],distance=f.c.bins[i][j].miles;
     double ratio=f.c.ratio(i,j);
     if(t.plot==State::CellTemp){cellDetail(f,t);return;}
@@ -571,7 +571,7 @@ void detail(const Field& f,const State& t){
     bool collecting=enabled&&validPower&&f.live()&&!t.charging();
     rowLabel(Mark::Study,480,2,error?amber:collecting?mint:white,"%s",state);
     if(f.live()||enabled)liveCaption(f,t,516);
-    else rowLabel(Mark::Settings,516,1,blue,t.learning().enabled?"Settings   /   Car readings":"OPTION   /   Learn and save");
+    else rowLabel(Mark::Settings,516,1,accent,t.learning().enabled?"Settings   /   Car readings":"OPTION   /   Learn and save");
 }
 }
 void efficiency(const State& t){

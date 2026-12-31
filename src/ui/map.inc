@@ -1,16 +1,19 @@
 void mapView(const Trip& t){
     sprite(roadMap);
+    // Old replay-only bitmap. Live maps use the worker palette below.
+    if(palette::warm)for(int y=75;y<roadMap.h;y++)for(int x=0;x<roadMap.w;x++)
+        pixels[y][x]=palette::ember(pixels[y][x]);
     const int count=int(sizeof track/sizeof *track);
     int k=0;
     while(k+1<count && track[k+1].mi<=t.miles()){
-        line(track[k].x,track[k].y,track[k+1].x,track[k+1].y,3,0x627e99);
+        line(track[k].x,track[k].y,track[k+1].x,track[k+1].y,3,skin(0x627e99));
         ++k;
     }
     text(24,519,0,white,"~ OpenStreetMap contributors");
     const bool delayed=updates.delay && t.miles()*100<updates.to;
     if(updates.external || delayed){
         wash(304,489,487,46,bg,212);
-        if(updates.external)text(324,519,1,blue,"M40 pack");
+        if(updates.external)text(324,519,1,accent,"M40 pack");
         if(delayed){
             text(-770,519,1,amber,"Delay +%d min   %02d:%02d UTC",updates.delay,
                 int(updates.stamp/3600%24),int(updates.stamp/60%60));
@@ -21,9 +24,9 @@ void mapView(const Trip& t){
         }
     }
     int tx=track[count-1].x,ty=track[count-1].y;
-    marker(tx,ty,16,0x058af6);dot(tx,ty,4,white);
+    marker(tx,ty,16,skin(0x058af6));dot(tx,ty,4,white);
     int x=track[k].x,y=track[k].y;
-    marker(x,y,26,0x036ccc);
+    marker(x,y,26,skin(0x036ccc));
     int n=k;
     while(n<count-1 && track[n].mi-track[k].mi<.75)n++;
     double angle=atan2(track[n].y-track[k].y,track[n].x-track[k].x);
@@ -82,7 +85,7 @@ void overhead(Ink& pen,const Sprite& plan,int cx,int cy,double dx,double dy){
     const int radius=int(scale*.5*sqrt(w*w+h*h))+5;
     // A narrow luminous contour follows the projected silhouette. The
     // outline rotates with the plan view, including at fractional bearings.
-    halo(cx,cy,radius+9,radius+9,0x137fff,99);
+    halo(cx,cy,radius+9,radius+9,skin(0x137fff),99);
     auto alpha=[&](int x,int y)->unsigned{
         return unsigned(x)<unsigned(w)&&unsigned(y)<unsigned(h)?tex[4*(y*w+x)+3]:0;
     };
@@ -91,7 +94,7 @@ void overhead(Ink& pen,const Sprite& plan,int cx,int cy,double dx,double dy){
         int u=int(floor(a+.5)),v=int(floor(b+.5));
         if(alpha(u,v)>245)continue;
         unsigned edge=std::max(std::max(alpha(u-2,v),alpha(u+2,v)),std::max(alpha(u,v-2),alpha(u,v+2)));
-        if(edge)pen.pixel(cx+i,cy+j,0x94e9ff,edge);
+        if(edge)pen.pixel(cx+i,cy+j,skin(0x94e9ff),edge);
     }
     for(int j=-radius;j<=radius;j++)for(int i=-radius;i<=radius;i++){
         double a=(w-1)*.5+(j*dx-i*dy)/scale,b=(h-1)*.5-(i*dx+j*dy)/scale;
@@ -103,6 +106,9 @@ void overhead(Ink& pen,const Sprite& plan,int cx,int cy,double dx,double dy){
         pen.pixel(cx+i,cy+j,rgb&0xffffff,rgb>>24);
     }
 }
+// Use the same exact route colours when testing label collisions.
+inline unsigned activeRoute(){return palette::warm?0xff512e:0x0585ff;}
+inline unsigned routeEdge(){return palette::warm?0xffc598:0x8ae7ff;}
 struct View {
     Camera proj;
     int x,y;
@@ -158,7 +164,7 @@ struct View {
             // The contact patch is the current matched position.
             if(arrow){
                 halo(cx,cy+4,65,17,0x010611,220);
-                halo(cx,cy,49,14,0x248cff,98);
+                halo(cx,cy,49,14,skin(0x248cff),98);
                 const double center=cy-15.;
                 navart::pointer(pen,{double(cx),center,0,-1,1.05,Chase::mid(),center-Chase::horizon(),0});
             }else projectedCar(roadCars[sport][0],cx,cy);
@@ -174,8 +180,8 @@ struct View {
             else overhead(pen,roadCars[sport][1].image,cx,cy,cos(angle),sin(angle));
             return;
         }
-        pen.disc(cx,cy,32,0x32a9ff,80);pen.disc(cx,cy,25,0x062743);
-        pen.disc(cx,cy,23,white);pen.disc(cx,cy,20,0x0878e8);
+        pen.disc(cx,cy,32,skin(0x32a9ff),80);pen.disc(cx,cy,25,skin(0x062743));
+        pen.disc(cx,cy,23,white);pen.disc(cx,cy,20,skin(0x0878e8));
         pen.disc(cx,cy,7,white);
     }
 };
@@ -217,8 +223,8 @@ void labels(const atlas::Backdrop& frame,int ox,int oy,bool guidance,bool compac
             }
             for(int y=cy-24;y<=cy+16&&ok;y+=3)for(int x=cx-w/2-10;x<=cx+w/2+10;x+=3){
                 unsigned c=pixels[y][x]&0xffffff;
-                if(c==0x0585ff||c==0x8ae7ff||c==amber||c==mint||c==0x0878e8||c==0x03182c||
-                    c==0x0d88ff||c==white||c==0x7093aa){ok=false;break;}
+                if(c==activeRoute()||c==routeEdge()||c==amber||c==mint||c==skin(0x0878e8)||c==skin(0x03182c)||
+                    c==skin(0x0d88ff)||c==white||c==skin(0x7093aa)){ok=false;break;}
             }
             if(ok){clear=true;break;}
         }
@@ -228,8 +234,8 @@ void labels(const atlas::Backdrop& frame,int ox,int oy,bool guidance,bool compac
             glass(cx-w/2-9,cy-20,w+18,30,6);
         int px=cx-w/2;
         for(int j=-2;j<=2;j+=2)for(int k=-2;k<=2;k+=2)
-            if(j||k)text(px+j,cy+k,font,0x091c30,"%s",l.value);
-        text(px,cy,font,l.kind==atlas::City?white:town?0xc4dbee:0xa4c7df,"%s",l.value);
+            if(j||k)text(px+j,cy+k,font,skin(0x091c30),"%s",l.value);
+        text(px,cy,font,l.kind==atlas::City?white:town?skin(0xc4dbee):skin(0xa4c7df),"%s",l.value);
     }
 }
 Camera camera(const State& t,Geo here,bool valid){
@@ -247,27 +253,35 @@ Camera camera(const State& t,Geo here,bool valid){
     const double follow[]={.9,1.8,3.25,7.,15.};
     return Camera(here,t.perspective()&&(t.mapZoomable()||t.driveMap())?follow[t.zoom]:scales[t.zoom]);
 }
+void zoomMeter(int level,int start,int baseline){
+    for(int k=0;k<5;k++){
+        const bool selected=k==4-level;
+        const int x=start+17*k,h=6+k*3;
+        if(selected)halo(x,baseline-h/2,18,20,skin(0x228dff),145);
+        screen.stroke(x,baseline,x,baseline-h,selected?4:2.5,selected?accent:dim);
+    }
+}
 void waitingMap(State& t){
     bool invalid=false;
     unsigned date=t.painter.date(invalid);
     constexpr int x=415,y=233;
-    halo(x,y,350,157,0x074b94,164);
-    halo(x,y,181,149,0x0e73cb,115);
+    halo(x,y,350,157,skin(0x074b94),164);
+    halo(x,y,181,149,skin(0x0e73cb),115);
     // A locator reticle, deliberately without a position or compass heading.
     for(int r:{93,66,40})for(int i=0;i<144;i++){
         const double a=i*(6.28318530718/144.),b=(i+1)*(6.28318530718/144.);
         screen.stroke(x+r*cos(a),y+r*sin(a),x+r*cos(b),y+r*sin(b),1.6,
-                      r==40?0x75d9ff:r==66?0x318ac6:0x16518b);
+                      r==40?skin(0x75d9ff):r==66?skin(0x318ac6):skin(0x16518b));
     }
     for(int d:{-1,1}){
         screen.stroke(x+28*d,y,x+51*d,y,3,white);
         screen.stroke(x,y+28*d,x,y+51*d,3,white);
     }
-    screen.disc(x,y,12,white);screen.disc(x,y,9,0x0086ff);
+    screen.disc(x,y,12,white);screen.disc(x,y,9,skin(0x0086ff));
     centre(x,386,7,white,"Waiting for position");
     centre(x,427,2,dim,"Wayline can use the car or your phone for GPS.");
-    centre(x,t.driveMap()?462:495,1,invalid?amber:blue,invalid?"UK map rejected   /   Check Map files":
-           date?"UK map installed":"Add the UK map in Manager for offline roads");
+    centre(x,t.driveMap()?462:495,1,invalid?amber:accent,invalid?"Map rejected   /   Check Map files":
+           date?"Outside the installed map":"Add a map in Manager for offline roads");
 }
 void draw(State& t){
     const RouteBook& book=t.book;
@@ -295,12 +309,14 @@ void draw(State& t){
         if(std::isfinite(bearing)){plane.fx=sin(bearing);plane.fy=-cos(bearing);}
     }
     if(plane.active||(guide&&t.chase&&plane.follow(*route,book.progress,desired))){
-        desired=Camera(desired.offset(plane.fx*178,plane.fy*178),desired.metres);
+        desired=Camera(desired.offset(plane.fx*152,plane.fy*152),desired.metres/Chase::density());
+        desired.perspective=true;
     }else if(guide){
         Geo p=route->point(book.progress+125*desired.metres);
         desired=Camera(desired.offset(limit(desired.dx(p)*.54,-70,70),
                        limit(desired.dy(p)*.54,-58,58)-18),desired.metres);
     }
+    desired.ember=plane.ember=t.prefs.ember;
     const atlas::Backdrop* frame=t.painter.request(desired);
     int cx=415,cy=302;
     Camera view=desired;
@@ -325,17 +341,17 @@ void draw(State& t){
         for(int j=75;j<H;j++)
             memcpy(pixels[j],frame->pixels+(j+oy)*frame->Width+ox,880*4);
     }else{
-        rect(0,75,880,H-75,0x071a2b);
-        for(int i=0;i<880;i+=83)rect(i,75,1,H-75,0x10283b);
-        for(int i=100;i<H;i+=83)rect(0,i,880,1,0x10283b);
+        rect(0,75,880,H-75,skin(0x071a2b));
+        for(int i=0;i<880;i+=83)rect(i,75,1,H-75,skin(0x10283b));
+        for(int i=100;i<H;i+=83)rect(0,i,880,1,skin(0x10283b));
     }
     View map(view,cx,cy);
     if(route){
         double m=matched?book.progress:0.;
-        map.path(*route,0,route->length,15,0x04142b);
-        map.path(*route,0,m,6,0x7093aa);
-        map.path(*route,m,route->length,11,0x8ae7ff);
-        map.path(*route,m,route->length,7,0x0585ff);
+        map.path(*route,0,route->length,15,skin(0x04142b));
+        map.path(*route,0,m,6,skin(0x7093aa));
+        map.path(*route,m,route->length,11,routeEdge());
+        map.path(*route,m,route->length,7,activeRoute());
         if(feed){
             if(feed->trafficFresh(book.utc))for(unsigned i=0;i<feed->nReports;i++){
                 auto& a=feed->reports[i];
@@ -346,22 +362,22 @@ void draw(State& t){
                 if(!s.planned()||s.at+30<m||!map.visible(s.p))continue;
                 int x=int(map.u(s.p)),y=int(map.v(s.p));
                 map.pen.disc(x,y,13,bg);map.pen.disc(x,y,10,mint);
-                map.pen.disc(x,y,4,0x0b4360);
+                map.pen.disc(x,y,4,skin(0x0b4360));
             }
         }
         Geo dest=route->line[route->count-1].p;
         if(map.visible(dest)){
             int x=int(map.u(dest)),y=int(map.v(dest));
             map.pen.disc(x,y,17,bg);map.pen.disc(x,y,14,white);
-            map.pen.disc(x,y,11,0x0d88ff);map.pen.disc(x,y,5,white);
+            map.pen.disc(x,y,11,skin(0x0d88ff));map.pen.disc(x,y,5,white);
         }
     }
-    if(plane.active)for(int j=-52;j<74;j++)wash(0,149+j,880,1,0x143556,
+    if(plane.active)for(int j=-52;j<74;j++)wash(0,149+j,880,1,palette::warm?0x6a141c:0x143556,
         unsigned(244*ease(1.-fabs(j)/(j<0?52.:74.))));
     if(valid)map.car(here,route,book.progress,matched,t.arrow,t.prefs.sport,bearing);
     if(roads)labels(*frame,ox,oy,guide||freeDrive,t.compact(),preview);
     if(preview){
-        marker(415,302,21,0x008ef8);screen.disc(415,302,5,white);
+        marker(415,302,21,skin(0x008ef8));screen.disc(415,302,5,white);
         glass(83,103,651,66);
         icon(Pin,101,117);fit(151,146,5,white,563,t.remote.hits.items[t.remote.row].label);
     }
@@ -392,15 +408,10 @@ void draw(State& t){
     if(guide||preview||t.mapZoomable()){
         const int level=preview?t.pinZoom:t.zoom;
         cue(288,518,Control::Turn,"Zoom");
-        for(int k=0;k<5;k++){
-            const bool selected=k==4-level;
-            int x=402+17*k,h=6+k*3;
-            if(selected)halo(x,516-h/2,18,20,0x228dff,145);
-            screen.stroke(x,516,x,516-h,selected?4:2.5,selected?blue:dim);
-        }
+        zoomMeter(level,402,516);
         if(t.zoomNotice>t.now){
             const char* label=level==0?"Closest":level==4?"Widest":nullptr;
-            if(label)text(281,481,12,blue,"%s",label);
+            if(label)text(281,481,12,accent,"%s",label);
         }
         if(issue)text(26,486,1,amber,"%s",issue);
         else if(guide&&(book.feedProblem||book.problem))text(26,486,1,amber,"Using cached route");
@@ -413,10 +424,10 @@ void draw(State& t){
             return;
         }
     }else if(issue)text(295,519,12,amber,"%s",issue);
-    else if(offer)text(295,519,12,blue,"Route preview");
+    else if(offer)text(295,519,12,accent,"Route preview");
     else if(!valid)text(295,519,12,dim,"No position");
-    else if(t.demo)text(295,519,12,blue,"Route replay");
-    else text(295,519,12,blue,matched&&book.phone?"Phone position":"Vehicle GPS");
+    else if(t.demo)text(295,519,12,accent,"Route replay");
+    else text(295,519,12,accent,matched&&book.phone?"Phone position":"Vehicle GPS");
     // Two discrete units, no stretch when zooming or resizing the viewport.
     const double yards[]={50,100,200,440,880,1760,3520,8800,17600,44000,88000,176000,352000};
     double s=yards[0];for(double v:yards)if(v*.9144/desired.metres<118)s=v;

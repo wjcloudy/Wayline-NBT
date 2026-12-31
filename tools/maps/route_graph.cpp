@@ -2,6 +2,7 @@
 // Build with libosmium and RoutingKit. Neither library runs on the head unit.
 // The graph is edge-based. A search state means "arrived along this specific
 // directed road", so a forbidden turn never becomes a path through a junction.
+#include "../../src/regions.hpp"
 #include <osmium/io/pbf_input.hpp>
 #include <osmium/io/xml_input.hpp>
 #include <osmium/io/reader.hpp>
@@ -21,6 +22,7 @@
 #include <limits>
 #include <zlib.h>
 using namespace std;
+static const wayline::atlas::Region* mapRegion=&wayline::atlas::home();
 using Tags=osmium::TagList;
 using U=uint32_t;
 using Id=uint64_t;
@@ -228,8 +230,8 @@ struct Input:osmium::handler::Handler {
 
 constexpr int Grid=5000;
 U cell(int x,int y){
-    if(x< -15000000||x>5000000||y<48000000||y>63000000)throw runtime_error("UK bounds");
-    return U((x+15000000)/Grid)*4096+U((y-48000000)/Grid);
+    if(!mapRegion->roadBounds(x,y))throw runtime_error("Road outside selected region");
+    return U((x-mapRegion->gridWest())/Grid)*4096+U((y-mapRegion->gridSouth())/Grid);
 }
 struct Shape {
     U first,way,arc,square;
@@ -478,7 +480,8 @@ struct Roads{
             }
         }
         if(size!=data.size())throw runtime_error("bad graph length");
-        Bytes header={'W','L','R','N','E','T','0','1'};
+        char magic[9];mapRegion->tag('R',magic);
+        Bytes header(magic,magic+8);
         put(header,date);put(header,n);put(header,bounded(shapes.size()));put(header,links);
         size_t total=0;
         for(auto* b:{&data,&geom,&text,&lookup,&refs}){total+=b->size();put(header,bounded(total));}
@@ -507,7 +510,9 @@ struct Roads{
 };
 int main(int argc,char** argv){
     try{
-        if(argc!=4){cerr<<"usage: route-compiler uk.osm.pbf YYYYMMDD uk.wlg\n";return 2;}
+        if(argc<4||argc>5){cerr<<"usage: route-compiler source.osm.pbf YYYYMMDD uk.wlg [region]\n";return 2;}
+        mapRegion=wayline::atlas::profile(argc==5?argv[4]:"UK");
+        if(!mapRegion)throw runtime_error("Unknown map region");
         U date=stoul(argv[2]);
         if(date<20200101||date>21001231)return 2;
         Input in;

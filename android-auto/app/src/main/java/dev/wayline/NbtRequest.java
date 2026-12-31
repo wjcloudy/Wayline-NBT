@@ -41,11 +41,11 @@ final class NbtRequest {
                 int metres=Integer.parseInt(data.substring(9));
                 if(Long.parseLong(data.substring(0,8),16)==0||metres>5000000||metres%100!=0)return null;
             }else if(kind=='R'){
-                if(!data.matches("[0-9]{8},-?[0-9]{1,8},[0-9]{8},-?[0-9]{1,8}"))return null;
+                if(!data.matches("-?[0-9]{1,8},-?[0-9]{1,9},-?[0-9]{1,8},-?[0-9]{1,9}"))return null;
                 String[] fields=data.split(",");
                 for(int i=0;i<4;i+=2){
                     long y=Long.parseLong(fields[i]),x=Long.parseLong(fields[i+1]);
-                    if(y<49000000||y>62000000||x< -10000000||x>3000000)return null;
+                    if(Math.abs(y)>85000000||Math.abs(x)>180000000||(x==0&&y==0))return null;
                 }
             }else if(!data.equals("MEDIA"))return null;
             found=new NbtRequest(id,at,kind,data);

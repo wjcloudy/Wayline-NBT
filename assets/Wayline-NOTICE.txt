@@ -1,0 +1,22 @@
+Wayline for BMW i3 · NBT EVO
+Independent project by wjcloudy. No affiliation with or endorsement by
+BMW AG or NBTFoundry. BMW, i3 and iDrive belong to their respective owners.
+https://github.com/wjcloudy/Wayline-NBT
+
+Wayline by wjcloudy, © 2026. All rights reserved except as licensed.
+NBTFoundry may build and distribute Wayline NBT and display the original
+Monogram icon with the app and in its catalogue. Recipients may install
+and run these packages on their own equipment. See LICENSE.md and
+release/ICON-LICENSE.md in the source repository.
+Third-party terms apply to their respective works.
+
+This package contains code built with the NBTFoundry SDK (MPL 2.0).
+Source for this build of the SDK
+https://github.com/NBTFoundry/sdk/tree/cc79fbdf0afd2ec16b7bcc3ea38d1556feef0e24
+See NBTFoundry-NOTICE.txt and MPL-2.0.txt. See Lato.txt for the Lato
+typeface, Tabler-LICENSE.txt for adapted outline icons, i3-NOTICE.txt
+for the vehicle renders, Readings-NOTICE.txt for OBDb signal descriptions
+and Map-NOTICE.txt for map and postcode data.
+
+For parked testing. Software and estimates are provided as is.
+Refer to the vehicle instruments and manufacturer's guidance.

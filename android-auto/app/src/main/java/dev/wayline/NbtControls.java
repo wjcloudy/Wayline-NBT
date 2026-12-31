@@ -26,7 +26,7 @@ final class NbtControls {
     static String state(){
         if(enabled()||NbtNavigation.running())return message;
         String reason=NbtNavigation.status();
-        return reason.isEmpty()?"Choose navigation for guidance on iDrive.":reason;
+        return reason.isEmpty()?"Start the link before searching on iDrive.":reason;
     }
     static void attach(NbtScreen page){current=new WeakReference<>(page);next=beat=0;}
     static void detach(NbtScreen page){

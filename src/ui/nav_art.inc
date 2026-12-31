@@ -19,7 +19,9 @@ struct Mark {
     const Road* road;
     int lane;
     double ox,oy;
+    bool mirror;
     Pt project(double x,double f)const{
+        if(mirror)x=-x;
         if(!road)return {ox+x*.76,oy+(52.-f)*.595};
         double origin=Road::horizon(),nearWidth=road->width(321);
         double depth=std::max(1.36,nearWidth*.020)*f;
@@ -105,14 +107,14 @@ template<class Projection> struct Outline {
     }
 };
 
-void indication(Ink& pen,Mark face,unsigned signs,bool selected){
+void indication(Ink& pen,Mark face,unsigned signs,bool selected,bool rightTraffic){
     if(!signs)return;
     Outline<Mark> p(face);
     // A thin blue lower edge gives the white marking contrast on mint.
     auto finish=[&](){
-        if(!face.road)p.fill(pen,0xffffff,0xe1f5ff);
-        else if(selected)p.fill(pen,0xffffff,0x8edcff,0x186aa2,2,0xf6fdff);
-        else p.fill(pen,0x9bbbd7,0x4f749a,0x0c2540,1,0x9fbdd7);
+        if(!face.road)p.fill(pen,0xffffff,skin(0xe1f5ff));
+        else if(selected)p.fill(pen,0xffffff,skin(0x8edcff),skin(0x186aa2),2,0xf6fdff);
+        else p.fill(pen,skin(0x9bbbd7),skin(0x4f749a),skin(0x0c2540),1,skin(0x9fbdd7));
     };
     // Forked lanes share one continuous stem and one specular edge. With
     // separate overlaid arrows the two small heads met at the shoulder and
@@ -191,6 +193,8 @@ void indication(Ink& pen,Mark face,unsigned signs,bool selected){
         }
     }
     if(signs&128){
+        // Mirror only the return branch, never the lane order or the other arrows.
+        p.plane.mirror=rightTraffic;
         double shift=(signs&127)?0:-11;
         p.line(shift-4.6,1);p.line(shift-4.6,59);
         p.curve(shift-4.6,109,shift+28.6,109,shift+28.6,59,24);
@@ -202,15 +206,14 @@ void indication(Ink& pen,Mark face,unsigned signs,bool selected){
         p.line(shift+4.6,1);finish();
     }
 }
-// The UK route packet includes the exit ordinal, never a roundabout
-// diagram. A clockwise ring indicates circulation only. Its head is
-// deliberately the same for every exit, without invented approach angles.
+// The route supplies an exit ordinal and circulation, not exit angles.
+// Mirror the geometry before projection and keep the numeral upright.
 struct Roundel {
-    double x,y;
-    Pt project(double u,double v)const{return {x+u,y+v};}
+    double x,y,d;
+    Pt project(double u,double v)const{return {x+d*u,y+v};}
 };
-void roundabout(Ink& pen,int x,int y){
-    Outline<Roundel> mark({double(x),double(y-4)});
+void roundabout(Ink& pen,int x,int y,bool rightTraffic){
+    Outline<Roundel> mark({double(x),double(y-4),rightTraffic?-1.:1.});
     constexpr double pi=3.14159265359;
     mark.line(-3.3,37);
     mark.line(-3.3,32);
@@ -219,7 +222,7 @@ void roundabout(Ink& pen,int x,int y){
         double a=1.925+(2.*pi-1.925-.145)*i/33.;
         mark.line(29.75*cos(a),29.75*sin(a));
     }
-    // A polished, gently rounded arrowhead on the clockwise tangent.
+    // A polished, gently rounded arrowhead on the tangent.
     mark.line(30.,-1.3);mark.line(35.4,-5.);
     mark.round(37.6,-6.3,36.5,-3.7);
     mark.line(27.5,15.9);mark.round(26.7,17.7,25.8,15.9);
@@ -232,7 +235,7 @@ void roundabout(Ink& pen,int x,int y){
     mark.curve(2.2,23.25,3.3,24.3,3.3,26.2,4);
     mark.line(3.3,37);mark.round(3.3,39,1.3,39);
     mark.line(-1.3,39);mark.round(-3.3,39,-3.3,37);
-    mark.fill(pen,0xffffff,0x94deff,0x105391,2,0xffffff);
+    mark.fill(pen,0xffffff,skin(0x94deff),skin(0x105391),2,0xffffff);
 }
 // A low, rounded glass pointer. The map and lane cameras place the ground
 // contact at the origin, with the upper facets slightly above the road.
@@ -264,22 +267,22 @@ void pointer(Ink& pen,Pointer pose){
         p.curve(-21.5,-6.3,-10.8,15.2,-2.2,32);
         p.fill(pen,top,base);
     };
-    body(1.14,4.1,0x082c59,0x000c20);
-    body(1.106,2.2,0x4186bf,0x145399);
-    body(1.11,0,0xfcffff,0x96dbff);
-    body(1.,0,0x36c2ff,0x064fce);
+    body(1.14,4.1,skin(0x082c59),skin(0x000c20));
+    body(1.106,2.2,skin(0x4186bf),skin(0x145399));
+    body(1.11,0,0xfcffff,skin(0x96dbff));
+    body(1.,0,skin(0x36c2ff),skin(0x064fce));
     p.line(0,34.1);p.curve(-10.4,15.7,-21.1,-6.1,-28.3,-24.3);
     p.round(-29.6,-29.4,-24.7,-27.4);
     p.line(-2.8,-17.4);p.line(.5,-14.6);
-    p.fill(pen,0xb6f7ff,0x087cf5);
+    p.fill(pen,skin(0xb6f7ff),skin(0x087cf5));
     p.line(0,34.1);p.curve(10.4,15.7,21.1,-6.1,28.3,-24.3);
     p.round(29.6,-29.4,24.7,-27.4);
     p.line(2.8,-17.4);p.line(-.1,-14.6);
-    p.fill(pen,0x3bcbff,0x073fb9);
+    p.fill(pen,skin(0x3bcbff),skin(0x073fb9));
     // Edge reflection along the two wings and the raised centre line.
     p.line(-27.3,-26.7);p.line(0,-13.6);p.line(27.3,-26.7);
-    p.line(0,-16.5);p.fill(pen,0x6bdeff,0x247fe5);
+    p.line(0,-16.5);p.fill(pen,skin(0x6bdeff),skin(0x247fe5));
     p.line(0,33.6);p.line(.88,-14.2);p.line(-.88,-14.2);
-    p.fill(pen,0xf5ffff,0x95eaff);
+    p.fill(pen,0xf5ffff,skin(0x95eaff));
 }
 } // namespace navart

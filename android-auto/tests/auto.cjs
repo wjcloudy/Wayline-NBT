@@ -20,7 +20,7 @@ const out=path.join(__dirname,'../app/build/auto-checks');
     window.Phone={
       shared:()=>'',resumeTrip:()=>'',state:()=>'',projection:()=>3,canFloat:()=>false,
       hasTrafficKey:()=>false,learnedEfficiency:()=>'[0,0]',projectedProfile:x=>window.saved=JSON.parse(x),
-      nbtStatus:()=>'Paired',huStatus:()=>'Live iDrive · SME',huSummary:()=>'67.3% SME  ·  97 mi  ·  8.0 °C',nbtLink:()=>window.opened++,
+      carPaired:()=>true,carReadings:()=>true,phoneMap:()=>'UK · 27 Dec 2026',nbtMaps:()=>window.mapsOpened=true,nbtStatus:()=>'Paired',huStatus:()=>'Live iDrive · SME',huDashboard:()=>JSON.stringify({soc:67.3,rangeKm:156,outside:8}),nbtLink:()=>window.opened++,
       begin:t=>window.trips.push(JSON.parse(t)),voicePlace:()=>{},
       search:q=>receive('places',JSON.stringify([{name:'Oxford station',lat:51.752,lon:-1.2577}]))
     };
@@ -30,8 +30,8 @@ const out=path.join(__dirname,'../app/build/auto-checks');
     assert.equal(await p.locator('#ownChoice').getAttribute('aria-pressed'),'true');
     assert.equal(await p.evaluate(()=>document.documentElement.classList.contains('night')),true);
     assert.equal(await p.locator('#carFeed').count(),1);
-    assert.equal(await p.locator('#carFeed').innerText(),'Live iDrive · SME');
-    assert.match(await p.locator('#carReading').innerText(),/67.3% SME/);
+    assert.equal(await p.locator('#carFeed').innerText(),'Live');
+    assert.match(await p.locator('#carReading').innerText(),/67.3%/);
     assert.equal(await p.locator('#soc').isVisible(),false);
     assert.doesNotMatch(await p.innerText('article'),/Bluetooth|OBD|dongle|adapter/i);
     assert.deepEqual(await p.evaluate(()=>{
@@ -39,7 +39,40 @@ const out=path.join(__dirname,'../app/build/auto-checks');
       return [visitLevel(stop,true),leaveLevel(stop),visitLevel({...stop,target:80,minutes:12},true),
         visitLevel({...stop,safe:false}),visitLevel({...stop,arrival:null}),visitLevel({...stop,arrival:45})];
     }),['62% · No charge needed','62%','62% → 80% · 12 min','62% · Check next leg','—','45% · No charge needed']);
-    if(width===412)await p.screenshot({path:path.join(out,'phone.png')});
+    assert.equal(await p.locator('#phoneMap').innerText(),'UK · 27 Dec 2026');
+    assert.match(await p.innerText('#transferHint'),/Send to iDrive/);
+    assert.equal(await p.locator('#startNav').isVisible(),false);
+    assert(await p.locator('#openOffline').evaluate(el=>el.getBoundingClientRect().bottom<innerHeight||innerHeight<440));
+    assert.equal(await p.locator('#pairNote').isVisible(),false);
+    assert.equal(await p.innerText('#rangeNumber'),'97');
+    assert.equal(await p.innerText('#airNumber'),'8 °C');
+    if(width===412){
+      await p.evaluate(async()=>{await document.fonts.ready;await document.getElementById('phoneCar').decode()});
+      await p.screenshot({path:path.join(out,'phone.png')});
+    }
+    await p.evaluate(()=>{
+      window.good=Phone.huDashboard;Phone.huDashboard=()=>JSON.stringify({soc:30,rangeKm:179,outside:-12.5});
+      checkParkedCharge();
+    });
+    assert.equal(await p.getAttribute('#carStats','data-level'),'reserve');
+    assert.equal(await p.innerText('#rangeNumber'),'111');
+    if(height>500)assert(await p.evaluate(()=>{
+      const rect=id=>document.getElementById(id).getBoundingClientRect();
+      // The outer tenth of this transparent render contains no bodywork.
+      return rect('phoneCar').right-rect('phoneCar').width*.09+8<rect('carReading').left;
+    }));
+    await p.evaluate(()=>{Phone.huDashboard=()=>JSON.stringify({soc:10});checkParkedCharge()});
+    assert.equal(await p.getAttribute('#carStats','data-level'),'low');
+    assert.equal(await p.innerText('#airNumber'),'');
+    assert.equal(await p.innerText('#rangeNumber'),'');
+    await p.evaluate(()=>{Phone.huDashboard=()=>'';checkParkedCharge()});
+    assert.equal(await p.innerText('#levelNumber'),'');
+    assert.equal(await p.innerText('#carFeed'),'Waiting');
+    await p.evaluate(()=>{Phone.huDashboard=window.good;checkParkedCharge()});
+    await p.click('#openOffline');
+    assert.equal(await p.evaluate(()=>window.mapsOpened),true);
+    await p.evaluate(()=>{Phone.sendsTrips=()=>true;checkParkedCharge()});
+    assert.match(await p.innerText('#transferHint'),/automatically/);
     await p.evaluate(()=>{
       const bands=Array.from({length:12},(_,i)=>[20+10*i,1,1,1.05,14+.01*i*i,[0,2,9,48,89,189,240,75,82,133,23,0][i]]);
       const groups=Array.from({length:4},(_,i)=>({cells:[[10,3],[24,3.1],[78,3.4],[96,3.9],[112,4],[22,4.1],[9,3.9],[1]],delta:-.15,shift:.06}));

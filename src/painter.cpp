@@ -13,16 +13,22 @@ void Backdrop::add(unsigned kind,double x,double y,const char* label){
     memcpy(l.value,label,strlen(label)+1);
 }
 namespace {
-constexpr unsigned colours[Village]={0,0x103239,0x0a4170,0x112944,0x227aba,0x156198,
+constexpr unsigned ocean[Village]={0,0x103239,0x0a4170,0x112944,0x227aba,0x156198,
     0x27415c,0x253f56,0x35556e,0x426887,0x497496,0x6493b6,0x73a4c8,0x80b2d7};
+// Keep water and parks distinct from the warm road hierarchy. The worker
+// receives a copy of the palette choice with the camera, never a UI global.
+constexpr unsigned ember[Village]={0,0x18282a,0x1e344b,0x39151e,0x6186a1,0x416078,
+    0x522a31,0x682b36,0x9e3645,0xc34750,0xd65354,0xe46c68,0xf18a75,0xffb098};
 constexpr double widths[Village]={0,0,0,0,1.8,1.8,.8,1.1,2.1,2.75,3.4,4.,4.75,5.6};
 struct Draw {
     Backdrop& frame;
     Ink ink;
     const Camera& camera;
+    const unsigned* colours;
     int budget=16000000;
     double x0,y0,dx,dy;
-    Draw(Backdrop& f,uint8_t* rank):frame(f),ink(f.pixels,f.Width,f.Height,rank),camera(f.camera){}
+    Draw(Backdrop& f,uint8_t* rank):frame(f),ink(f.pixels,f.Width,f.Height,rank),camera(f.camera),
+        colours(camera.ember?ember:ocean){}
     double x(const uint8_t* p)const{return x0+le16(p)*dx;}
     double y(const uint8_t* p)const{return y0+le16(p+2)*dy;}
     // This is an even/odd fill of clipped OSM areas. Bound both the number
@@ -72,7 +78,7 @@ struct Draw {
         ink.kind=type<=Built?(type==Water?3:type==Green?2:1):int(type);
         if(type<=Built){area(p,n,colours[type]);return;}
         double mpp=camera.metres;
-        double pen=std::max(.55,widths[type]*(mpp<4?1.05:mpp<10?.78:mpp<28?.59:mpp<85?.48:.38));
+        double pen=std::max(.55,widths[type]*(camera.perspective?1.24:1.)*(mpp<4?1.05:mpp<10?.78:mpp<28?.59:mpp<85?.48:.38));
         double length=0,lx=0,ly=0;
         bool visible=false;
         for(unsigned i=1;i<n;i++){
@@ -141,12 +147,12 @@ void Painter::loop(){
         if(load){
             FileAccess access;
             tiles_.open(dir_);
-            pthread_mutex_lock(&lock_);date_=tiles_.date;invalid_=tiles_.rejected;pthread_mutex_unlock(&lock_);
+            pthread_mutex_lock(&lock_);date_=tiles_.date;region_=tiles_.region;invalid_=tiles_.rejected;pthread_mutex_unlock(&lock_);
         }
         if(!doWork){poll(nullptr,0,45);continue;}
         v.serial=++serial_;v.camera=c;v.n=0;v.tiles=v.bad=0;v.date=tiles_.date;
         int size=v.Width*v.Height;
-        std::fill(v.pixels,v.pixels+size,0x0a1e32);
+        std::fill(v.pixels,v.pixels+size,c.ember?0x200e17:0x0a1e32);
         memset(rank_,0,size);
         if(tiles_.count()){
             int z=c.metres<=8?0:c.metres<=35?1:c.metres<=185?2:3;
@@ -154,7 +160,7 @@ void Painter::loop(){
             for(;;){
                 int dx=int(std::min(360e6,(v.Width*.5+3)/c.sx));
                 int dy=int(std::min(180e6,(v.Height*.5+3)/c.sy));
-                box=Box::around(c.centre,dx,dy,z);
+                box=Box::around(c.centre,dx,dy,z,*tiles_.region);
                 if(z>=3||tiles_.weight(box,z)<(z>=2?3600000u:1650000u))break;
                 z++;
             }

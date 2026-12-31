@@ -40,12 +40,15 @@ def build():
                for p in sorted(licences.rglob("*")) if p.is_file()]
     require(entries, "Toolchain notices are missing")
     for name in ("i3-NOTICE.txt", "NBTFoundry-NOTICE.txt", "Lato.txt", "MPL-2.0.txt",
-                 "Tabler-LICENSE.txt", "Readings-NOTICE.txt"):
+                 "Tabler-LICENSE.txt", "Readings-NOTICE.txt", "Map-NOTICE.txt", "Wayline-NOTICE.txt"):
         entries.append((Path("assets") / name, "licences/" + name))
     entries.extend([
         (public, public.name), (binary, binary.name), (staged, PHONE_DRIVE),
         (ROOT / "PARKED.html", "START.html"), (ROOT / "START.html", "NBT.html"),
         (ROOT / "INSTALL.txt", "INSTALL.txt"), (ROOT / "results.txt", "results.txt"),
+        *[(Path(name), name) for name in ("LICENSE.md", "NOTICE.md", "release/ICON-LICENSE.md",
+                                         "release/icon.svg", "release/icon.png")],
+        (APP / "src/main/assets/credits/apache-2.0.txt", "licences/Android-Apache-2.0.txt"),
         (Path("android-auto/NETWORKS.md"), "NETWORKS.md"),
         (APP / "src/main/assets/offline/credits.txt", "licences/Android-map-credits.txt"),
         (Path("docs/Drive.md"), "docs/Drive.md"), (Path("docs/Maps.md"), "docs/Maps.md"),

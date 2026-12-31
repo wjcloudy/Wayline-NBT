@@ -73,5 +73,11 @@ for label,flags in [('wide-',()),('split-',('--compact',))]:
             d.push();d.push(1024)
             d.shot(label+'native-cancel',7)
             d.push(8);d.turn(8)
-            d.shot(label+'native-pack',12,.78)
+            capacity=d.shot(label+'native-pack',12,.78)
+            if not flags:
+                # Separator below the five map rows. A shared 394px divider
+                # used to cross both the capacity text and its icon.
+                divider=capacity.getpixel((913,420))
+                assert all(capacity.getpixel((x,420))==divider for x in range(910,1337))
+                assert any(min(capacity.getpixel((x,394))[:3])>156 for x in range(948,1337))
             print('PASS',label,'real UK graph, charger, BMW destination, settings, Left and BACK with no handset')

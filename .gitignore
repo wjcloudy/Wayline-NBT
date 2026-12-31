@@ -10,6 +10,7 @@ core.*
 __pycache__/
 *.pem
 !release/wayline-public.pem
+!android-auto/app/src/main/res/raw/map_key.pem
 *.key
 .env*
 release/*.nbt
@@ -32,3 +33,6 @@ release/AUTO-SHA256.txt
 /output/wayline-review-*/
 /output/wayline-studio/
 /output/wayline-drive/
+/tools/ci/node_modules/
+/output/pdf/Wayline-Start.pdf
+/tmp/pdfs/

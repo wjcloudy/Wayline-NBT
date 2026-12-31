@@ -48,7 +48,7 @@ struct Motion {
     Glide group,topMenu,column,row,letter,course,actionOpen,actionCursor;
     bool haveCourse=false;
     Glide orbit,cutaway,wheels,thermal,speed;
-    Glide span,needle,reveal,shaft,accelerator,lateral,longitudinal,roadSpeed,heat[4],recovered;
+    Glide span,needle,reveal;
     Glide chartMax,chartMin;
     TraceClock traceClock;
     int scaleScene=-1;
@@ -67,26 +67,6 @@ struct Motion {
         const double kw=t.sample.pack.kw();
         span.target(t.secondsShown(),now,changed,306);
         reveal.instrument=true;
-        if(t.page==Drive){
-            const Force force=t.force();
-            lateral.observe(force.lateral,now,changed,142);
-            longitudinal.observe(force.along,now,changed,142);
-            const double pedal=t.demo?(std::isfinite(kw)?std::min(100.,std::max(0.,-kw/1.3)):NAN):
-                t.inputsFresh()?t.car.inputs.pedal:NAN;
-            accelerator.observe(pedal,now,changed,156);
-            const auto& motor=t.sample.drive;
-            shaft.observe(motor.rpm,now,changed,560);
-            roadSpeed.observe(t.displayedKph(),now,changed,t.broadcastSpeed()?
-                unsigned(limit(double(t.radio.road.interval)*.86,62.,175.)):t.clusterSpeed()?251:172);
-            if(t.driveView()==Cockpit::Matrix){
-                const double readings[]={t.sample.pack.temp,motor.hotMotor(),motor.hotInverter(),motor.converter};
-                for(int k=0;k<4;++k)heat[k].observe(readings[k],now,changed,408);
-            }
-            if(t.driveView()==Cockpit::Economy){
-                const auto& trip=t.tripTotals();
-                recovered.observe(trip.used>.01?100.*trip.recovered/trip.used:NAN,now,changed,240);
-            }
-        }
         const auto& recent=t.sessions.recent;
         traceClock.follow(now,t.sessions.period(now),!dc&&!t.demo&&t.graphRate()==2,changed);
         unsigned glide=196;
@@ -123,7 +103,7 @@ struct Motion {
         if(t.carView.open)return 800;
         if(t.page==Faults)return 820+t.faults.unit;
         return t.page*16+(t.page==Places?int(t.remote.mode):t.page==Vehicle?0:
-            t.page==Cabin?int(t.doorView):t.page==Drive?(t.tripView?1:t.driveMap()?32+t.driveView():t.drivePack()?2:3+t.driveView()):t.page==Charge?int(t.chargeSummary):t.page==Journey?int(t.perspective()):
+            t.page==Cabin?int(t.doorView):t.page==Drive?(t.tripView?1:t.driveMap()?2:t.panorama()?4:t.fullDrive()?3:5):t.page==Charge?int(t.chargeSummary):t.page==Journey?int(t.perspective()):
             t.page==Efficiency?int(t.plot):t.page==Media?int(t.player.panel)*3+int(t.player.source):0);
     }
     static int focusOf(const State& t){
@@ -179,18 +159,6 @@ struct Motion {
         }else if(t.page==Efficiency){
             thermal.target(t.graphTemp(),now,changed||fabs(thermal.to-t.graphTemp())>1,148);
             speed.target(t.graphSpeed(),now,changed||fabs(speed.to-t.graphSpeed())>1,151);
-        }else if(t.page==Cabin){
-            // A detent moves nine degrees. Enter the cutaway from above.
-            if(reset||scene/16!=Cabin)orbit.target(12,now,true);
-            double distance=fabs(orbit.value(now)-t.cabinView);
-            orbit.target(t.cabinView,now,false,unsigned(115+21*distance));
-        }else if(t.page==Drive&&!t.tripView&&t.drivePack()){
-            // One short, interruptible camera move on entry. No looping
-            // rotation while driving. Tilt reveals the working chassis.
-            double angle=t.roadSensors()?306.:54.;
-            if(changed)orbit.target(t.drivePack()?angle+24:angle-21,now,true);
-            orbit.target(t.drivePack()?angle+24:angle,now,false,t.drivePack()?460:560);
-            cutaway.target(t.drivePack(),now,changed,440);
         }else if(t.page==Faults){
             row.target(at-t.faults.top(),now,jump);
         }else if(t.page==Options){
@@ -217,11 +185,8 @@ struct Motion {
         return first;
     }
     bool changing()const{return duration&&now>=start&&now-start<duration;}
-    bool movingCar()const{return (scene==800||scene==Vehicle*16||scene==Drive*16+2||scene/16==Cabin)&&(orbit.moving(now)||cutaway.moving(now)||wheels.moving(now));}
+    bool movingCar()const{return (scene==800||scene==Vehicle*16)&&(orbit.moving(now)||cutaway.moving(now)||wheels.moving(now));}
     bool animating()const{return changing()||(haveCourse&&course.moving(now))||span.moving(now)||needle.moving(now)||reveal.moving(now)||
-        shaft.moving(now)||accelerator.moving(now)||lateral.moving(now)||longitudinal.moving(now)||
-        roadSpeed.moving(now)||recovered.moving(now)||heat[0].moving(now)||heat[1].moving(now)||
-        heat[2].moving(now)||heat[3].moving(now)||
         chartMax.moving(now)||chartMin.moving(now)||movingCar()||group.moving(now)||topMenu.moving(now)||actionCursor.moving(now)||actionOpen.moving(now)||column.moving(now)||row.moving(now)||letter.moving(now)||thermal.moving(now)||speed.moving(now);}
     int dy(int step)const{return int(lround(step*row.value(now)));}
     int dx(int step)const{return int(lround(step*column.value(now)));}

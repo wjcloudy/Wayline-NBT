@@ -255,21 +255,23 @@ function preferenceSections(){
  const health=$('soh').value;
  const reserve=$('reserve').value+($('reserveUnit').value==='pct'?'%':' '+$('reserveUnit').value);
  return [
-   ['carOptions','car','Car & battery',`${$('profile').value} · ${health}% SOH · ${reserve} reserve`],
-   ...(typeof Phone!=='undefined' && typeof Phone.nbtLink==='function'?[['nbtLink','nav','BMW iDrive · battery and tyres',Phone.huStatus?.()||Phone.nbtStatus()]]:[]),
+   ['carOptions','car','Car & battery',`${$('profile').value} · ${health}% battery health · ${reserve} reserve`],
+   ...(typeof Phone!=='undefined' && typeof Phone.nbtLink==='function'?[['nbtLink','monitor','BMW iDrive',Phone.carPaired?.()?'Paired · readings, trips and music':'Pair Wayline separately from NBT Manager']]:[]),
+   ...(phone?.nbtMaps?[['nbtMaps','atlas','Offline maps','Download to this phone or send to iDrive']]:[]),
+   ['phoneNavPrefs','device','Phone navigation',(mapsMode?'Google Maps':'Wayline')+' for new trips'],
    ['trimPrefs','live','Learned efficiency',efficiencySummary()],
    ['drivePrefs','plug','Preferred networks',n.length?n.slice(0,2).join(' · ')+(n.length>2?' +'+(n.length-2):''):'All charging networks'],
    ['savedPrefs','star','Favourite chargers',Object.keys(prefs.starred||{}).length+' saved on this phone'],
    ['tariffPrefs','bolt','Charging prices',v.refreshRates?'Published rates & estimates':'Manual rates & estimates'],
-   ['navPrefs','nav','Navigation & display','3D tilt, units & phone overlay'],
+   ['navPrefs','nav','Map & display','3D tilt, units & phone overlay'],
    ['journeyPrefs','live','Driving & history','Spoken alerts, weather & trip log'],
    ['moreSettings','settings','Traffic & data',$('tom').dataset.saved==='yes'?'TomTom key saved':$('tom').value.trim()?'TomTom for this trip':'Set up TomTom traffic']
  ];
 }
 function preferenceIndex(){
  const sections=preferenceSections();
- $('prefIndex').innerHTML=($('preferences').dataset.trip?'<p>Settings for this trip. Recalculate the route to change planned stops.</p>':'<p>Trip preferences</p>')+sections.map(([id,glyph,title,description])=>`<button type="button" data-pref="${id}"><i>${icon(glyph,22)}</i><span class="grow"><b>${title}</b><small>${escapeText(description)}</small></span>${icon('next',19)}</button>`).join('');
- $('carSummary').textContent=`${$('profile').value} · ${$('targetMph').value} mph · ${$('soh').value}% SOH`;
+ $('prefIndex').innerHTML=($('preferences').dataset.trip?'<p>Settings for this trip. Recalculate the route to change planned stops.</p>':'<p>These settings apply to your phone. Adjust the dashboard in Wayline on iDrive.</p>')+sections.map(([id,glyph,title,description])=>`<button type="button" data-pref="${id}"><i>${icon(glyph,22)}</i><span class="grow"><b>${title}</b><small>${escapeText(description)}</small></span>${icon('next',19)}</button>`).join('');
+ $('carSummary').textContent=`${$('profile').value} · ${$('targetMph').value} mph · ${$('soh').value}% health`;
 }
 function preferencePage(page=''){
  const dialog=$('preferences');
@@ -293,6 +295,13 @@ function tripPageValues(page){
 }
 function leavePreferences(done=false){
  const dialog=$('preferences');
+ if(dialog.dataset.page==='phoneNavPrefs'){
+   // Save only this choice. It belongs to future phone trips, never a running guide.
+   if(done)save({maps:$('mapsChoice').getAttribute('aria-pressed')==='true'});
+   applyPhoneNavigator(prefs.maps===true);
+   if(done){preferenceIndex();dialog.close()}else preferencePage();
+   return;
+ }
  if(dialog.dataset.page==='trimPrefs'){
    if(done)dialog.close();else preferencePage();
    return;
@@ -382,12 +391,13 @@ function setupPreferences(){
  tilt.oninput();
  preferenceIndex();
  $('settingsButton').onclick=()=>preferencePage();
- $('navSettings').onclick=()=>preferencePage('navPrefs');
+ $('navSettings').onclick=()=>preferencePage('phoneNavPrefs');
  $('carSettings').onclick=()=>preferencePage('carOptions');
  $('prefIndex').onclick=e=>{
    const b=e.target.closest('[data-pref]');
    if(b?.dataset.pref==='diagnostics')return openDiagnostics();
    if(b?.dataset.pref==='nbtLink')return Phone.nbtLink();
+   if(b?.dataset.pref==='nbtMaps')return Phone.nbtMaps();
    if(b)preferencePage(b.dataset.pref);
  };
  $('prefBack').onclick=()=>leavePreferences();

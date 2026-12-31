@@ -15,13 +15,17 @@ class Planner {
     Query request;
     Result answer=Idle;
     Stats work;
+    const atlas::Region* expected=nullptr;
+    unsigned expectedDate=0;
+    Result check(int input);
     static bool stopped(void* user);
     static void* run(void* user);
     void reap();
 public:
     Stats info;
+    long diskBytes=0;
     Result installed=Missing,last=Idle;
-    void scan(const char* files);
+    void scan(const char* files,const atlas::Region* region=nullptr,unsigned date=0);
     bool start(const char* files,const Query& q);
     Result poll(Route& route);
     void cancel();

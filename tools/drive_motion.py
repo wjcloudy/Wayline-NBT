@@ -27,7 +27,8 @@ def signals(t):
 
 
 class Simulator:
-    def __init__(self, root, bus):
+    def __init__(self, root, bus, track=()):
+        self.track = track
         self.root, self.bus = root, bus
         self.end = threading.Event()
         self.start = time.monotonic()
@@ -38,14 +39,26 @@ class Simulator:
     def data(self):
         try:
             seq = 0
+            vertex = 1
+            metres, previous = 0., 0.
             while not self.end.is_set():
                 t = time.monotonic() - self.start
                 kph, accel, lateral, output = signals(t)
+                metres += kph * (t - previous) / 3.6
+                previous = t
                 seq += 1
                 if seq % 3 == 1:
                     reports = {"driving.acceleration": '{"lateral":%.2f,"longitudinal":%.2f}' % (lateral, accel),
                                "driving.acceleratorPedal": '{"position":%d,"ecoPosition":0}' % max(0, round(output / 1.22)),
                                "driving.brakeContact": int(output < -40)}
+                    if self.track and seq % 6 == 1:
+                        while vertex < len(self.track)-1 and self.track[vertex][2] <= metres:
+                            vertex += 1
+                        x, y, at = self.track[vertex-1]
+                        u, v, end = self.track[vertex]
+                        q = min(1., (metres-at) / max(1, end-at))
+                        reports["navigation.GPSPosition"] = ('{"latitude":%.7f,"longitude":%.7f}' %
+                            ((y+q*(v-y))/1e6, (x+q*(u-x))/1e6))
                     if self.rapid_cds or seq % 18 == 1:
                         reports["driving.speedActual"] = round(kph)
                     if seq % 60 == 1:
@@ -133,14 +146,19 @@ def record(d, sim, output):
         time.sleep(.25)
     proc = subprocess.Popen(args, stdin=subprocess.PIPE)
     try:
-        for name, steps, seconds in [('K', 0, 6.8), ('M', 2, 8.2), ('N', 1, 7.5),
-                                     ('O', 1, 6.4), ('P', 1, 5.0)]:
-            if steps:
+        for name, seconds in [('A1', 8), ('M1', 7), ('A4', 8)]:
+            if name == 'M1':
+                d.push(2048)
+            if name == 'A4':
+                d.push(1024)
+                time.sleep(.7)
                 d.push(512)
-                time.sleep(.12)
-                d.turn(steps)
-                time.sleep(.44)
+                time.sleep(.7)
                 d.push()
+                d.turn(1)
+                time.sleep(.85)
+                d.push()
+                d.push(4)
             time.sleep(seconds)
             assert not sim.errors, sim.errors
             d.shot('drive-live-' + name, 15, 0)
@@ -158,13 +176,21 @@ def main():
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
-        prefs = b'WLC4' + bytes([10 * 16, 6, 2, 0, 3, 3])
+        prefs = b'WLC5' + bytes([0, 6, 2, 0, 3, 3])
         (root / 'cockpit.bin').write_bytes(prefs + struct.pack('<I', zlib.crc32(prefs)))
         bus, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
         os.dup2(child.fileno(), 10)
         with bus, child, socket.socket(fileno=10) as channel:
-            sim = Simulator(root, bus)
-            with run(root, demo=False, diag=channel) as d:
+            # Replay positions along the public example only. Keep M1 in
+            # free drive with offline roads, without any imported routes.
+            replay = Path('assets/replay')
+            r = (replay / 'route0.wlr').read_bytes()
+            assert r[:8] == b"WLROUTE1" and r[43:49] == b"Oxford"
+            count, = struct.unpack_from('<I', r, 20)
+            track = [struct.unpack_from('<iiI', r, 43+r[42]+i*12) for i in range(count)]
+            sim = Simulator(root, bus, track)
+            (root / 'uk.wlv').symlink_to((replay / 'uk.wlv').resolve())
+            with run(root, demo=False, diag=channel, files=root) as d:
                 threads = [threading.Thread(target=f, daemon=True) for f in [sim.reply, sim.data]]
                 for task in threads:
                     task.start()

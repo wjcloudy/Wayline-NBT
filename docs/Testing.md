@@ -1,6 +1,37 @@
 # Building and testing Wayline
 
-**NBT 0.5.9 · Android 0.82**. Start in the repository root. Use a Linux workspace or WSL for native code. The Java build can also run from Windows with the SDK command-line tools. No BMW firmware is needed for these tests.
+**NBT 0.5.11 · Android 0.84**. Start in the repository root. Use a Linux workspace or WSL for native code. The Java build can also run from Windows with the SDK command-line tools. No BMW firmware is needed for these tests.
+
+## Local pipeline
+
+The entire check runs locally without GitHub-hosted minutes, a connected phone, signing credentials or BMW firmware. On Windows, install Node 22 with npm, JDK 21 and the Android command-line tools. Point `ANDROID_HOME` at the Windows SDK with `platforms;android-35` and `build-tools;34.0.0`. Use Ubuntu in WSL with the packages under [Build from source](#build-from-source). From the checkout in PowerShell run
+
+```powershell
+.\tools\ci\local.ps1
+```
+
+The first run downloads the pinned SDK, toolchain, Gradle dependencies and Chromium. Set `CHROME` to an installed Chromium or Edge executable to reuse it. Optional arguments include `-Gradle` for a local Gradle 8.9 executable, `-OfflineGradle` for a populated cache, `-TestJars` for local test dependencies, `-UkZip` for the full UK pack and `-RegionalMaps` for a directory of signed regional file pairs. Missing optional data skips the corresponding full-size tests.
+
+The native step builds the desktop simulator and ARM module, verifies a trial package with a throwaway key and checks its size. It then tests pages, controller input, data collection and routes with simulated inputs. The Android step runs unit and layout tests, lint, APK signing and alignment checks. The last step composes the header from the current captures and checks the illustrated README against the generated files. The debug APK is at `android-auto/app/build/outputs/apk/debug/app-debug.apk`. The unsigned ARM module is `build/wayline.so`. Follow [packaging](#build-and-verify-nbt-packages) to create a signed car update.
+
+On Linux with the same SDK, JDK, Node and native dependencies, use these commands from the repository root.
+
+```sh
+bash tools/ci/native.sh
+bash android-auto/gradlew -p android-auto :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+"$ANDROID_HOME/build-tools/34.0.0/apksigner" verify android-auto/app/build/outputs/apk/debug/app-debug.apk
+"$ANDROID_HOME/build-tools/34.0.0/zipalign" -c 4 android-auto/app/build/outputs/apk/debug/app-debug.apk
+npm ci --prefix tools/ci --ignore-scripts --no-audit --no-fund
+export PW="$PWD/tools/ci/node_modules/playwright"
+tools/ci/node_modules/.bin/playwright install --with-deps chromium
+node android-auto/tests/nbt.cjs
+node android-auto/tests/auto.cjs
+node tools/ci/header.cjs
+python3 -B tools/guide.py
+python3 -B tools/guide.py --check
+```
+
+The [workflow](https://github.com/wjcloudy/Wayline-NBT/blob/main/.github/workflows/build.yml) skips all jobs for private repositories. For public builds, a pull request produces a preview. A successful main branch build updates only the marked README sections and the approved images under `docs/screens` if the branch is still at the tested revision. The final job needs permission to write to main. Branch protection may require applying its preview via a pull request instead. No release signing key goes to the runner. Edit `tools/guide.py` for captions, `tools/ci/header.cjs` for composition and [Artwork.md](https://github.com/wjcloudy/Wayline-NBT/blob/main/tools/ci/Artwork.md) for the image source. All captures use test fixtures. For the phone-size PDF, install ReportLab and run `python3 -B tools/ci/quickstart.py` after the screenshot checks. The guide is written to `output/pdf/Wayline-Start.pdf` and also ships in the public workflow preview.
 
 ## Run the desktop simulator
 
@@ -37,7 +68,7 @@ For a silent video of the controller tour set FFMPEG to an executable supporting
 
 The native tests include 60-second rolling power peaks, history gaps, independent polling, cache expiry and stable track interpolation. `tests/service.py` exercises a combined SME reply, rejection with separate reads and a minimised learner. `tests/state.cpp` checks cubic bounds, interrupted motion and a forward-only display clock with simulated jitter. `tests/spoken.cpp` covers route eligibility, replay suppression, cue selection, corrupt data, resampling and stereo output. These tests use local files and private sockets, with no live car connection.
 
-Run `make test-cadence` separately for a 95-second timed comparison. It starts the real desktop window twice with Orbit displayed and synthetic inputs. It delays each reply by 10, 40 and 85 ms plus a repeatable pattern of jitter. The second run refuses the first combined request. It checks the sampler's recovery, independent tyre, temperature, motor and power clocks, and suppression of unrelated queries. At the slowest setting it verifies that optional KOMBI speed has yielded to battery replies. The ARM service test also verifies both combined reads and D107 via the SDK diagnostic bridge without a raw MOST grant. These timings illustrate latency sensitivity. The delays do not come from a physical vehicle.
+Run `make test-cadence` separately for a 95-second timed comparison. It starts the real desktop window with Road and then Panorama using synthetic inputs. It delays each reply by 10, 40 and 85 ms plus a repeatable pattern of jitter. The second run refuses the first combined request. It checks the sampler's recovery, independent tyre, temperature, motor and power clocks, and suppression of unrelated queries. At the slowest setting it verifies that optional KOMBI speed has yielded to battery replies. The ARM service test also verifies both combined reads and D107 via the SDK diagnostic bridge without a raw MOST grant. These timings illustrate latency sensitivity. The delays do not come from a physical vehicle.
 
 To rebuild the layout comparison and the simulated instrument clip, set up the SDK, build the app, then use the same screenshots directory for Python and Node. Use Playwright Chromium or set `EDGE=1` for an installed Edge browser.
 
@@ -49,7 +80,7 @@ node tools/drive_review.cjs
 FFMPEG=ffmpeg xvfb-run -a -s "-screen 0 1440x600x24" python3 tools/drive_motion.py output/wayline-drive/Simulated-Drive.mp4
 ```
 
-The gallery uses the same rotary input path at 1440 and 960 pixels wide. It covers 16 layouts, full instruments and map sharing. The video uses a second session with timed synthetic Manager packets. The 30 fps capture file is independent of display throughput on NBT hardware. The checked-in instrument paths and English sound pack are installed by `tools/assets.py`. See `tools/instruments.cjs` and `tools/voice_pack.py` for their formats.
+The gallery uses the same rotary input path at 1440 and 960 pixels wide. It covers A1 Road, M1 Map, A4 Panorama, the settings shortcut, save and cancel, and preferences after relaunch. The controls test checks both jog symbols at each width. The video uses timed synthetic Manager packets and simulated positions from the public London to Oxford fixture. The 30 fps capture file is independent of display throughput on NBT hardware. The checked-in instrument paths and English sound pack are installed by `tools/assets.py`. See `tools/instruments.cjs` and `tools/voice_pack.py` for their formats.
 
 ### UK charger coverage
 
@@ -78,7 +109,7 @@ bash tools/evo.sh
 
 This pins [Manager](https://github.com/NBTFoundry/manager/tree/107cb9595957fd72d36453b900face69227aedc1), checks out the required submodules, downloads the SDK's checksum-pinned 1.6.0 toolchain and builds the verifier and `build/wayline.so`. The [native module toolchain](https://github.com/NBTFoundry/sdk/blob/cc79fbdf0afd2ec16b7bcc3ea38d1556feef0e24/docs/native-apps.md) can build this payload without BMW firmware or a QNX installation.
 
-To verify the distributed builds, copy the original wayline-0.5.9.nbt file into `release/` alongside its public key. No private key is needed to verify them.
+To verify the distributed builds, copy the original wayline-0.5.11.nbt file into `release/` alongside its public key. No private key is needed to verify them.
 
 ```sh
 make verify
@@ -100,6 +131,8 @@ node tests/nbt.cjs
 node tests/auto.cjs
 ```
 
+For the five-region test pass, add `-PwaylineRegions=/absolute/path/to/map-release-folder` to the Gradle command. Use the complete signed set of paired archives and WLG files from the map release. With a matching LU graph in build/regional/LU run `make test-luxembourg`. The test checks route geometry, two roundabout exits and stored direction after restoring a trip. `make test-core` checks Android and native region parity. The Android offline update tests use real release files and an injected local downloader. They cannot validate cellular service, a live private token on the phone or actual free space on an EVO.
+
 The wrapper also has a Windows gradlew.bat. The browser tests use Playwright. PW can point to the Playwright module and CHROME to a Chromium executable. AndroidX and Robolectric generate widget and car template checks in app/build/auto-checks. The widget tests exercise multiple dimensions, charge, regen, stale and missing data, route changes, screen reader text, Android parcel transport and all three face styles. A simulated host cannot verify placement on a particular car.
 
 ## One parked kit
@@ -110,15 +143,15 @@ From the project root, verify the locally built live APK using the SDK's apksign
 python3 tools/package.py --parked
 ```
 
-This command uses the signed 0.5.9 file, matching build/wayline.so, build/resources, SDK notices and live Gradle APK. It checks Gradle metadata, rejects a replay APK, verifies Manager's manifest, checks SHA-256 against INSTALL.txt and results.txt, then reads back every ZIP member and link. It does not require a second test APK or an AAB. A new build signed by a different owner must use its own audited fingerprints. The optional private proof generator runs as `node tools/proofs.cjs contact` or `node tools/proofs.cjs auto` after the native captures and Android tests are available in their specified directories. Historical desktop galleries and the old replay package are separate developer resources.
+This command uses the signed 0.5.11 file, matching build/wayline.so, build/resources, SDK notices and live Gradle APK. It checks Gradle metadata, rejects a replay APK, verifies Manager's manifest, checks SHA-256 against INSTALL.txt and results.txt, then reads back every ZIP member and link. It does not require a second test APK or an AAB. A new build signed by a different owner must use its own audited fingerprints. The optional private proof generator runs as `node tools/proofs.cjs contact` or `node tools/proofs.cjs auto` after the native captures and Android tests are available in their specified directories. Historical desktop galleries and the old replay package are separate developer resources.
 
 ### Test the phone reader through Manager
 
 From the native checkout, run `make test-ui` to generate the simulated Companion page in build/link. Build the Manager test worker as in the section below. With Java 17 or later and the Wayline Auto source kit in `android-auto`, run the following commands. Override the first line if the phone source is unpacked elsewhere.
 
 ```sh
-AUTO=android-auto/app/src/main/java/dev/wayline
-javac --release 17 -encoding UTF-8 -d build/auto-worker tests/AutoWorker.java "$AUTO/NbtProtocol.java" "$AUTO/HuReading.java"
+AUTO=android-auto/app/src/main/java
+javac --release 17 -encoding UTF-8 -d build/auto-worker -sourcepath "$AUTO" tests/AutoWorker.java
 python3 tests/auto_worker.py
 ```
 

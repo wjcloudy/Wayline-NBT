@@ -2,6 +2,7 @@
 // The Android Auto pane's layout is illustrative. Only a host can draw its chrome.
 const fs = require('fs'), path = require('path')
 const {chromium} = require(process.env.PW || 'playwright')
+const version = fs.readFileSync('Makefile','utf8').match(/^VER := (\d+\.\d+\.\d+)\b/m)[1]
 const target = process.env.WAYLINE_OUTPUT || 'output/wayline-drive'
 const nbt = process.env.WAYLINE_PREVIEWS || 'build/cockpit/captures'
 const aa = 'android-auto/app/build/auto-checks'
@@ -89,7 +90,7 @@ async function lanes(b){
 const pages = [
     ['Using the controller', [
         ['wide-picker','All pages','Turn to browse, press to open'],
-        ['wide-tabs','Top tabs','Jog up, then turn'],
+        ['wide-tabs','Top menu','Jog up, then turn'],
         ['wide-choose-3d','Page actions','Turn on an instrument page'],
         ['wide-held-guide','Control guide','Hold OPTION'],
         ['wide-minimise','Return to iDrive','MENU from All pages'],
@@ -97,19 +98,19 @@ const pages = [
     ]],
     ['Car and Drive', [
         ['vehicle-bridge','Vehicle','Range, charge and cabin'],
-        ['drive-wide-picker','Drive','Down to choose instruments'],
+        ['drive-wide-config-A4','Instruments','Down from Drive to compare'],
         ['wheels-bridge','Tyres','Pressure and temperature'],
         ['cabin-bridge','Cabin','Seat heat and temperature'],
         ['doors-bridge','Doors and boot','Opening status'],
         ['wide-skate','Battery cutaway','Energy flow']
     ]],
-    ['Drive layouts', [
-        ['drive-wide-K','Panorama','Peak power and recovery over 60 s'],
-        ['drive-wide-K-map','With map','Journey and instruments'],
-        ['drive-wide-M','Orbit','G-force, tyres and motor'],
-        ['drive-wide-N','Vector','Power and recovery tracks'],
-        ['drive-wide-O','Pulse','Motor speed and torque'],
-        ['drive-wide-N-map','Vector with map','Guidance with G-force']
+    ['Drive · instruments and map', [
+        ['drive-wide-A1','A1 Road','Default instruments'],
+        ['drive-wide-M1','M1 Map','Guidance with live instruments'],
+        ['drive-wide-A4','A4 Panorama','Optional wide power history'],
+        ['motor-bridge','Regeneration','Torque, cells and tyres'],
+        ['drive-live-M1','Free drive','Position on the offline map'],
+        ['drive-wide-no-data','Unavailable readings','Dashes mark missing data']
     ]],
     ['Navigation', [
         ['wide-lane','Journey','3D map and suggested lanes'],
@@ -133,13 +134,13 @@ const pages = [
         ['plan','Energy plan','Reserve after charging'],
         ['wide-cells','Pack temperature','Compare at the same speed'],
         ['wide-curves','Curves','Compare outside conditions'],
-        ['drive-wide-P','Thermal','Drive unit, cells and four tyres']
+        ['session-bridge','Charge session','Energy and battery health']
     ]],
     ['Learning and diagnostics', [
         ['wide-contours','Efficiency','Speed and outside air'],
         ['wide-surface','3D surface','Efficiency by condition'],
         ['wide-coverage','Training','Distance sampled'],
-        ['power-health','Power graph','Read interval and interruptions'],
+        ['power-health','Power updates','Read interval and interruptions'],
         ['data-status','Data status','Freshness and tyre coverage'],
         ['diag-codes','Diagnostics','Read-only fault details']
     ]],
@@ -158,13 +159,13 @@ async function controls(b){
     const meter=fs.existsSync(file(nbt,'drive-feed-paired.png'))?'drive-feed-paired':'power-health'
     if(meter==='drive-feed-paired')fs.copyFileSync(file(nbt,meter+'.png'), file(target,'Power-rate.png'))
     const cards=[
-        ['wide-tabs','↑','Top tabs','Jog up from a page. Turn to highlight a tab and press to open it.',
+        ['wide-tabs','↑','Top menu','Jog up from a page. Turn to highlight a tab and press to open it.',
          'Jog down to return without changing pages.'],
         ['wide-picker','MENU','All pages','Press MENU or turn left past Car on the top row. Turn through the list and press to open.',
          'Jog right to jump groups. MENU here minimises to Manager.'],
-        ['drive-wide-picker','↓','Drive layouts','On Drive, jog down and turn to preview the 16 layouts. Press to save or go back to cancel.',
-         'Jog right to show or hide the map. Turn on Drive to change the history window.'],
-        [meter,'OPTION','Live readings','From Drive open Power graph. Press, turn to Live and press again to save.',
+        ['drive-wide-config-A4','↓','Drive instruments','Jog down in Drive. Press, turn to A1 Road or A4 Panorama and press to save. BACK returns.',
+         'Jog right for Map. Turn to zoom there or to change history on the instruments. Press for Trip.'],
+        [meter,'OPTION','Live readings','From Drive open Power updates. Press, turn to Live and press again to save.',
          'Check both rates. CDS is BMW speed. CDS + cluster adds a second read when moving.'],
         ['wide-choose-3d','TURN','Page actions','Turn on Vehicle to reveal its actions. Press to select. On the map, turn to zoom.',
          'On Efficiency, turn for outside air. Jog down to switch to speed. Press for the next chart.'],
@@ -281,7 +282,7 @@ async function contact(b){
         @media(max-width:1200px){body{padding:18px}main{grid-template-columns:1fr}h1{font-size:34px}h1 em{margin-left:8px}h2{font-size:24px}header p,footer{font-size:15px}header,footer{flex-wrap:wrap;gap:8px}header p{text-align:left}}
         @media(max-width:560px){span{display:none}b{font-size:17px}figcaption{height:38px}}
         @media print{section{break-after:page}body{padding:0}main{grid-template-columns:1fr 1fr}figcaption span{display:none}}
-        `+'</style><body><header><h1>Wayline<em>BMW i3</em></h1><p>NBT EVO &nbsp; / &nbsp; 0.5.8<br>'+no+' screens &nbsp; · &nbsp; 1440 × 540</p></header>'+
+        `+'</style><body><header><h1>Wayline<em>BMW i3</em></h1><p>NBT EVO &nbsp; / &nbsp; '+version+'<br>'+no+' screens &nbsp; · &nbsp; 1440 × 540</p></header>'+
         sections+'<footer>Native desktop simulator &nbsp; · &nbsp; Example journeys and vehicle readings<span>Map data © OpenStreetMap contributors</span></footer></body></html>'
     fs.writeFileSync(file(target,'Wayline-NBT.html'),html)
     const p=await b.newPage({viewport:{width:2304,height:1100}})

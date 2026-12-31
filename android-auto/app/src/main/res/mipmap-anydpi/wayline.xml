@@ -1,0 +1,10 @@
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <background android:drawable="@color/badge_surface"/>
+    <foreground>
+        <inset android:inset="20%" android:drawable="@drawable/wayline_badge"/>
+    </foreground>
+    <monochrome tools:targetApi="33">
+        <inset android:inset="20%" android:drawable="@drawable/mark"/>
+    </monochrome>
+</adaptive-icon>

@@ -26,10 +26,11 @@ struct Signature {
 };
 struct Box {
     int x0,y0,x1,y1;
-    static Box around(Geo centre,int dx,int dy,int z){
-        int size=1<<shift(z),x=centre.lon-west,y=north-centre.lat;
+    static Box around(Geo centre,int dx,int dy,int z,const Region& r=home()){
+        int size=1<<shift(z),x=centre.lon-r.west*1000000,y=r.north*1000000-centre.lat;
+        int maxX=(r.east-r.west)*1000000/size,maxY=(r.north-r.south)*1000000/size;
         return {std::max(0,x-dx)/size,std::max(0,y-dy)/size,
-                std::min(409,(x+dx)/size),std::min(409,(y+dy)/size)};
+                std::min(maxX,(x+dx)/size),std::min(maxY,(y+dy)/size)};
     }
 };
 inline bool validDate(unsigned date){return date>=20200101&&date<=21001231;}
@@ -45,6 +46,7 @@ class Tiles {
     Tiles(const Tiles&)=delete;
     Tiles& operator=(const Tiles&)=delete;
 public:
+    const Region* region=&home();
     unsigned date=0,fingerprint=0;
     bool rejected=false;
     Tiles()=default;
@@ -53,7 +55,7 @@ public:
         if(file_>=0)::close(file_);
         file_=-1;
         free(index_);free(tile_);index_=tile_=nullptr;
-        count_=date=fingerprint=0;
+        count_=date=fingerprint=0;region=&home();
     }
     // A replacement pack is accepted only after validating the complete
     // directory and bounds. Each accessed tile has a separate checksum.
@@ -61,7 +63,8 @@ public:
         int f=openRead(dir,"uk.wlv");
         if(f<0){close();rejected=false;return false;}
         uint8_t h[24];
-        bool ok=readExact(f,h,sizeof h)&&!memcmp(h,"WLUKV001",8);
+        const Region* next=readExact(f,h,sizeof h)?identify(h,'V'):nullptr;
+        bool ok=next;
         unsigned n=ok?le32(h+12):0;
         if(!ok||!validDate(le32(h+8))||!n||n>maxTiles||le32(h+20)>maxPackBytes||
            lseek(f,0,SEEK_END)!=long(le32(h+20))||lseek(f,24,SEEK_SET)!=24){
@@ -72,14 +75,14 @@ public:
         unsigned before=0,end=24+n*16,max=0;
         for(unsigned i=0;i<n&&ok;i++){
             TileView t=TileView::read(idx+i*16);
-            ok=validKey(t.k)&&(!i||t.k>before)&&t.offset==end&&t.bytes>=8&&
+            ok=validKey(t.k,*next)&&(!i||t.k>before)&&t.offset==end&&t.bytes>=8&&
                t.bytes<=maxTileBytes&&t.offset<=maxPackBytes-t.bytes;
             before=t.k;end=t.offset+t.bytes;max=std::max(max,t.bytes);
         }
         uint8_t* buf=(ok&&end==le32(h+20))?(uint8_t*)malloc(max):nullptr;
         if(!buf){free(idx);::close(f);rejected=true;return false;}
         close();
-        index_=idx;count_=n;tile_=buf;file_=f;date=le32(h+8);fingerprint=le32(h+16);
+        region=next;index_=idx;count_=n;tile_=buf;file_=f;date=le32(h+8);fingerprint=le32(h+16);
         rejected=false;return true;
     }
     unsigned count()const{return count_;}
@@ -105,7 +108,7 @@ public:
            !readExact(file_,tile_,tile.bytes)||crc(tile_,tile.bytes)!=tile.hash)return false;
         Buffer b(tile_,tile.bytes);
         int z=tile.k>>24,step=1<<(z*2);
-        int x=int(tile.k>>12&4095)*tileMax*step+west,y=north-int(tile.k&4095)*tileMax*step;
+        int x=int(tile.k>>12&4095)*tileMax*step+region->west*1000000,y=region->north*1000000-int(tile.k&4095)*tileMax*step;
         while(b.left){
             unsigned type=b.u8(),len=b.u8(),count=b.u16();
             const uint8_t* points=b.take(count*4);
@@ -133,16 +136,19 @@ class Chargers {
     Chargers(const Chargers&)=delete;
     Chargers& operator=(const Chargers&)=delete;
 public:
+    const Region* region=&home();
     unsigned count=0,date=0;
     bool rejected=false;
     Chargers()=default;
     ~Chargers(){free(sites_);}
-    bool open(const char* dir){
+    bool open(const char* dir,const Region* expected=nullptr){
+        if(expected&&!expected->same(*region)){free(sites_);sites_=nullptr;count=date=0;}
         int f=openRead(dir,"uk.wlc");
         if(f<0){free(sites_);sites_=nullptr;count=date=0;rejected=false;return false;}
         rejected=true;
         uint8_t h[20];
-        bool ok=readExact(f,h,20)&&!memcmp(h,"WLPOI001",8)&&validDate(le32(h+8));
+        const Region* candidate=readExact(f,h,20)?identify(h,'C'):nullptr;
+        bool ok=candidate&&(!expected||expected->same(*candidate))&&validDate(le32(h+8));
         unsigned n=ok?le32(h+12):0;
         long bytes;
         if(!ok||!n||n>maxPlugs||(bytes=lseek(f,0,SEEK_END))<long(20+n*13)||
@@ -161,12 +167,12 @@ public:
         for(unsigned i=0;i<n&&ok;i++){
             Place& p=next[i];
             p.p=Geo::read(b);p.kw=b.u16();p.flags=b.u8();
-            ok=p.p.lon>=west&&p.p.lon<=3000000&&p.p.lat<=north&&p.p.lat>=49000000&&p.kw<=1000&&
+            ok=candidate->contains(p.p.lon,p.p.lat)&&p.kw<=1000&&
                p.flags<=7&&b.string(p.name,sizeof p.name,b.u8())&&p.name[0];
         }
         free(raw);
         if(!ok||!b.finished()){free(next);return false;}
-        free(sites_);sites_=next;count=n;date=le32(h+8);rejected=false;return true;
+        free(sites_);sites_=next;count=n;region=candidate;date=le32(h+8);rejected=false;return true;
     }
     // Straight-line proximity for browsing, never treated as road distance.
     int nearby(Geo p,Nearby* list,int size,bool ccsOnly)const{

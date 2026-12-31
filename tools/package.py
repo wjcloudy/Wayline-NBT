@@ -42,9 +42,10 @@ licences = [(p, "licences/toolchain/" + p.relative_to(tool).as_posix())
 if not licences:
     raise RuntimeError("Missing toolchain licences")
 assets = [Path("assets") / s for s in ("Lato.txt", "MPL-2.0.txt", "NBTFoundry-NOTICE.txt", "i3-NOTICE.txt",
-                                       "Tabler-LICENSE.txt", "Readings-NOTICE.txt")]
+                                       "Tabler-LICENSE.txt", "Readings-NOTICE.txt", "Map-NOTICE.txt", "Wayline-NOTICE.txt")]
 guides, references, headers, projection, auto = reference_files()
-common = (local([record] + guides + auto + references + headers) + projection
+terms = [Path(n) for n in ("LICENSE.md", "NOTICE.md", "release/ICON-LICENSE.md", "release/icon.svg", "release/icon.png")]
+common = (local(terms + [record] + guides + auto + references + headers) + projection
           + [(p, "licences/" + p.name) for p in assets] + licences)
 for label, package in packages.items():
     bundle(f"Wayline-EVO-{version}{label}.zip",
@@ -66,9 +67,14 @@ bundle(f"Wayline-{version}-Screens.zip", [(p, p.name) for p in screens]
 
 files = [Path(s) for s in (
     "Makefile", ".gitattributes", ".gitignore", "README.md", "Launch Wayline.cmd", "run.sh",
-    "build/wayline", "build/resources/wayline.bin", "build/m40.wlmap", "build/icon.png",
+    "build/wayline", "build/resources/wayline.bin", "build/m40.wlmap", "release/icon.png", "release/icon.svg", "release/ICON-LICENSE.md", "LICENSE.md", "NOTICE.md",
+    "docs/Community.md", "docs/Settings.md", ".github/workflows/build.yml",
+    "android-auto/app/src/main/res/drawable-nodpi/i3_studio.png", "android-auto/app/src/main/assets/wayline-night.png", "android-auto/README.md", "android-auto/NETWORKS.md", "release/drive.png", "release/cabin.png",
+    f"release/notes/{version}.md", "maps/README.md", "maps/catalogue.txt", "docs/CockpitPlan.md",
     "assets/i3.wl3", "assets/i3s.wl3", "build/resources/i3.wl3", "build/resources/i3s.wl3",
     "assets/english.wlvoice", "assets/instruments.wli", "build/resources/english.wlvoice",
+    "build/resources/Map-NOTICE.txt", "build/resources/Wayline-NOTICE.txt", "build/resources/MPL-2.0.txt",
+    "build/resources/NBTFoundry-NOTICE.txt", "build/resources/Lato.txt",
     "build/resources/Tabler-LICENSE.txt", "build/resources/Readings-NOTICE.txt",
     "build/resources/i3-NOTICE.txt", "tools/studio/README.md",
     "assets/cabin.wl3", "assets/cabins.wl3", "build/resources/cabin.wl3", "build/resources/cabins.wl3",
@@ -82,6 +88,7 @@ files = [Path(s) for s in (
 for pattern in ("src/*.cpp", "src/*.hpp", "src/ui/*.inc", "tests/*.py", "tests/*.cpp",
                 "tests/*.java", "tests/*.cjs", "tests/*.sh", "tools/*.html", "tools/*.py",
                 "tools/*.sh", "tools/*.cjs", "tools/maps/*.cpp", "tools/maps/*.py", "tools/maps/*.sh",
-                "tools/studio/*.py", "tools/studio/*.cjs"):
+                "tools/studio/*.py", "tools/studio/*.cjs",
+                "tools/ci/*.*", "docs/screens/*.png"):
     files.extend(sorted(Path(".").glob(pattern)))
 bundle(f"Wayline-{version}-Desktop-Source.zip", local(files) + projection + licences, "Wayline-i3/")

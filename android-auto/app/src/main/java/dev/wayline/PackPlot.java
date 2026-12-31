@@ -46,6 +46,8 @@ final class PackPlot extends View {
     PackPlot(Context c,History history){
         super(c);samples=history;u=c.getResources().getDisplayMetrics().density;
         setContentDescription("Net battery power in kilowatts over the current iDrive connection");
+        ink.setTypeface(c.getResources().getFont(R.font.lato_regular));
+        setBackground(new PhoneGlass(c,PhoneGlass.Kind.PANEL));
         ink.setStrokeCap(Paint.Cap.ROUND);ink.setStrokeJoin(Paint.Join.ROUND);
     }
     private void text(Canvas c,String label,float x,float y,boolean end,int colour,float size){
@@ -59,22 +61,20 @@ final class PackPlot extends View {
         float w=getWidth(),h=getHeight(),left=45*u,right=w-15*u,top=46*u,bottom=h-29*u;
         if(left>=right||top>=bottom)return;
         ink.setStyle(Paint.Style.FILL);
-        ink.setColor(AutoStyle.SURFACE);
-        c.drawRoundRect(0,0,w,h,16*u,16*u,ink);
         long start=samples.line.getFirst().time,until=samples.line.getLast().time;
         float low=0,high=5;
         for(Sample v:samples.line){low=Math.min(low,v.kw);high=Math.max(high,v.kw);}
         low=(float)(Math.floor(low/5)*5);high=(float)(Math.ceil(high/5)*5);
-        text(c,"Net pack power",14*u,25*u,false,AutoStyle.TEXT,14);
-        text(c,String.format(Locale.UK,"%+.1f kW",samples.line.getLast().kw),right,25*u,true,AutoStyle.ACCENT,16);
+        text(c,"Battery power",14*u,25*u,false,PhonePage.WHITE,14);
+        text(c,String.format(Locale.UK,"%+.1f kW",samples.line.getLast().kw),right,25*u,true,PhonePage.BLUE,16);
         for(int i=0;i<3;i++){
             float y=top+(bottom-top)*i/2f,value=high-(high-low)*i/2;
-            ink.setColor(AutoStyle.GRID);ink.setStrokeWidth(u);c.drawLine(left,y,right,y,ink);
-            text(c,HuReading.fmt(value,value%1!=0?"%.1f":"%.0f"),left-7*u,y+4*u,true,AutoStyle.SUB,11);
+            ink.setColor(0x4f71c2f5);ink.setStrokeWidth(u);c.drawLine(left,y,right,y,ink);
+            text(c,HuReading.fmt(value,value%1!=0?"%.1f":"%.0f"),left-7*u,y+4*u,true,PhonePage.DIM,11);
         }
         if(low<0){
             float zero=top+(bottom-top)*high/(high-low);
-            ink.setColor(AutoStyle.OUTLINE);ink.setStrokeWidth(u);c.drawLine(left,zero,right,zero,ink);
+            ink.setColor(0x987dc6ff);ink.setStrokeWidth(u);c.drawLine(left,zero,right,zero,ink);
         }
         curve.rewind();long last=-1;float x=0,y=0;
         for(Sample v:samples.line){
@@ -83,10 +83,12 @@ final class PackPlot extends View {
             if(last<0||v.time-last>7000)curve.moveTo(x,y);else curve.lineTo(x,y);
             last=v.time;
         }
-        ink.setColor(AutoStyle.ACCENT);ink.setStyle(Paint.Style.STROKE);ink.setStrokeWidth(2.5f*u);
-        c.drawPath(curve,ink);ink.setStyle(Paint.Style.FILL);c.drawCircle(x,y,3.5f*u,ink);
-        text(c,"0 min",left,bottom+19*u,false,AutoStyle.SUB,11);
+        ink.setColor(PhonePage.BLUE);ink.setStyle(Paint.Style.STROKE);ink.setStrokeWidth(2.5f*u);
+        c.drawPath(curve,ink);ink.setStyle(Paint.Style.FILL);
+        ink.setColor(0x4575e2ff);c.drawCircle(x,y,7*u,ink);
+        ink.setColor(PhonePage.WHITE);c.drawCircle(x,y,3.5f*u,ink);
+        text(c,"0 min",left,bottom+19*u,false,PhonePage.DIM,11);
         long sec=(until-start)/1000;
-        text(c,sec<60?sec+" s":String.format(Locale.UK,"%d min %02d s",sec/60,sec%60),right,bottom+19*u,true,AutoStyle.SUB,11);
+        text(c,sec<60?sec+" s":String.format(Locale.UK,"%d min %02d s",sec/60,sec%60),right,bottom+19*u,true,PhonePage.DIM,11);
     }
 }

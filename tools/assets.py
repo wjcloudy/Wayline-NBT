@@ -27,7 +27,6 @@ road=layer('road',(920,540))
 r,g,b=np.asarray(road.convert('RGB'),dtype=np.uint16).transpose(2,0,1)
 packed=((r>>3)<<11)|((g>>2)<<5)|(b>>3)
 Path('build/m40.wlmap').write_bytes(b'WLM40V02'+packed.astype('<u2').tobytes())
-glass.icon()
 with open('build/atlas.h','w') as h, open('build/resources/wayline.bin','wb') as out:
     print('struct Point {int x,y; double mi;};\nstatic const Point track[]={',file=h)
     for x,y,m in route:print('{%d,%d,%.5f},'%(x,y,m),file=h)

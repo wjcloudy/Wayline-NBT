@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from zipfile import ZipFile, ZIP_STORED
 
-from archives import bundle, reference_files
+from archives import PUBLIC_KEYS, bundle, reference_files
 from stage_auto import NAME, VERSION
 from capture_auto import IMAGES, NATIVE, DATA
 
@@ -75,7 +75,8 @@ def standalone():
 
 def support_files():
     guides, references, headers, projection, auto = reference_files()
-    return [(f, f.as_posix()) for f in [RECORD] + guides + references + headers + auto] + projection
+    notices = [Path(n) for n in ("LICENSE.md", "NOTICE.md", "release/ICON-LICENSE.md", "release/icon.png", "release/icon.svg")]
+    return [(f, f.as_posix()) for f in [RECORD] + notices + guides + references + headers + auto] + projection
 
 
 def source_files():
@@ -88,7 +89,7 @@ def source_files():
         for file in sorted((AUTO / "app/src" / part).rglob("*")):
             if file.is_dir():
                 continue
-            if file.suffix.lstrip(".").lower() not in allowed or file.name.startswith("."):
+            if (file.suffix.lstrip(".").lower() not in allowed and file not in PUBLIC_KEYS) or file.name.startswith("."):
                 raise ValueError("Check unexpected Android source file " + str(file))
             source.append((file, file.relative_to(AUTO).as_posix()))
     return source + support_files()

@@ -249,7 +249,7 @@ function draw(stamp){
  }
  ctx.setTransform(dpr,0,0,dpr,0,0);
  const c=ctx;
- const paper=night?'#132436':'#eef2eb';
+ const paper=night?'#07192d':'#eef2eb';
  const line=state.line||[],end=[state.lon,state.lat],now=performance.now();
  const planning=['plan','itinerary','preview'].includes(modal);
  const tracking=focused&&state.valid&&!!state.here&&!planning;
@@ -392,7 +392,7 @@ function draw(stamp){
  const view={W,H,cx,cy,scale,center,angle,z,depth,dpr,flow,night,trip:state.tripId,version:state.routeVersion,time:now};
  if(!cached||!coveredByGround(view,blocks,corners,n,flowCoords)){
    const buffer=depth||cached?prepareGround(W,H,cx,cy,dpr,paper,depth):null;
-   baseTransform();paintBase(g,blocks,ts,tracking);g.restore();
+   baseTransform();paintBase(g,blocks,ts,tracking,scale);g.restore();
    if(flow){baseTransform();g.globalAlpha=.7;drawFlow(g,flowCoords,ts);g.restore()}
    paintedGround=buffer?{...view,...buffer,tiles:new Set(blocks.map(b=>b[0])),flowKeys:flow?new Set(flowCoords.map(b=>b[0])):null,flowRevision}:null;
  }
@@ -564,8 +564,13 @@ window.addEventListener('resize',refreshMap);
 document.addEventListener('close',refreshMap,true);
 if(window.ResizeObserver)new ResizeObserver(refreshMap).observe(canvas);
 
-function paintBase(g,blocks,ts,tracking){
- const styles=night?['#192c40','#163e37','#144768','#21547b','#334960','#455974','#576984']:['#e8edee','#c6e8ce','#a2d8f8','#96d1ee','#fff','#fff','#fffbef'];
+function paintBase(g,blocks,ts,tracking,scale=0){
+ // Use the visible scale, not a change of tile level, to blend road widths
+ // while zooming between the regional overview and a street-level turn.
+ const street=tracking?Math.max(0,Math.min(1,(scale-380000)/4000000)):0;
+ const overview=[0,0,0,1.6,.9,1.4,2.6],close=[0,0,0,2,5,7,10.5];
+ const outline=[0,0,0,0,1.2,1.8,2];
+ const styles=night?['#0c2037','#0f373b','#0d4570','#19527c','#23415d','#315678','#47739a']:['#e8edee','#c6e8ce','#a2d8f8','#96d1ee','#fff','#fff','#fffbef'];
  for(let k=0;k<=6;k++){
    for(let [data,x,y] of blocks){
      const buildings=k===4&&data[10]?.length&&tracking&&ts>450;
@@ -573,15 +578,19 @@ function paintBase(g,blocks,ts,tracking){
      g.save();g.beginPath();g.rect(Math.floor(x),Math.floor(y),Math.ceil(ts)+1,Math.ceil(ts)+1);g.clip();
      g.translate(x,y);g.scale(ts/4096,ts/4096);
      if(buildings){
-       g.fillStyle=night?'#24394d':'#d8e0e4';g.fill(layerPath(data,10));
+       g.fillStyle=night?'#19334e':'#d8e0e4';g.fill(layerPath(data,10));
      }
      const path=layerPath(data,k);
      if(k<3){g.fillStyle=styles[k];g.fill(path)}
      else{
        g.lineJoin='round';g.lineCap='round';
        const px=4096/ts;
-       if(k===6||tracking){g.strokeStyle=night?'#102135':'#cbd5d9';g.lineWidth=px*(tracking?[0,0,0,2,6.7,10,14][k]:4.2);g.stroke(path)}
-       g.strokeStyle=styles[k];g.lineWidth=px*(tracking?[0,0,0,2,5.5,8,12][k]:[0,0,0,2,.95,1.6,2.9][k]);g.stroke(path);
+       const width=overview[k]+(close[k]-overview[k])*street;
+       if(k===6||street>0&&k>3){
+         const border=k===6?1.1+.9*street:outline[k]*street;
+         g.strokeStyle=night?'#061427':'#cbd5d9';g.lineWidth=px*(width+border);g.stroke(path);
+       }
+       g.strokeStyle=styles[k];g.lineWidth=px*width;g.stroke(path);
      }
      g.restore();
    }

@@ -1,4 +1,5 @@
 #pragma once
+#include "regions.hpp"
 #include <stdint.h>
 #include <stddef.h>
 #include <cstdio>
@@ -98,13 +99,18 @@ inline bool storeFile(const char* dir,const char* name,const void* bytes,size_t 
 namespace atlas {
 enum Kind { Unknown,Green,Water,Built,Coast,River,Rail,Service,Local,Tertiary,
             Secondary,Primary,Trunk,Motorway,Village,Town,City,Count };
-constexpr int west=-10000000,north=62000000;
 constexpr int tileMax=32768;
 constexpr unsigned maxTileBytes=1024*1024,maxTiles=100000;
 constexpr uint32_t maxPackBytes=512u*1024*1024;
 constexpr int maxPlugs=60000;
 inline int shift(int layer){return 15+2*layer;}
 inline uint32_t key(int z,int x,int y){return (z<<24)|(x<<12)|y;}
-inline bool validKey(uint32_t k){return (k>>24)<4&&((k>>12)&4095)<410&&(k&4095)<410;}
+inline bool validKey(uint32_t k,const Region& r=home()){
+    if((k>>24)>=4)return false;
+    unsigned x=(k>>12)&4095,y=k&4095;
+    if(r.uk())return x<410&&y<410;
+    return x<=unsigned((r.east-r.west)*1000000>>shift(k>>24))&&
+           y<=unsigned((r.north-r.south)*1000000>>shift(k>>24));
+}
 }
 }

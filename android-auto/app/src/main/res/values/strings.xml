@@ -2,9 +2,14 @@
     <string name="shortcut_chargers">Charger map</string>
     <string name="overlay_live">● live</string>
     <string name="overlay_live_description">Live battery reading</string>
-    <string name="nbt_transfer">Automatic trip transfer</string>
     <string name="widget_idle">— %</string>
     <string name="widget_wait">Waiting for iDrive</string>
     <string name="widget_chart">Battery power history</string>
     <string name="widget_description">BMW battery, range and estimated charge on arrival</string>
+    <string name="maps_phone">On this phone   ·   %1$s</string>
+    <string name="maps_revision">%1$s   ·   %2$s</string>
+    <string name="maps_untrusted">The signed map list could not be verified. Import a file or update the app.</string>
+    <string name="maps_limit">iDrive limit   ·   %1$s   ▾</string>
+    <string name="maps_checked">%1$s\nChecked %2$s</string>
+    <string name="maps_saved">%1$s in saved files. Installed maps are separate.</string>
 </resources>

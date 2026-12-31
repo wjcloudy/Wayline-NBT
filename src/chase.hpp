@@ -44,8 +44,11 @@ struct Chase {
     static constexpr double base(){return 350.;}
     static constexpr double focal(){return 180.;}
     static constexpr double mag(){return 2.93;}
+    // Oversample the nearby ground in the existing bounded texture. Keep
+    // navigation geometry in logical units so turns and labels stay locked.
+    static constexpr double density(){return 1.45;}
     typedef atlas::Backdrop Image;
-    bool active=false;
+    bool active=false,ember=false;
     double fx=0,fy=-1,ox=0,oy=0;
     struct Ground {double right,forward;};
     struct Point {double x,y;};
@@ -62,7 +65,7 @@ struct Chase {
         oy=Image::Height*.5+camera.dy(here);
     }
     Ground ground(double x,double y)const{
-        x-=ox;y-=oy;
+        x=(x-ox)/density();y=(y-oy)/density();
         return {fx*y-fy*x,fx*x+fy*y};
     }
     Point project(Ground g)const{
@@ -72,7 +75,7 @@ struct Chase {
     Point inverse(double x,double y)const{
         double t=base()/std::max(1.,y-horizon());
         double f=focal()*(t-1),r=(x-mid())*t/mag();
-        return {ox+fx*f-fy*r,oy+fy*f+fx*r};
+        return {ox+(fx*f-fy*r)*density(),oy+(fy*f+fx*r)*density()};
     }
     // Clip both ends in ground coordinates. No division across the camera
     // plane or inverted routes when a road turns behind the vehicle.
@@ -92,7 +95,7 @@ struct Chase {
 // The i3, turn panel, road names and lane cues are a separate HUD pass.
 class GroundGL {
     unsigned program_=0,texture_=0,quad_=0,loaded_=0;
-    int pos_=-1,road_=-1,camera_=-1,view_=-1,screen_=-1;
+    int pos_=-1,road_=-1,camera_=-1,view_=-1,screen_=-1,ember_=-1,projection_=-1;
 public:
     bool init();
     bool draw(const Chase& c,const atlas::Backdrop& frame,int w,int h,bool compact,int columns);

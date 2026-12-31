@@ -1,0 +1,12 @@
+# Wayline header artwork
+
+The [header renderer](header.cjs) sets the type in the Lato fonts shipped with the APK. It places the [I0 monogram](../../release/icon.svg), [BMW i3 illustration](../../android-auto/app/src/main/res/drawable-nodpi/i3_studio.png) and two freshly tested app screens in a 2560 × 1024 scene. The desktop simulator supplies Drive in Ice. The phone screen uses a simulated battery, range and outside temperature. All wording, device frames, shadows and lighting around those elements are rendered locally with Chromium.
+
+The [night road](../../android-auto/app/src/main/assets/wayline-night.png) is original background artwork created once with the built-in ImageGen tool in generation mode. It also appears on the handset. Builds reuse the file and require no image service account or API key. The image contains no simulated app text or vehicle. See [notices](../../NOTICE.md) for third-party credits.
+
+<details>
+<summary>Background art direction and generation prompt</summary>
+
+Use case: premium commercial automotive campaign background plate. Make a wide panoramic 2.5:1 landscape in midnight navy and glacial electric blue, intended as a website / app-store hero for a premium electric car navigation app. Create only the cinematic environment, an unoccupied setting for products I will place later. Camera low at car headlight height facing a dark, polished wet graphite platform. Deep obsidian surface in the bottom 30 percent, faint satin reflection radiating from a distant icy cyan light at the horizon just left of centre. Across the midground, gently receding blue mountain silhouettes and an elegant, restrained, flowing long-exposure streak of electric blue and glacial white tracing a single sweeping bend from near the lower right edge towards the left middle horizon. A few beautifully fine luminous topographic contour lines following the mountain relief in the far background suggest a digital map, very subtle. Upper left third extremely dark smooth ink-navy gradient empty for future typography. Right half dark negative space with depth, rim lighting along outer edge only. Premium understated BMW EV campaign art direction, tactile, glossy, near photographic, crisp cold detail, fine atmospheric falloff, clean uncluttered studio lighting. Restrained highlights. No foreground objects, no cars, no products, no mobile devices, no people, no text or lettering, no logos, no watermark, no icons, no buildings. No purple, violet, orange or green, no busy wireframe grid. Full-bleed image with no border.
+
+</details>

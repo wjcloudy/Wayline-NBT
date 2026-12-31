@@ -1,6 +1,6 @@
 # NBT EVO compatibility and vehicle data
 
-For **Wayline 0.5.9** use a Manager that grants bridge **1.26**. Package sequence 20 is a single update with the same Wayline identity. The [0.57.4 verifier](https://github.com/NBTFoundry/manager/releases/tag/v0.57.4) accepted the signed app and capability requests locally. Manager [0.43.0](https://github.com/NBTFoundry/manager/releases/tag/v0.43.0) only provides bridge 1.23 and correctly refused this build. Prior Core and Full choices belong to [0.5.3](https://github.com/wjcloudy/Wayline-NBT/tree/v0.5.3). The map release, NBTevo_P software line and model year do not by themselves establish compatibility.
+For **Wayline 0.5.11** use a Manager that grants bridge **1.26**. Package sequence 22 is a single update with the same Wayline identity. The [0.57.4 verifier](https://github.com/NBTFoundry/manager/releases/tag/v0.57.4) accepted the signed app and capability requests locally. Manager [0.43.0](https://github.com/NBTFoundry/manager/releases/tag/v0.43.0) only provides bridge 1.23 and correctly refused this build. Prior Core and Full choices belong to [0.5.3](https://github.com/wjcloudy/Wayline-NBT/tree/v0.5.3). The map release, NBTevo_P software line and model year do not by themselves establish compatibility.
 
 Open [Drive.md](Drive.md) for the current installation and defaults. Show, controller and runner are mandatory. The signed manifest requests optional status, files, car-data, diag, companion, service, number-keys and live-settings. Missing access limits the affected features. The app asks for no diagnostic writes, ECU control or fault clearing.
 
@@ -10,12 +10,12 @@ The [Manager signal catalogue](https://github.com/NBTFoundry/manager/blob/main/d
 
 | BMW signals | Purpose |
 | --- | --- |
-| driving.acceleration | Lateral and longitudinal acceleration on relevant Drive layouts. Reported axes and scaling need checking on the car |
+| driving.acceleration | Reserved Manager subscription. Drive does not poll it in Road, Panorama or Map |
 | sensors.temperatureExterior and sensors.temperatureInterior | Outside conditions, efficiency model and Cabin |
 | driving.speedActual | Fresh heartbeat for startup and recovery, session detection, observed speed bands, parked entry checks |
 | navigation.GPSPosition and navigation.finalDestination | Vehicle location and destination if supplied by BMW. This is independent of Google Maps on the phone |
 | climate.driverSettings and climate.seatHeatDriver | Climate target and driver seat heating in the cabin view |
-| driving.acceleratorPedal and driving.brakeContact | Drive inputs and brake indication when fresh |
+| driving.acceleratorPedal and driving.brakeContact | Vehicle and 3D inspection use the brake signal. The Drive screens request neither pedal nor brake |
 
 ### Direct readings
 
@@ -49,7 +49,7 @@ The charger trace starts after at least three valid positive samples covering te
 | --- | --- | --- |
 | Voltage and current for power | Normal 2 s, Faster 1 s, Live 250 or 333 ms plus reply time | SME. Live tries both identifiers once per pair, falling back to individual reads on rejection |
 | Road speed | Drive checks the CDS cache about every 90 ms. Live may request at most one additional speed sample per spare 250 ms or longer power cycle | BMW CDS and optional KOMBI |
-| G, pedal and brake | 130 ms or next eligible viewer poll | Manager values when shown |
+| Brake | 130 ms or next eligible viewer poll | Vehicle and 3D inspection |
 | GPS | 225 ms or next eligible viewer poll | Maps, position-based search or guidance |
 | Exterior and cabin temperature | 5 s | Manager cache. Cabin when displayed |
 | Pack level, cell temperature and voltage spread | 4, 8 and 7.5 s respectively | SME |
@@ -66,7 +66,7 @@ When moving in Live on Drive or its rate screen, the reader can ask the instrume
 
 The [SDK runner](https://github.com/NBTFoundry/sdk/blob/cc79fbdf0afd2ec16b7bcc3ea38d1556feef0e24/runner/nbt_runner.cpp) and its [module polling interface](https://github.com/NBTFoundry/sdk/blob/cc79fbdf0afd2ec16b7bcc3ea38d1556feef0e24/module/runtime/sys_poll.c) do not expose arbitrary raw MOST datagrams to this module. The release omits that grant. Earlier desktop MOST experiments confirm only the test parser. They cannot provide factory radio text or speed on this runner. Manager can independently choose its supported transport for diagnostic reads.
 
-[Manager's diagnostic policy](https://github.com/NBTFoundry/manager/blob/main/src/model/diag_policy.cpp) permits a read of both identifiers. A valid combined reply must contain both complete measurements in order. A partial or unsupported combination falls back for the worker lifetime. **Drive → OPTION → Power graph** measures up to six recent intervals. Compare the reported rate and input names with the target. The real i3’s combined response, instrument-cluster support, G signals and channel performance are unconfirmed.
+[Manager's diagnostic policy](https://github.com/NBTFoundry/manager/blob/main/src/model/diag_policy.cpp) permits a read of both identifiers. A valid combined reply must contain both complete measurements in order. A partial or unsupported combination falls back for the worker lifetime. **Drive → OPTION → Power updates** measures up to six recent intervals. Compare the reported rate and input names with the target. The real i3’s combined response, instrument-cluster support, G signals and channel performance are unconfirmed.
 
 Only the graph and instrument tracks interpolate. A monotone cubic joins valid samples. Live history uses a bounded 0.45 s look-behind, and an input gap of six seconds breaks power history. Training, digital values, energy integration and 60-second peak holds always use measurements. The desktop render rate does not establish a frame rate on QNX.
 
@@ -78,9 +78,9 @@ Training stores measured distance and net pack energy in 19 speed columns from 5
 
 ### Map, display and driver controls
 
-The perspective camera follows the route on a projected ground plane. OpenGL ES 2 projects the ground texture when available. CPU workers prepare the road tiles and the interface. A software perspective path covers unsupported shader paths. This is an angled road map without building geometry. The lane panel uses route-provided indications near a junction. It cannot see which lane the car actually occupies. Road markings and signs take precedence.
+The perspective camera follows the route on a projected ground plane. OpenGL ES 2 projects the ground texture when available. CPU workers prepare the road tiles and the interface. A software perspective path covers unsupported shader paths. This is an angled road map without building geometry. The offline map and routing graph must match area and date. The UK and Ireland use left-hand traffic, other supplied packs use right-hand traffic. Imported phone steps can override the region default. In Drive Map, turning the knob zooms and the trace stays at 60 seconds. The lane panel uses route-provided indications near a junction. It cannot see which lane the car actually occupies. Road markings and signs take precedence.
 
-**BMW position is independent of turn instructions.** The [Manager data catalogue](https://github.com/NBTFoundry/manager/blob/main/docs/car-data-properties.tsv) includes navigation position and a final destination, plus a guidance status and information to the destination. Its guidance-info name alone does not establish a usable manoeuvre schema for this firmware. This app reads the two former inputs only. It derives prompts from phone route data or the optional [UK routing graph](Maps.md). A BMW destination can differ from the exact entrance. There is no OEM next-turn feed, lane detection or automatic transfer of Google Maps directions in this build.
+**BMW position is independent of turn instructions.** The [Manager data catalogue](https://github.com/NBTFoundry/manager/blob/main/docs/car-data-properties.tsv) includes navigation position and a final destination, plus a guidance status and information to the destination. Its guidance-info name alone does not establish a usable manoeuvre schema for this firmware. This app reads the two former inputs only. It derives prompts from phone route data or the optional [regional routing graph](Maps.md). A BMW destination can differ from the exact entrance. There is no OEM next-turn feed, lane detection or automatic transfer of Google Maps directions in this build.
 
 The app adapts when its render surface becomes narrow. The [documented host interface](https://github.com/NBTFoundry/manager/blob/main/docs/head-unit-interfaces.md) does not give this module a dependable global iDrive split-screen state. **Left 2/3** leaves the right side blank on a full surface. Coexistence with an actual BMW widget needs verification. The controller path follows the [i3 manual](https://firstev.de/wp-content/uploads/2024/10/i3-2021-betriebsanleitung.pdf#page=42) and [Manager controller API](https://github.com/NBTFoundry/manager/blob/main/docs/app-bridge.md#4-controller-input). The touch surface on some knobs is separate from rotation, tilt and press. Handwriting and steering-wheel voice input have not been implemented.
 

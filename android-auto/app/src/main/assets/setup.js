@@ -5,10 +5,12 @@ function destinationAction(){
  if(!action||waitingTrip)return;
  const pending=searchFor!==null;
  action.disabled=pending;
+ action.hidden=!chosen;
  action.type=chosen?'submit':'button';
  action.textContent=chosen?(isTrip?'Replan route & charging':'Plan route & charging'):
     pending?'Searching…':$('query').value.trim()?'Search destination':'Enter destination';
  $('departureHint').hidden=!chosen;
+ if(chosen)$('departureHint').textContent='Review the route on your phone before starting.';
 }
 function revealDestination(){
  const box=$('places'),panel=document.querySelector('article');
@@ -76,18 +78,18 @@ function fields(s,locked,separate=false){
  return `<div class="row"><label ${separate?'hidden':''}>Battery now (%)<input id="${separate?'unusedSoc':'soc'}" ${separate?'disabled':'required'} type="number" min="0" max="100" step="any" placeholder="e.g. 70" value="${s.soc==null?'':Number(s.soc.toFixed(1))}" ${locked?'disabled':''}></label>
  <label>Charger reserve<input id="reserve" required type="number" min="1" max="100" value="${s.reserveAmount??s.reserve??12}"></label></div>
  <label>Reserve unit<select id="reserveUnit">${[['pct','Percent of battery'],['mi','Miles'],['km','Kilometres']].map(([v,t])=>`<option value="${v}" ${s.reserveUnit===v?'selected':''}>${t}</option>`).join('')}</select></label>
- <div class="sub">Minimum charge at a charger. Distance uses your learned mi/kWh.</div>
+ <div class="sub">How much charge to keep when you reach a charger. For miles or kilometres, Wayline uses your average efficiency.</div>
  <label>Destination reserve (%)<input type="number" id="destPct" min="1" max="100" placeholder="Same as charger reserve" value="${s.destinationPct||''}"></label>
  <div class="row"><label>Motorway (mph)<input id="targetMph" type="number" required min="50" max="70" value="${s.targetMph??70}"></label>
  <label>Charge to (%)<input id="preferredTarget" type="number" required min="50" max="95" value="${s.preferredTarget??80}"></label></div>
- <div class="sub">Compare speeds before departure. Wayline can charge past your preferred limit to reach the next stop with reserve.</div>
+ <div class="sub">Wayline may suggest charging above this target to reach the next stop with your reserve.</div>
  <label>Max DC charging power (kW)<input id="maxChargeKw" type="number" inputmode="decimal" min="1" max="50" step="0.1" required value="${carLimit(s)}"></label>
- <div class="sub">i3 maximum 50 kW. Warm battery estimate up to 85%, then 29 kW at 90% and 16 kW at 95%. Slower sites limit power.</div>
+ <div class="sub">i3 maximum 50 kW. The trip planner assumes a warm battery. It allows more time above 85% and at slower chargers.</div>
  <div class="row"><label>As new (kWh)<input id="capacity" required type="number" step="any" min="10" max="42.2" value="${s.nominal??s.capacity??37.9}"></label>
- <label>Health (SOH %)<input id="soh" type="number" step="0.1" min="1" max="100" required value="${s.soh??90}"></label></div>
+ <label>Battery health (%)<input id="soh" type="number" step="0.1" min="1" max="100" required value="${s.soh??90}"></label></div>
  <div class="note" id="usable" aria-live="polite"></div><div class="row">
  <label>Starting mi/kWh<input id="efficiency" required type="number" step="any" min="1" max="7" value="${Number((s.initialEfficiency??s.efficiency??3.7).toFixed(2))}"></label></div>
- <div class="sub">Starting efficiency applies until the car learns from driving. Changing it keeps your learned curve.</div>`;
+ <div class="sub">Wayline uses this until it has enough driving data. Changing it keeps your saved readings.</div>`;
 }
 function bindCapacity(){
  const show=()=>{
@@ -151,35 +153,61 @@ function car(){
 function plan(mode){
  playing=false;render();clearTimeout(searchTimer);chosen=null;places=[];searchFor=null;originalQuery='';waitingTrip='';
  const initial=!isTrip;
- openSheet('plan',initial?'Wayline':'Change trip',`<div class="homeIntro"><h1>Where to?</h1><div class="sub">Starting from your location</div>
- <svg viewBox="0 0 160 90" aria-hidden="true"><g fill="none" stroke="#21617b" stroke-width="1.5">
- <path d="M15 -10 52 26 105 4 160 23 M-10 82 40 43 60 50 144 12 M30 100 70 62 121 106 M67 -12 88 28 98 52 163 75 M0 32 48 75 67 122 M147 -8 114 50 121 90 M82 40 143 46 174 19 M170 60 107 85 93 104"/></g>
- <path d="M42 76 63 56 Q66 53 71 54 L91 57 Q98 58 101 51 L117 21" fill="none" stroke="#65e4ba" stroke-width="5" stroke-linecap="round"/>
- <circle cx="117" cy="21" r="9" fill="#65e4ba"/><circle cx="117" cy="21" r="4" fill="#103452"/>
- <path d="m32 75 26-14-12 27-3-11z" stroke="white" stroke-linejoin="round" stroke-width="2" fill="#3679ff"/></svg></div>
+ openSheet('plan',initial?'Wayline':'Change trip',`
+ <div class="garage">
+   <div class="vehicleArt"><img alt="" id="phoneCar" src="${phoneAsset('drawable','i3_studio.png')}"></div>
+   <div class="vehicleName"><b>BMW i3</b><span id="carFeed"></span></div>
+   <div id="carReading">
+     <div id="pairHelp">Range and charge appear here.</div>
+     <div id="carStats" hidden>
+       <div id="carRange"><small>Range</small><span id="rangeNumber"></span><span id="rangeUnit"></span></div>
+       <div id="carCharge"><svg viewBox="0 0 26 16" width="22" height="15" stroke="currentColor" fill="none" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+       <rect x="1" y="1.8" width="21.5" height="12.4" rx="2"/><path d="M25 6v4"/><path d="M13 3 8.5 9H12l-1.5 4.5L15 7.2h-3.4Z" fill="currentColor" stroke="none"/></svg>
+       <span id="levelNumber"></span></div>
+       <div class="levelTrack"><i id="levelFill"></i></div>
+       <div id="airReading">${icon('thermometer',18)}<span id="airNumber" aria-label="Outside temperature"></span></div>
+     </div>
+   </div>
+ </div>
+ <input id="soc" type="hidden" disabled>
+ <div class="quickLinks">
+   <button type="button" id="openHeadUnit">${icon('monitor',26)}<span><b id="linkLabel">Pair Wayline</b><small id="linkSub">With iDrive</small></span>${icon('next',16)}</button>
+   <button type="button" id="openOffline">${icon('atlas',25)}<span><b>Offline maps</b><small id="phoneMap"></small></span>${icon('next',16)}</button>
+ </div>
+ <p id="pairNote" hidden>Pair Wayline separately, even if the NBT Manager app is already paired.</p>
+ <div class="planHeading"><h1>${initial?'Plan a trip':'New destination'}</h1><span>${icon('focus',15)} From phone GPS</span></div>
  <form id="find"><div class="row">${icon('pin',21)}<input class="grow" enterkeyhint="search" id="query" aria-label="Destination" type="search" required placeholder="Address or postcode">${phone?.voicePlace?'<button type="button" id="voicePlace" class="round" aria-label="Voice search"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></svg></button>':''}<button class="round" aria-label="Find destination">${icon('search',22)}</button></div></form>
  <div id="places" role="status" aria-live="polite"></div>
-   <button id="homeMap" class="homeMap" type="button" data-atlas>${icon('atlas',22)} Charger map <small>No trip needed</small>${icon('next',17)}</button>
- <div class="setupBlock"><h3>${icon('car',21)} BMW i3 <small>120 Ah</small></h3>
- <div class="note"><strong id="carFeed">BMW iDrive</strong><p id="carReading"></p>
- <button type="button" class="secondary" id="openHeadUnit">BMW iDrive · readings and maps</button></div>
- <input id="soc" type="hidden" disabled></div>
- <div class="setupBlock"><h3>${icon('nav',19)} Navigation</h3>
- <div class="siteTabs"><button id="mapsChoice">Google Maps</button><button id="ownChoice">Wayline</button></div>
- <p id="navSummary"></p>
- <button type="button" class="quickPrefs" id="navSettings"><span>Navigation &amp; display</span>${icon('next',17)}</button></div>
+ <button id="homeMap" class="homeMap" type="button" data-atlas>${icon('plug',21)}<span>Find a charger</span><small>Open map</small>${icon('next',17)}</button>
+ <section class="phonePanel navigatorPanel" aria-label="Trip settings">
+ <button type="button" id="navSettings" aria-haspopup="dialog">
+   ${icon('device',23)}<span>Phone navigation<b id="phoneNavigator"></b></span><small>Change</small>${icon('next',17)}
+ </button>
+ <div class="tripLink">${icon('monitor',20)}<div id="transferHint"></div></div>
+ </section>
  <form id="start">
+ <details class="tripOptions"><summary>${icon('settings',22)}<span>Route &amp; battery options</span>${icon('down',18)}</summary>
  <label class="optRow roadPreference"><input id="preferMajor" type="checkbox" ${(isTrip?state.preferMajor??prefs.preferMajor:prefs.preferMajor)?'checked':''}>
  <span>Prefer major roads<small>Favour motorways and main roads. Allow up to 10% extra time, capped at 15 min.</small></span></label>
  <label class="optRow"><input id="shuttle" type="checkbox" ${(isTrip?state.useShuttle??state.shuttle:prefs.shuttle??true)?'checked':''}>Use LeShuttle for Channel crossings</label>
  <button type="button" class="quickPrefs" data-crossing id="planBooking"><span></span>${icon('next',17)}</button>
  <button type="button" class="quickPrefs" id="carSettings"><span id="carSummary"></span>${icon('next',17)}</button>
- </form>
+ </details></form>
  <dialog id="preferences" aria-labelledby="prefTitle">
  <div class="prefBar"><button type="button" id="prefBack" aria-label="Back">${icon('next',21)}</button><h2 id="prefTitle">Settings</h2><button type="button" id="prefSave">Done</button></div>
  <div id="prefIndex"></div>
  <form id="prefForm" novalidate><div class="prefPage" id="savedPrefs" hidden></div>
  <div class="prefPage" id="trimPrefs" hidden></div>
+ <div id="phoneNavPrefs" class="prefPage" hidden>
+ <p>Choose which app gives directions when you start a new trip on this phone.</p>
+ <div class="appChoices" role="group" aria-label="Navigation app">
+ <button type="button" id="ownChoice">${icon('nav',25)}
+ <span><b>Wayline</b><small>Follow the route and charging stops in Wayline with spoken directions.</small></span>${icon('check',20)}</button>
+ <button type="button" id="mapsChoice">${icon('pin',25)}
+ <span><b>Google Maps</b><small>Open Google Maps for directions. Wayline keeps track of your range and charging plan.</small></span>${icon('check',20)}</button>
+ </div>
+ <div class="tripLink">${icon('monitor',22)}<div>This setting only affects your phone. iDrive keeps its own navigation.</div></div>
+ </div>
  <div id="navPrefs" class="prefPage" hidden>
 
  <div class="tiltControl">
@@ -228,11 +256,11 @@ function plan(mode){
  <details><summary>Data sharing &amp; charger availability</summary>
  <p>During a trip TomTom receives the route area and charger locations. Live charger availability requires separate API access. France also uses the IRVE feed.</p>
  <p>Android searches addresses. OSRM receives route and charger coordinates. OpenFreeMap supplies OpenStreetMap tiles. Open-Meteo receives elevation samples. When speed limits are enabled in Wayline, Valhalla receives sections of your route. Voice search uses your Android speech provider. If you opt in to BMW iDrive transfers, Wayline sends route and energy settings to your car. Automatic transfer can also send position along the route and battery percentage.</p></details></div>
- </form></dialog><div class="startDock"><div id="startError" role="alert"></div><div id="startSettings" hidden>${settingsButtons()}</div>
+ </form></dialog><div class="startDock planDock"><div id="startError" role="alert"></div><div id="startSettings" hidden>${settingsButtons()}</div>
  <p id="departureHint" class="departureHint">Wayline will suggest charging stops if needed.</p><button form="start" id="startNav" class="primary">Plan route &amp; charging</button></div>`);
  $('overlay').classList.toggle('landing',initial);
  if(initial){
-   $('close').innerHTML='Demo';$('close').ariaLabel='Try the demo';
+   $('close').innerHTML=icon('play',16)+'Demo';$('close').ariaLabel='Try the demo';
    document.querySelector('#modalHead h2').innerHTML=document.querySelector('.word').innerHTML;
  }
  initBooking();

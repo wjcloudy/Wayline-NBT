@@ -31,10 +31,10 @@ def main():
     dest = Path("build/bridge")
     dest.mkdir(parents=True, exist_ok=True)
     cp = os.pathsep.join(map(str, [classes, a.android_all]))
-    run("javac", "-encoding", "UTF-8", "-d", dest, "-cp", cp, "tests/NbtFixture.java",
+    run("javac", "--release", "17", "-encoding", "UTF-8", "-d", dest, "-cp", cp, "tests/NbtFixture.java",
         "tests/NbtMapFixture.java", "tests/NbtWorker.java")
     # The worker also runs on Linux without Android or an Android stub JAR.
-    for group in ("NbtProtocol", "NbtPack"):
+    for group in ("NbtProtocol", "NbtPack", "MapRegion", "NbtStorage"):
         for source in (classes / package).glob(group + "*.class"):
             shutil.copy2(source, dest / package / source.name)
     for fixture in ["NbtFixture"] + (["NbtMapFixture"] if a.pack else []):

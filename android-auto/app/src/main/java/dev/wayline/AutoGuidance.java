@@ -180,7 +180,7 @@ final class AutoGuidance {
         if(d!=null&&d.road!=null&&d.road.guide!=null){
             Guide g=d.road.guide;
             Guide.LaneGroup lane=g.lanesAhead(d.progress);
-            if(lane!=null)lanes(b,s.optString("lanes"),lane.arrows,!"right".equals(s.optString("drivingSide")));
+            if(lane!=null)lanes(b,s.optString("lanes"),lane.arrows,!lane.rightTraffic);
             nextMinutes=g.eta(d.progress,d.cruise)-g.eta(Math.min(d.road.miles,d.progress+m/Road.METRES),d.cruise);
         }
         Step step=b.build();Distance remaining=distance(m,metric);

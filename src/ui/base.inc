@@ -1,5 +1,5 @@
 constexpr int W=1440,H=540;
-constexpr unsigned bg=0x030e1b, dim=0xaec5db, white=0xf8fcff, mint=0x65edc3, blue=0x69d6ff, amber=0xffbe64;
+#include "palette.inc"
 Updates updates;
 uint32_t pixels[H][W];
 Ink screen(&pixels[0][0],W,H);
@@ -37,12 +37,40 @@ int text(int x,int y,int font,unsigned color,const char* format,...){
     return x;
 }
 
-void icon(int i,int x,int y,unsigned color=blue){
+unsigned chargeColour(double level){
+    if(!std::isfinite(level))return dim;
+    // Classify the number the driver can actually see.
+    int n=int(lround(level));
+    return n<=10?0xff5151:n<=30?0xff8a37:white;
+}
+void batteryMark(int x,int y,unsigned color,bool small=false){
+    const double k=small?.80:1.;
+    auto stroke=[&](double a,double b,double u,double v,double w=2.){
+        screen.stroke(x+a*k,y+b*k,x+u*k,y+v*k,w*k,color);
+        screen.disc(x+a*k,y+b*k,w*k*.5,color);screen.disc(x+u*k,y+v*k,w*k*.5,color);
+    };
+    for(int d:{-1,1}){
+        stroke(-13,9*d,10,9*d);stroke(-14*d-1.5,-6.7,-14*d-1.5,6.7);
+        stroke(-15.5,6.7*d,-13,9*d);stroke(12.5,6.7*d,10,9*d);
+    }
+    stroke(15.5,-2.5,15.5,2.5,2.25);
+    // The bolt is symmetric about the body, excluding the terminal.
+    stroke(.2,-5,-4.6,.55);stroke(-4.6,.55,1.6,-.55);stroke(1.6,-.55,-3.2,5);
+}
+void icon(int i,int x,int y,unsigned color=accent){
+    if(i==Cell){batteryMark(x+18,y+18,color);return;}
     if(i==Music){
-        screen.stroke(x+13,y+23,x+13,y+9,3,color);
-        screen.stroke(x+29,y+20,x+29,y+6,3,color);
-        screen.stroke(x+12,y+9,x+30,y+5,4,color);
-        screen.disc(x+9,y+25,5.6,color);screen.disc(x+25,y+22,5.6,color);
+        // Hollow noteheads match the weight and negative space of the line icons.
+        for(int k=0;k<2;k++){
+            const double cx=x+9.4+k*16,cy=y+26-k*3.6;
+            screen.stroke(cx+4.4,cy,cx+4.4,cy-16.9,2.05,color);
+            for(int j=-5;j<=5;j++)for(int i=-6;i<=6;i++){
+                const double d=hypot(i*.865,j+.18*i);
+                const double alpha=std::min(1.,1.5-fabs(d-3.7));
+                if(alpha>0)screen.pixel(int(lround(cx))+i,int(lround(cy))+j,color,unsigned(alpha*255));
+            }
+        }
+        screen.stroke(x+13,y+9,x+30.6,y+5.1,2.2,color);
         return;
     }
     const unsigned char* mask=data+icon_offset+i*36;
@@ -61,7 +89,7 @@ void wash(int x,int y,int w,int h,unsigned c,unsigned a){
 void level(int x,int y,int w,double pct,bool warn=false){
     const int len=std::isfinite(pct)?int(std::max(0.,std::min(100.,pct))*w/100.):0;
     for(int i=0;i<w;i++){
-        unsigned c=i>=len?0x284461:warn?amber:blend(0x156dff,0x8fe6ff,255*i/std::max(1,len));
+        unsigned c=i>=len?skin(0x284461):warn?amber:blend(skin(0x156dff),skin(0x8fe6ff),255*i/std::max(1,len));
         int inset=i==0 || i==w-1?3:i<2 || i>=w-2?1:0;
         rect(x+i,y+inset,1,9-2*inset,c);
     }
@@ -69,7 +97,7 @@ void level(int x,int y,int w,double pct,bool warn=false){
 // Tabler Icons, MIT (see Tabler-LICENSE.txt in the app resources).
 // Masks are sampled once while building the atlas, never scaled or loaded
 // from disk in the drawing loop. All coordinates here are top left.
-void mark(Mark shape,int x,int y,unsigned color=blue,bool large=false){
+void mark(Mark shape,int x,int y,unsigned color=accent,bool large=false){
     const unsigned char* mask=data+mark_offset+int(shape)*(28*28+36*36)+(large?28*28:0);
     const int side=large?36:28;
     for(int j=0;j<side;j++)for(int i=0;i<side;i++){
@@ -83,7 +111,7 @@ Mark symbol(int old){
     return old>=0&&old<=Music?list[old]:Mark::Info;
 }
 void title(Mark shape,const char* name){
-    mark(shape,905,116,blue,true);
+    mark(shape,905,116,accent,true);
     text(955,148,6,white,"%s",name);
 }
 void title(int sym,const char* name){title(symbol(sym),name);}
@@ -92,14 +120,14 @@ void metric(double number,const char* unit,int places=0,int font=11,unsigned col
     text(end+16,282,8,dim,"%s",unit);
 }
 void chargeRow(const char* label,double pct,bool warn=false){
-    mark(Mark::Charge,905,327,blue,true);
+    mark(Mark::Charge,905,327,accent,true);
     text(954,357,4,white,"%s",label);
     if(std::isfinite(pct))text(-1314,359,7,warn?amber:white,"%.0f%%",pct);
     else text(-1314,359,7,dim,"--");
     level(906,382,406,pct,warn);
 }
 void bottom(int sym,const char* label){
-    mark(symbol(sym),909,429,0x83b6da);
+    mark(symbol(sym),909,429,skin(0x83b6da));
     text(948,452,2,dim,"%s",label);
 }
 void marker(int x,int y,int radius,unsigned color){
@@ -195,9 +223,9 @@ void prepareChrome(){
     for(int y=0;y<H;y++)memcpy(data+chrome.offset+y*W*4,pixels[y],W*4);
 }
 void activeTab(int x,int w){
-    halo(x+w/2,67,w*3/4,26,0x2186ff,40);
-    screen.stroke(x+1,67,x+w-2,67,3.0,blue);
-    screen.span(x+3,x+w-3,67,blue);
+    halo(x+w/2,67,w*3/4,26,skin(0x2186ff),40);
+    screen.stroke(x+1,67,x+w-2,67,3.0,accent);
+    screen.span(x+3,x+w-3,67,accent);
 }
 // Quiet surfaces carry information. Focus uses a lateral pool of colour and
 // a narrow reflected rail. There is no bevel around every row or control.
@@ -209,71 +237,107 @@ void glass(int x,int y,int w,int h,int radius=14,bool bright=false){
         const int edge=std::min(row,h-1-row);
         const double b=std::max(0.,r-edge-.5),inset=r-sqrt(r*r-b*b);
         const int begin=int(ceil(inset));
-        const unsigned tint=blend(bright?0x13375f:0x0c2643,bright?0x091b35:0x071629,unsigned(255*ease(v)));
+        const unsigned tint=blend(bright?skin(0x13375f):skin(0x0c2643),bright?skin(0x091b35):skin(0x071629),unsigned(255*ease(v)));
         const unsigned alpha=bright?220:197;
         screen.span(x+begin,x+w-begin,y+row,tint,alpha);
         if(begin>0)for(int u:{begin-1,w-begin})
             screen.pixel(x+u,y+row,tint,unsigned(alpha*(begin-inset)));
         // Shallow diagonal softbox and a glint that dies before the ends.
         const int start=std::max(begin,int(w*.38)-row*2);
-        if(start<w-begin)screen.span(x+start,x+w-begin,y+row,0x8bceff,unsigned((bright?9:5)*(1.-v)));
+        if(start<w-begin)screen.span(x+start,x+w-begin,y+row,skin(0x8bceff),unsigned((bright?9:5)*(1.-v)));
         if(edge<=1){
             const double energy=(!edge?1.:.24)*(row<h/2?1.:.24);
             for(int i=begin;i<w-begin;i++){
                 const double u=(i+.5)/w;
                 const double glint=.13+.87*ease(1.-fabs(u-.34)/.67);
-                screen.pixel(x+i,y+row,0xc6f3ff,unsigned(energy*glint*(bright?105:61)));
+                screen.pixel(x+i,y+row,skin(0xc6f3ff),unsigned(energy*glint*(bright?105:61)));
             }
         }
     }
 }
 #include "optics.inc"
 enum class Control {Press,Turn,Right,Left,Up,Down,Vertical,Across};
-void glyph(Control key,int x,int y,unsigned c,bool badge=true){
-    const int shape=markerFinish;
-    const bool lit=c==blue||c==white||c==mint;
-    const unsigned colour=lit?(shape==0?0x168bff:shape==1?0x27caff:0x2d99ff):dim;
-    const int r=shape==1?15:shape==2?10:8;
-    if(badge){
-        optic::pane(x-15,y-15,31,31,r,shape==3?0x1384e0:colour,shape,lit?(shape==3?.79:.93):.5);
-        c=lit?0xecfcff:dim;
-    }
-    auto lineAt=[&](double l,double a,double r,double b){
-        screen.stroke(x+l,y+a,x+r,y+b,2.1,c);
-        screen.disc(x+l,y+a,1.02,c);screen.disc(x+r,y+b,1.02,c);
+// The history axis is a value sign, never a controller prompt.
+void polarity(bool up,int x,int y,unsigned colour){
+    const int s=up?-1:1;
+    auto stroke=[&](int u,int v){
+        screen.stroke(x,y+s*9,x+u,y+v,2.45,colour);
+        screen.disc(x+u,y+v,1.225,colour);
     };
-    auto arrow=[&](int dx,int dy,int at){
-        lineAt(dx*at,dy*at,dx*(at-5)+dy*5,dy*(at-5)-dx*5);
-        lineAt(dx*at,dy*at,dx*(at-5)-dy*5,dy*(at-5)+dx*5);
-    };
-    if(key==Control::Press||key==Control::Turn){
-        const bool turn=key==Control::Turn;
-        const double pi=3.14159265359;
-        for(int i=0;i<36;i++){
-            double a=pi*i/18.,b=a+pi/18.;
-            if(turn&&fabs(sin((a+b)*.5))<.35)continue;
-            screen.stroke(x+9*cos(a),y+9*sin(a),x+9*cos(b),y+9*sin(b),2,c);
+    stroke(0,-s*9);
+    stroke(-6,s*3);
+    stroke(6,s*3);
+    screen.disc(x,y+s*9,1.225,colour);
+}
+// Both treatments share the same silhouette, envelope and jog direction.
+// Frost uses a filled lens for contrast over a map. Clear ring makes the
+// two opposing turn arrows the rim, leaving space around the arrowheads.
+bool clearCues=false;
+void glyph(Control key,int x,int y,unsigned colour,bool full=true){
+    const double radius=full?16.5:11.55;
+    const unsigned ink=clearCues?(palette::warm?0xff813f:optic::mix(colour,0xbcf6ff,.30)):
+                        palette::warm?0x250a04:0x031e3a;
+    const int bound=int(radius+1.);
+    if(!clearCues||key!=Control::Turn)for(int v=-bound;v<=bound;v++)for(int u=-bound;u<=bound;u++){
+        const double r=sqrt(double(u*u+v*v));
+        if(r>=radius+.5)continue;
+        if(clearCues){
+            const double w=full?2.65:2.05;
+            double alpha=optic::sat(w*.5+.5-fabs(r-radius+w*.5));
+            if(alpha>0)screen.pixel(x+u,y+v,ink,unsigned(255*alpha));
+            continue;
         }
-        if(turn){lineAt(6,-8,10,-3);lineAt(10,-3,11,-9);lineAt(-6,8,-10,3);lineAt(-10,3,-11,9);}
-        else screen.disc(x,y,4.5,c);
+        const double l=-(v+.19*u)/radius;
+        // Give the control surface its own copper finish. Keep yellow for warnings.
+        unsigned tone=palette::warm?optic::mix(0xff591b,0xff9346,.54+.51*l):
+                      optic::mix(optic::mix(0x5ecbff,0xdeffff,.54+.51*l),colour,.50);
+        tone=optic::mix(tone,palette::warm?0xffaa6b:0xf3ffff,r-radius+1.9);
+        screen.pixel(x+u,y+v,tone,unsigned(255*optic::sat(radius+.5-r)));
+    }
+    if(key==Control::Press){screen.disc(x,y,radius*(clearCues?.37:.40),ink);return;}
+    auto lineTo=[&](double a,double b,double c,double d,double w){
+        screen.stroke(x+a,y+b,x+c,y+d,w,ink);
+        screen.disc(x+a,y+b,w*.5,ink);
+        screen.disc(x+c,y+d,w*.5,ink);
+    };
+    if(key==Control::Turn){
+        const double r=radius*(clearCues?.84:.58);
+        const double weight=clearCues?(full?3.25:2.45):(full?2.65:1.94);
+        for(int v=-bound;v<=bound;v++)for(int u=-bound;u<=bound;u++){
+            const double d=sqrt(double(u*u+v*v));
+            const double alpha=optic::sat(weight*.5+.5-fabs(d-r))*optic::sat(fabs(v)-r*.28+.5);
+            if(alpha>0)screen.pixel(x+u,y+v,ink,unsigned(alpha*255));
+        }
+        for(int sign:{-1,1}){
+            const double s=r*sign;
+            lineTo(.95*s,-.29*s,.37*s,-.47*s,weight);
+            lineTo(.95*s,-.29*s,1.14*s,-.86*s,weight);
+        }
         return;
     }
-    bool across=key==Control::Across||key==Control::Right||key==Control::Left;
-    int dx=across?(key==Control::Left?-1:1):0,dy=across?0:key==Control::Up?-1:1;
-    lineAt(-dx*9,-dy*9,dx*9,dy*9);arrow(dx,dy,9);
-    if(key==Control::Across||key==Control::Vertical)arrow(-dx,-dy,9);
+    const bool hor=key==Control::Across||key==Control::Left||key==Control::Right;
+    const int dx=hor?(key==Control::Left?-1:1):0,dy=hor?0:key==Control::Up?-1:1;
+    const double span=radius*.50,w=full?3.25:2.45;
+    lineTo(-dx*span,-dy*span,dx*span,dy*span,w);
+    auto head=[&](int u,int v){
+        const double tip=.53*radius,wing=.44*radius,tail=tip-wing;
+        for(int side:{-1,1})
+            lineTo(tip*u,tip*v,u*tail+v*side*wing,v*tail-u*side*wing,w);
+    };
+    head(dx,dy);
+    if(key==Control::Across||key==Control::Vertical)head(-dx,-dy);
 }
 int cue(int x,int y,Control key,const char* label,int font=1,unsigned color=white){
-    glyph(key,x+11,y-(font==3?9:7),blue);
-    return text(x+36,y,font,color,"%s",label);
+    glyph(key,x+13,y-(font>=2&&font<=4?9:7),skin(0x87e4ff));
+    return text(x+38,y,font,color,"%s",label);
 }
-void activeLine(int x,int y,int w,unsigned c=blue){
-    halo(x+w/2,y,w*4/5,10,c==blue?0x168afa:c,98);
+void activeLine(int x,int y,int w,unsigned c=accent){
+    halo(x+w/2,y,w*4/5,10,c==accent?skin(0x168afa):c,98);
     screen.stroke(x,y,x+w,y,2.8,c);
     screen.disc(x,y,1.4,c);screen.disc(x+w,y,1.4,c);
 }
 void rule(int y){
-    rect(908,y,431,1,0x2b435c);
+    rect(908,y,431,1,skin(0x2b435c));
 }
 void value(int x,int y,int font,unsigned color,double n,int dp,const char* suffix=""){
     if(std::isfinite(n))text(x,y,font,color,"%.*f%s",dp,n,suffix);
@@ -286,7 +350,7 @@ int legend(int y,Mark shape,const char* label,int space=390,int font=2,unsigned 
     if(font!=12&&font>1&&width(label,font)>space)font=1;
     const int offset=font==1||font==12?21:font>4?25:23;
     if(shape==Mark::Knob)glyph(Control::Turn,x+14,y-offset+14,dim,false);
-    else mark(shape,x,y-offset,colour==amber?amber:0x83bde1);
+    else mark(shape,x,y-offset,colour==amber?amber:skin(0x83bde1));
     return fit(x+39,y,font,colour,std::max(0,space),label);
 }
 int rowLabel(Mark shape,int y,int font,unsigned colour,const char* fmt,...){
@@ -314,10 +378,9 @@ void clockText(int right,int y,int font,int when){
 }
 constexpr int CW=960;
 Motion motion;
-void backCue(int x,int y,const char* label){
-    screen.stroke(x+6,y-6,x,y,2.2,blue);
-    screen.stroke(x,y,x+6,y+6,2.2,blue);
-    text(x+16,y+6,12,blue,"%s",label);
+int headerCue(Control control,int x,const char* label){
+    glyph(control,x+10,53,skin(0x89e9ff),false);
+    return text(x+26,59,12,accent,"%s",label);
 }
 // Top destinations stay in the same order across both sizes. The main
 // title always names the actual page, even inside a secondary screen.
@@ -335,7 +398,7 @@ void quickBar(const State& t,bool small){
         const bool on=slot==active;
         int font=small?12:2;
         int x=cx-width(labels[i],font)/2;
-        if(!small){icon(icons[i],x-21,19,on?blue:dim);x+=19;}
+        if(!small){icon(icons[i],x-21,19,on?accent:dim);x+=19;}
         text(x,46,font,on?white:dim,"%s",labels[i]);
     }
     if(!focus){int size=small?68:108;activeTab(pos-size/2,size);}
@@ -349,7 +412,7 @@ void header(const State& t){
 
     if(t.controlsVisible){
         text(left,34,small?3:5,white,"Controls");
-        text(left,59,12,blue,"Control guide");
+        text(left,59,12,accent,"Control guide");
         cue(small?180:260,46,Control::Up,"Top menu",small?1:2);
         cue(small?358:474,46,Control::Press,small?"Close":"Close guide",small?1:2);
         if(!small)text(710,46,1,dim,"Try a turn or a tilt");
@@ -357,30 +420,28 @@ void header(const State& t){
         if(t.inShortcuts()){
             // The left end of the strip is a portal into the full list.
             const bool next=t.quick==0;
-            const unsigned color=next?blue:dim;
+            const unsigned color=next?accent:dim;
             int x=left+(small?2:4);
-            if(next)halo(x+38,37,105,43,0x1476ff,84);
-            glyph(Control::Turn,x+7,37,color,false);
-            text(x+28,46,small?1:2,next?white:dim,"All pages");
-            rect(small?144:180,21,1,32,0x2f4a68);
+            if(next)halo(x+38,37,105,43,skin(0x1476ff),84);
+            glyph(Control::Turn,x+9,37,color);
+            text(x+34,46,small?1:2,next?white:dim,"All pages");
+            rect(small?144:180,21,1,32,skin(0x2f4a68));
         }else{
             fit(left,34,small?3:5,white,small?136:161,page);
             const char* hint=t.page==Options&&(t.editing||t.resetArmed)?"Cancel":
                  t.page==Efficiency&&t.plot!=State::Contours?"Contours":"Back";
-            if(t.directory)text(left,59,12,dim,t.minimiseFocus?"Press to leave":"BACK returns");
-            else if(t.rootNotice>t.now)text(left,59,12,blue,"MENU for pages");
+            if(t.directory&&t.minimiseFocus)text(left,59,12,dim,"Press to leave");
+            else if(t.rootNotice>t.now)text(left,59,12,accent,"MENU for pages");
             else{
-                bool actions=t.choices()&&!t.choosingAction();
-                if(actions){
-                    glyph(Control::Turn,left+9,52,blue,false);
-                    text(left+25,59,12,blue,"Actions");
-                }else if(t.canStepBack())backCue(left+2,53,hint);
-                else text(left,59,12,blue,"MENU");
-                int x=left+width(actions?"Actions":hint,12)+(small?28:34)+(actions?7:0);
-                if(x+46<(small?172:192)){
-                    for(int i:{-1,1})screen.stroke(x,50,x+i*6,56,2.2,blue);
-                    text(x+10,59,12,blue,"Tabs");
-                }
+                const bool actions=t.choices()&&!t.choosingAction();
+                // Reserve the Up cue first. Never omit Menu when the previous
+                // page name or edit action is long on the 960 px surface.
+                const int gap=small?9:13;
+                const int maxX=(small?174:211)-26-width("Menu",12);
+                if(left+26+width(hint,12)+gap>maxX)hint="Back";
+                const int next=actions?headerCue(Control::Turn,left,"Actions"):
+                    t.canStepBack()?headerCue(Control::Left,left,hint):left-gap;
+                headerCue(Control::Up,std::min(next+gap,maxX),"Menu");
             }
         }
         quickBar(t,small);
@@ -388,22 +449,24 @@ void header(const State& t){
     // Leave dedicated space for outside air and charge. Never make the
     // sharing indicator, an active demo or a phone source hide the temperature.
     const int clockEdge=end-(small?85:117),airEdge=clockEdge-(small?14:22);
-    rect(clockEdge,25,1,24,0x365572);
+    rect(clockEdge,25,1,24,skin(0x365572));
     clockText(end-(small?13:31),46,small?1:3,t.clock());
     const double air=t.air(),level=t.shownLevel();
     const int smallFont=small?12:1;
     if(std::isfinite(air))text(-airEdge,46,smallFont,white,"%.1f\177C",air);
     else text(-airEdge,46,smallFont,dim,"--\177C");
-    int batteryEdge=airEdge-(small?86:105),statusEdge=batteryEdge-(small?81:107);
-    bool unverified=t.cdsOnly()&&!t.verifiedCDS;
-    if(!small)icon(Cell,batteryEdge-95,18,t.charging()?mint:unverified?amber:blue);
-    if(std::isfinite(level)){
-        text(-batteryEdge,46,smallFont,unverified?amber:t.charging()?mint:white,
-             unverified?"%.0f%%*":"%.0f%%",level);
-    }else text(-batteryEdge,46,smallFont,dim,"--%%");
-    if(t.demo)text(-statusEdge,46,12,blue,small?"DEMO":t.active().paused?"DEMO   II":"DEMO");
+    const int batteryEdge=airEdge-(small?78:99);
+    const bool unverified=t.cdsOnly()&&!t.verifiedCDS;
+    const unsigned batteryInk=chargeColour(level);
+    char percent[12]="--%";
+    if(std::isfinite(level))snprintf(percent,sizeof percent,unverified?"%d%%*":"%d%%",int(lround(level)));
+    text(-batteryEdge,46,smallFont,batteryInk,"%s",percent);
+    const int batteryCentre=batteryEdge-width(percent,smallFont)-(small?19:23);
+    batteryMark(batteryCentre,38,batteryInk,small);
+    const int statusEdge=batteryCentre-(small?25:33);
+    if(t.demo)text(-statusEdge,46,12,accent,small?"DEMO":t.active().paused?"DEMO   II":"DEMO");
     else if(t.sharing())text(-statusEdge,46,12,mint,"EV LINK");
-    else if(t.fromPhone())text(-statusEdge,46,12,blue,small?"OBD":"Phone OBD");
+    else if(t.fromPhone())text(-statusEdge,46,12,accent,small?"OBD":"Phone OBD");
     else if(t.charging())icon(Plug,statusEdge-31,18,mint);
     else if(unverified)text(-statusEdge,46,12,amber,"BMW");
 }
@@ -420,9 +483,9 @@ void tabPrompts(const State& t){
         screen.span(0,edge,y,0x010b18,unsigned(f*(73+166*feather)));
     }
     for(int y=y0;y<H;y++)
-        rect(0,y,edge,1,blend(0x102c49,0x041121,unsigned(255*ease((y-y0)/60.))));
+        rect(0,y,edge,1,blend(skin(0x102c49),skin(0x041121),unsigned(255*ease((y-y0)/60.))));
     if(!t.inShortcuts())return;
-    rect(0,y0,edge,1,0x2a5376);
+    rect(0,y0,edge,1,skin(0x2a5376));
     const int y=y0+(small?68:44);
     char open[48]={};
     snprintf(open,sizeof open,"Open %s",destinationName(t.highlighted()));
@@ -438,19 +501,19 @@ void tabPrompts(const State& t){
             (t.page==Places&&t.remote.mode==Controls::Preview)))
         text(24,y,0,dim,"~ OpenStreetMap contributors");
 }
-void point(int x,int y,unsigned c=blue){
-    screen.disc(x,y,12,0x081c35);screen.disc(x,y,9,c);screen.disc(x,y,4,white);
+void point(int x,int y,unsigned c=accent){
+    screen.disc(x,y,12,skin(0x081c35));screen.disc(x,y,9,c);screen.disc(x,y,4,white);
 }
 void curveLine(int x,int y,int u,int v,int floor,int reserve){
     // Colour by the charge at each point, including a single long offline
     // segment that crosses the reserve. Fade the fill across the threshold.
     for(int i=x;i<u;i++){
         double here=y+(v-y)*(i-x)/double(u-x);
-        unsigned c=blend(blue,amber,unsigned(255*ease((here-reserve+6.)/12.)));
+        unsigned c=blend(accent,amber,unsigned(255*ease((here-reserve+6.)/12.)));
         for(int j=int(ceil(here));j<floor;++j)
             screen.pixel(i,j,c,unsigned(134*ease((floor-j)/(floor-here))));
     }
-    auto colour=[&](int row){return row>reserve?amber:blue;};
+    auto colour=[&](int row){return row>reserve?amber:accent;};
     if(colour(y)==colour(v)){
         screen.stroke(x,y,u,v,3.6,colour(y));
     }else{

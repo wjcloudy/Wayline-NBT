@@ -60,18 +60,18 @@ void directoryPage(const State& t){
     };
     for(int y=74;y<H;++y){
         double u=(y-74.)/(H-74.);
-        rect(0,y,end,1,blend(0x091f38,0x020c19,unsigned(255*ease(u))));
+        rect(0,y,end,1,blend(skin(0x091f38),0x020c19,unsigned(255*ease(u))));
     }
     if(small)rect(CW,0,W-CW,H,0);
     const int fx=margin+motion.dx(step),fy=top+motion.dy(rh);
-    if(grid)halo(fx+w/2,fy+34,step*4/5,160,0x1166c8,94);
+    if(grid)halo(fx+w/2,fy+34,step*4/5,160,skin(0x1166c8),94);
     for(int c=0;c<4;++c){
         int x=margin+c*step;
         bool active=(selected/4==c);
-        icon(sectionIcons[c],x+11,95,active?blue:dim);
+        icon(sectionIcons[c],x+11,95,active?accent:dim);
         text(x+60,122,small?3:5,active?white:dim,"%s",sections[c]);
-        rect(x+12,138,w-24,1,0x294660);
-        for(int i=1;i<4&&c*4+i<t.pageCount();i++)rect(x+15,top+i*rh-5,w-30,1,0x152f48);
+        rect(x+12,138,w-24,1,skin(0x294660));
+        for(int i=1;i<4&&c*4+i<t.pageCount();i++)rect(x+15,top+i*rh-5,w-30,1,skin(0x152f48));
     }
     if(grid)focusBand(fx,fy,w,67);
     // The small dot marks the page behind the directory.
@@ -79,26 +79,26 @@ void directoryPage(const State& t){
         const int k=t.toSlot(pos);
         const int x=margin+pos/4*step,y=top+(pos%4)*rh;
         const bool on=grid&&k==selected;
-        if(!small)directoryIcon(k,x+14,y+15,on?blue:k==current?mint:0x86a7c9);
-        text(x+(small?16:64),y+(small?41:43),small?2:4,on?white:k==current?mint:0xd6e4f4,"%s",destinationName(k));
+        if(!small)directoryIcon(k,x+14,y+15,on?accent:k==current?mint:skin(0x86a7c9));
+        text(x+(small?16:64),y+(small?41:43),small?2:4,on?white:k==current?mint:skin(0xd6e4f4),"%s",destinationName(k));
         const char* key=k==MapPage?"MAP":k==PlacesPage?"NAV":k==MusicPage?"MEDIA":k==LinkPage?"COM":nullptr;
         if(key){
             const int tag=width(key,12)+17,edge=x+w-(small?31:39);
             optic::key(edge-tag,y+18,tag,30,on);
-            centre(edge-tag/2,y+39,12,on?blue:dim,key);
+            centre(edge-tag/2,y+39,12,on?accent:dim,key);
         }
         if(on){
             int ax=x+w-21;
-            screen.stroke(ax-6,y+26,ax+1,y+33,2.4,blue);
-            screen.stroke(ax+1,y+33,ax-6,y+40,2.4,blue);
+            screen.stroke(ax-6,y+26,ax+1,y+33,2.4,accent);
+            screen.stroke(ax+1,y+33,ax-6,y+40,2.4,accent);
         }else if(k==current)screen.disc(x+w-24,y+33,4.6,mint);
     }
-    rect(margin+12,465,end-margin*2-24,1,0x213954);
+    rect(margin+12,465,end-margin*2-24,1,skin(0x213954));
     // Releasing a managed `show` surface returns to Manager. This is an
     // actual controller target, not a pretend launcher for a sibling app.
     const int exitX=end-(small?250:339),exitWidth=small?231:304;
     if(leaving)focusBand(exitX,474,exitWidth,56);
-    else optic::pane(exitX,474,exitWidth,56,15,0x268fdb,3,.65);
+    else optic::pane(exitX,474,exitWidth,56,15,skin(0x268fdb),3,.65);
     optic::key(exitX+16,486,small?72:81,32,leaving);
     centre(exitX+(small?52:56),508,12,white,"MENU");
     text(exitX+(small?100:117),511,small?2:4,white,"Minimise");
@@ -127,27 +127,27 @@ void directoryPage(const State& t){
 void linkPage(const State& t){
     const int mode=t.demo?0:int(t.remote.available(t.book.utc));
     const bool ready=mode>=2;
-    directoryIcon(LinkPage,55,103,blue);
+    directoryIcon(LinkPage,55,103,accent);
     text(111,134,6,white,"Wayline Auto");
-    text(-787,132,1,blue,"Android phone");
-    const char* steps[]={"Connect to the car's Wi-Fi","Open Wayline Auto on your phone","Start iDrive navigation"};
-    const char* hints[]={"Keep mobile data on for routes.","Settings  /  BMW iDrive  /  Pair with iDrive",
-                         "End phone guidance first. You can lock the phone."};
+    text(-787,132,1,accent,"Android phone");
+    const char* steps[]={"Join the car's Wi-Fi","Pair once in Wayline Auto","Navigate from iDrive"};
+    const char* hints[]={"Keep mobile data on for routes.","Tap Pair car. Check the code in NBT Manager.",
+                         "Car link > Navigate from iDrive > Start iDrive navigation"};
     for(int i=0;i<3;i++){
         const int y=183+i*100;
-        screen.disc(80,y+14,21,mode>=3?0x0b5c56:0x11427a);
+        screen.disc(80,y+14,21,mode>=3?0x0b5c56:skin(0x11427a));
         char num[]={char('1'+i),0};centre(80,y+22,3,white,num);
         text(127,y+12,5,white,"%s",steps[i]);
         text(128,y+47,2,dim,"%s",hints[i]);
-        if(i<2)rect(127,y+67,659,1,0x263e58);
+        if(i<2)rect(127,y+67,659,1,skin(0x263e58));
     }
-    text(56,509,1,blue,t.localRoute()?"Offline routing ready. Use the phone for address search.":"NBT Manager installs apps and map files. Wayline Auto plans routes.");
+    text(56,509,1,accent,t.localRoute()?"Offline routing ready. Use the phone for address search.":"On the phone, use Offline maps or Trip > Send to iDrive.");
     title(Mark::Link,"Connection");
-    statusLine(221,Mark::Diagnostics,"Diagnostics",t.demo?"Demo":t.diagText());
+    statusLine(221,Mark::Diagnostics,"Car readings",t.demo?"Demo":t.diagText());
     statusLine(274,Mark::Knob,"Dial controls",mode>=5?"Nav + traffic":mode>=3?"Navigation":mode==2?t.musicShown()?"Search + music":"Search":mode==1&&t.musicShown()?"Music only":"No session",ready?mint:dim);
     statusLine(327,Mark::Send,"Send car data",t.sharing()?"Sharing":"Off",t.sharing()?mint:dim);
     rule(354);
     rowLabel(Mark::Car,398,1,dim,"Local readings work without a phone.");
-    rowLabel(Mark::Send,428,1,dim,"EV sharing is a separate setting.");
-    cue(909,490,Control::Press,t.linkReturn>=0?"Return":t.demo?"Help":"EV sharing settings",3);
+    rowLabel(Mark::Send,428,1,dim,"Pairing leaves car data sharing off.");
+    cue(909,490,Control::Press,t.linkReturn>=0?"Return":t.demo?"Help":"Send car data",3);
 }

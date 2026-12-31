@@ -15,7 +15,7 @@ driving.displayRangeElectricVehicle,driving.odometer,sensors.SOCBatteryHybrid,se
 --name
 Wayline
 --icon
-build/icon.png
+release/icon.png
 --property
 Vehicle|BMW i3 / NBT EVO
 --property

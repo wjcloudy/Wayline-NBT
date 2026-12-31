@@ -36,16 +36,13 @@ struct Actions {
         case Vehicle:push="Tyre readings";right="3D view";down=t.side?"Front view":"Side view";break;
         case Tyres:push="Vehicle";right="3D wheels";down=t.psi?"Use bar":"Use psi";break;
         case Drive:
-            if(t.comparing()){
-                turn="Preview layouts";push="Save layout";right=t.driveMap()?"Full screen":"Share with map";left=down="Cancel";break;
-            }
-            if(!t.tripView)turn="Graph duration";
+            if(!t.tripView)turn=t.driveMap()?"Zoom map":"Graph duration";
             push=t.tripView?"Live power":"Trip figures";
-            right=t.tripView?"Efficiency":!t.fullDrive()?"Charging":t.driveMap()?"Full screen":"Share with map";
-            down=t.tripView?"Cabin":"Drive layouts";break;
+            right=t.tripView?"Efficiency":!t.fullDrive()?"Charging":t.driveMap()?"Instruments":"Map";
+            down=t.tripView?"Cabin":"Instrument layout";break;
         case Cabin:
-            turn="Tilt cabin";push=t.doorView?"Climate":"Doors and boot";
-            right="Drive";down=t.cabinView<12?"Top view":"Side view";break;
+            push=t.doorView?"Climate":"Doors and boot";
+            right="Drive";down="Next action";break;
         case Overview:case Journey:
             if(t.mapZoomable()){turn="Zoom map";down="Zoom out";}
             if(t.page==Overview)down="Energy plan";
@@ -120,15 +117,7 @@ struct Actions {
             bool editable=t.markerMenu()||t.cockpitMenu()||(t.demo?(m>=1&&m<=3):
                 m==Reserve||m==Target||m==RouteSlot||m==Ambient||m==Layout||m==TyreUnits);
             turn=t.editing?"Adjust value":"Choose setting";
-            push=t.guideMenu()?"Next help page":t.editing?"Save":t.resetArmed?"Confirm":editable?"Edit":
-                t.demo?"Select":m==Diagnostics?t.fromPhone()?"Phone active":t.readingSwitch()?"Turn off":t.granted()&&t.car.connected?"Turn on":"Setup help":
-                m==VerifyCDS?t.roadSensors()?"Car readings":"Verify level":
-                m==ShareEV?t.sharing()?"Stop sharing":"Share EV data":
-                m==PhoneBattery?t.fromPhone()?"Stop receiving":"Allow phone":
-                m==SpokenTurns?t.prefs.speech?"Mute turns":"Spoken turns":
-                m==MusicSetting?t.musicShown()?"Hide music":"Show music":
-                m==AutoViews?t.autoViews()?"Keep view":"Auto switch":
-                m==Learn?t.learning().enabled?"Pause learning":"Learn and save":m==Forget?"Review reset":"Reload";
+            push=settingPress(t);
             right=!t.editing&&editable?"Edit":"--";
             if(t.parkedSetting()&&!t.parkedEntry()){push="Park first";right="--";}
             if(t.managed(m)){push="Set in Manager";right="--";}
@@ -146,11 +135,11 @@ struct Actions {
 void button(int x,int y,int w,const char* name,const char* action){
     optic::key(x,y,w,59);
     centre(x+w/2,y+24,1,white,name);
-    centre(x+w/2,y+47,12,blue,action);
+    centre(x+w/2,y+47,12,accent,action);
 }
 void wheel(int x,int y,int active){
     const double pi=3.14159265359;
-    halo(x,y,216,154,0x127ad4,109);
+    halo(x,y,216,154,skin(0x127ad4),109);
     screen.disc(x,y+9,111,0x020817);
     // One antialiased annulus. A radial reflection avoids the sawtooth
     // edges produced by fanning thick line segments around the rim.
@@ -159,28 +148,28 @@ void wheel(int x,int y,int active){
         if(r>109.5)continue;
         double d=(i*.63-j*.776)/109.;
         double light=d*d;light*=light;light*=light;
-        unsigned c=blend(0x071328,0x183654,unsigned(206*ease(r/94.)));
-        if(r>86)c=blend(c,active==0?0x6ce6ff:0x406a8a,unsigned(255*ease(1.-fabs(r-88)/2.)));
-        if(r>=90)c=r<92?0x456583:0x061325;
+        unsigned c=blend(skin(0x071328),skin(0x183654),unsigned(206*ease(r/94.)));
+        if(r>86)c=blend(c,active==0?skin(0x6ce6ff):skin(0x406a8a),unsigned(255*ease(1.-fabs(r-88)/2.)));
+        if(r>=90)c=r<92?skin(0x456583):skin(0x061325);
         if(r>100.5){
             double shine=limit(.08+.76*light+.17*ease(1.-fabs(r-103)/2.7),0.,1.);
-            unsigned rim=blend(0x294967,0xf2fcff,unsigned(255*shine));
+            unsigned rim=blend(skin(0x294967),0xf2fcff,unsigned(255*shine));
             c=blend(c,rim,unsigned(255*limit(std::min(r-100.5,109.-r),0.,1.)));
         }
         screen.pixel(x+i,y+j,c,unsigned(255*limit(109.5-r,0.,1.)));
     }
     for(int i=0;i<92;i++){
         double a=cos(i*pi/46.),b=sin(i*pi/46.);
-        screen.stroke(x+94*a,y+94*b,x+99*a,y+99*b,1.6,0xb0d8ff,99);
+        screen.stroke(x+94*a,y+94*b,x+99*a,y+99*b,1.6,skin(0xb0d8ff),99);
     }
     int dx[]={-1,1,0,0},dy[]={0,0,-1,1};
     Control keys[]={Control::Left,Control::Right,Control::Up,Control::Down};
     for(int i=0;i<4;i++){
         int cx=x+dx[i]*67,cy=y+dy[i]*67;
-        if(active==i+2)halo(cx,cy,47,42,0x239cff,223);
-        glyph(keys[i],cx,cy,active==i+2?white:blue);
+        if(active==i+2)halo(cx,cy,47,42,skin(0x239cff),223);
+        glyph(keys[i],cx,cy,active==i+2?white:accent);
     }
-    if(active==1)halo(x,y-7,57,49,0x138eff,172);
+    if(active==1)halo(x,y-7,57,49,skin(0x138eff),172);
     glyph(Control::Press,x,y-10,white);
     centre(x,y+25,1,white,"Press");
 }
@@ -192,10 +181,10 @@ void actionStrip(const State& t){
     const int y=424+int((1.-motion.actionOpen.value(t.now))*15);
     const int top=y-(t.compact()?38:94);
     for(int row=top;row<y;row++)
-        screen.span(0,edge,row,0x061529,unsigned(255*ease(double(row-top)/(y-top-12))));
+        screen.span(0,edge,row,skin(0x061529),unsigned(255*ease(double(row-top)/(y-top-12))));
     for(int row=y;row<H;row++)
-        rect(0,row,edge,1,blend(0x0c2644,0x030d1a,unsigned(255*ease((row-y)/90.))));
-    rect(0,y,edge,1,0x31597b);
+        rect(0,row,edge,1,blend(skin(0x0c2644),skin(0x030d1a),unsigned(255*ease((row-y)/90.))));
+    rect(0,y,edge,1,skin(0x31597b));
     controls::Actions a(t,true);
     const char* captions[]={a.push,a.right,a.down};
     const Control keys[]={Control::Press,Control::Right,Control::Down};
@@ -209,7 +198,7 @@ void actionStrip(const State& t){
         const int font=t.compact()?2:3;
         const int x=start+i*size;
         const int margin=std::max(20,(size-width(captions[i],font)-45)/2);
-        glyph(keys[i],x+margin+14,y+35,active?white:blue);
+        glyph(keys[i],x+margin+14,y+35,active?white:accent);
         fit(x+margin+43,y+44,font,active?white:dim,size-margin-59,captions[i]);
     }
     int left=edge/2;
@@ -224,7 +213,7 @@ void controlsPage(const State& t){
     const int end=small?CW:W,centreX=small?246:399,panel=small?503:813;
     const int wing=small?143:189;
     if(small)rect(CW,0,W-CW,H,0);
-    for(int y=75;y<H;y++)rect(0,y,end,1,blend(0x091f38,0x020c19,unsigned(255*ease((y-74.)/(H-74.)))));
+    for(int y=75;y<H;y++)rect(0,y,end,1,blend(skin(0x091f38),0x020c19,unsigned(255*ease((y-74.)/(H-74.)))));
     glass(18,86,panel-36,433,25);
     controls::wheel(centreX,295,t.controlFocus);
     auto key=[&](int dx,int y,const char* name,const char* action){
@@ -238,11 +227,11 @@ void controlsPage(const State& t){
     key(-1,439,"BACK","Return");key(1,439,"OPTION",t.directory?"Guide":t.page==Options?"Close":t.page==Efficiency&&!t.demo?"Learning":"Settings");
     if(!small){
         centre(centreX,462,12,dim,"Hold OPTION");
-        centre(centreX,487,12,blue,"Control guide");
+        centre(centreX,487,12,accent,"Control guide");
     }
     const char* where=t.inShortcuts()?"Top menu":t.directory?"All pages":t.carView.open?"3D view":t.tripView?"Trip data":destinationName(t.destinationIndex());
     text(panel+14,125,small?3:6,white,"%s",where);
-    text(-(end-39),124,1,blue,"Actions");
+    text(-(end-39),124,1,accent,"Actions");
     controls::Actions a(t);
     const char* labels[]={"Turn","Press","Left","Right","Up","Down"};
     const char* action[]={a.turn,a.push,a.left,a.right,a.up,a.down};
@@ -251,9 +240,9 @@ void controlsPage(const State& t){
     for(int i=0;i<6;++i){
         int y=177+i*60;
         bool on=t.controlFocus==i;
-        if(i&&!on)rect(panel+16,y-38,end-panel-65,1,0x1d344c);
+        if(i&&!on)rect(panel+16,y-38,end-panel-65,1,skin(0x1d344c));
         cue(panel+21,y+4,type[i],labels[i],small?1:2,on?white:dim);
-        fit(-(end-44),y+4,small?2:4,on?white:0xd9efff,small?251:350,action[i]);
+        fit(-(end-44),y+4,small?2:4,on?white:skin(0xd9efff),small?251:350,action[i]);
     }
     header(t);
 }

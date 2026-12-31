@@ -1,4 +1,4 @@
-Wayline 0.5.9   /   BMW i3 NBT EVO   /   Android 0.82
+Wayline 0.5.11   /   BMW i3 NBT EVO   /   Android 0.84
 Private parked test. No firmware is included.
 
 If NBT Manager is installed
@@ -6,9 +6,9 @@ If NBT Manager is installed
    accepts bridge 1.26. Version 0.57.4 accepted the package in local tests.
    Version 0.43.0 cannot grant it. Never override a refusal.
 2. Use the paired NBT Manager phone app. More > Downloads > Add file,
-   select wayline-0.5.9.nbt, check version and permissions and install.
+   select wayline-0.5.11.nbt, check version and permissions and install.
    This is one signed package including the optional background service.
-   The version sequence is 20. The private signing key stays off the phone.
+   The version sequence is 22. The private signing key stays off the phone.
 3. A new developer key, if needed, is added under Car > Developer keys.
    Only import wayline-public.pem. Compare both devices with the expected
    fingerprint aac9 9184 8083 eb97. Stop on a mismatch.
@@ -20,13 +20,13 @@ If NBT Manager is installed
    This edition gets BMW range from the instrument cluster using Diagnostics.
    Read permissions include the motor and charger where supported.
 5. OPTION > Car readings defaults to On. A saved Off is remembered.
-   Wait for a fresh BMW speed signal. Keep Phone battery off. Compare
+   Wait for a fresh BMW speed signal. Keep Phone OBD off. Compare
    battery and tyre data with BMW while parked. OPTION > Data status
-   shows freshness. Drive > OPTION > Power graph records interruptions.
+   shows freshness. Drive > OPTION > Power updates records interruptions.
 6. In Manager use Background car readings On. Start page Drive, Resume,
-   Auto Drive and Charging On and Music Off are suggested. Choose app
+   Drive or Charging On and Music Off are suggested. Choose app
    for an option to follow the saved in-app setting.
-7. Jog Up to focus tabs. Turn and press to open. Turn left past Car or
+7. Jog Up for the menu. Turn and press to open. Turn left past Car or
    press MENU for All pages. Left or BACK returns one level. Hold OPTION
    for the Control guide. MENU in All pages minimises to Manager.
 8. Local training continues on fresh speed, air and pack power in the
@@ -35,10 +35,16 @@ If NBT Manager is installed
    turn Car readings off. The service can stop on vehicle sleep.
 
 Drive and audio
-Open Drive, jog Down, turn to preview, Right for map and press to save.
-Left or BACK cancels a preview. Jog Right on Drive to switch map modes.
-Start with Orbit or Vector. Draw and regeneration peaks cover 60 seconds.
-Drive > OPTION > Power graph > Live tries a 4 Hz combined pack read or
+In Drive, jog Right to switch between Instruments and M1 Map. A1 Road
+is the default instrument panel. To choose A4 Panorama, jog Down to
+Instruments, press, turn to A4 and press to save. BACK returns to Drive.
+Left or BACK cancels an edit. From the map, either returns to Instruments.
+Turn on instruments for 30, 60 or 120 seconds of history. Press for Trip.
+On M1 Map, turn left to zoom out and right to zoom in. History stays at 60 s.
+Settings > Colour theme offers Ice blue and Ember. Control icons offers Frost and
+Clear ring. Cabin shows one overhead view. Press for doors and boot.
+Each peak covers the last 60 seconds, regardless of the history window.
+Drive > OPTION > Power updates > Live tries a 4 Hz combined pack read or
 3 Hz with separate reads. Speed uses BMW's standard feed. On a moving
 Drive speed display, Live can add cluster reads when time permits.
 Check measured Hz, Paired or Separate, speed source and gaps. A busy car
@@ -50,28 +56,45 @@ Accepted native routes use English cues while Wayline is in front. Test
 volume and the radio or Bluetooth mix before use. No phone update needed.
 
 Optional phone and navigation
-Install phone/Wayline-Auto-0.82.apk on Android. Use Settings > BMW iDrive.
-Pair this APK separately with Manager. Verify the six-digit code and
-Files access. Start iDrive navigation handles route requests with the
-phone locked. Allow the ongoing notification. Public OSRM receives the
-endpoints. With traffic optionally uses a saved TomTom key and rounded
-progress. Phone review and music alone cannot provide direct guidance.
+Install phone/Wayline-Auto-0.84.apk. Keep the NBT Manager app paired.
+Wayline needs a separate pairing. Join the car Wi-Fi. On iDrive open
+NBT Manager > Settings > Pair a phone. On Android tap Pair Wayline, check
+the network and tap Request code. Match all six digits. Accept on iDrive
+then tap Check confirmation on the phone. Open Car link > Car connection
+> Check file access before sending a trip or maps.
+
+To plan on iDrive open Car link > Navigate from iDrive > Start iDrive
+navigation on the phone. Allow the ongoing notification. The phone can
+be locked. Public OSRM receives endpoints. With traffic uses a saved
+TomTom key and rounded progress. To plan on the phone instead, start a
+Wayline trip with a GPS fix and choose Trip > Send to iDrive.
 
 To read car data on the phone enable Send car data on the head unit and
-Read from iDrive on the phone. All authorised paired Manager phones can
+Car link > Car readings > Read from iDrive on the phone.
+All authorised paired Manager phones can
 read this session until stopped or the service exits. Sharing is never
 automatic. Use trusted car Wi-Fi. Local traffic is unencrypted.
 Stop optional phone links from their notifications when finished.
 A local APK works as a companion. Projection in a real vehicle requires
 a trusted installation. See https://developer.android.com/training/cars/testing
 
-UK data files
-Use Manager Files or BMW iDrive > Send UK files to iDrive on Android.
-Keep the transfer page open while parked. Android Auto files are separate.
-Keep the existing Wayline-UK-20261227.zip intact. It is the map, charger
-and GB postcode pack. Add uk.wlg separately to calculate offline routes.
-Leave filenames unchanged. Check OPTION > Map files for Offline roads.
-Manager Route source auto prefers a phone and falls back to UK roads.
+Optional map files
+Open Offline maps > Choose map files on the phone. Pick one area's ZIP
+and optional matching WLG from Drive. Leave the ZIP closed. Check the
+date and area. You can do this at home without a GitHub token.
+In the parked car, check iDrive storage, choose Send to iDrive and review
+the space needed. Keep this page open and the car awake. Install on this
+phone updates Android and Android Auto separately. Download a map instead
+can fetch updates with read access to the private GitHub repository.
+
+UK map with chargers and GB postcodes needs 391 MiB. With offline roads
+allow 1.22 GiB plus working space. The maximum is 1,024 MiB per file and
+1,536 MiB for all Wayline Files. Manager checks actual car space.
+A previous UK December kit can stay installed. For manual imports, keep
+the dated regional ZIP intact. Rename the matching WLG file to uk.wlg,
+including outside the UK. Use Manager Files for manual imports.
+Wayline Auto handles the filename for you. Check region and dates under OPTION > Map files.
+Manager Route source auto prefers the phone, falling back to local roads.
 NAV > Nearby chargers > Navigate starts guidance with a fresh BMW fix.
 Other destinations show a preview. BACK cancels. NAV > End guidance
 returns to the free map. No offline traffic or availability guarantee.
@@ -83,9 +106,10 @@ navigation. If Manager declines the package, check bridge 1.26 and
 permissions. Do not change the car firmware for a phone or desktop test.
 
 SHA-256
-86191fba38dd8b0f5974bee400e097ee99d656de37a2ce4eac7189b18b061dad  wayline-0.5.9.nbt
-8993c4e734a8a7666384d66407ac5b631077b7addd59a9501bb153e718012921  phone/Wayline-Auto-0.82.apk
+4c28f790843096366b27eba9559446d83d151561ecc0e555a1bedc6bf19531da  wayline-0.5.11.nbt
+fab2b59e697dad77ee5783d523a9fad0bf8a482bbec326a00ff1ab95e7b52fad  phone/Wayline-Auto-0.84.apk
 aac991848083eb978e957c8964a44aea0a13569039e07f48cea303796c622595  NBT public key DER
 54565e4171bea0d565a6395970ce6091d4d59f00dcd5174b0ebfb29fa4305f63  wayline-public.pem
+17795089ba34ea035b972003df94429451ba5f723e21a80b8551afdf1e4dacb0  Wayline-UK-20261227-r1.zip
 a1d73a8da1ea0186ea357f33c97a8be89c813b64030d3bd002bbeccd54cd6011  Wayline-UK-20261227.zip
 dec49e610219c9d86adc53b4d74702aa079ecf3057e51a03bf67895e4fa21dea  uk.wlg

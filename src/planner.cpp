@@ -3,9 +3,18 @@
 #include <new>
 namespace wayline {
 namespace offline {
-void Planner::scan(const char* files){
+Result Planner::check(int input){
+    Result r=inspect(input,info);
+    if(r==Ready&&((expected&&!expected->same(*info.region))||(expectedDate&&info.date!=expectedDate))){
+        info=Stats();return Bad;
+    }
+    return r;
+}
+void Planner::scan(const char* files,const atlas::Region* region,unsigned date){
+    expected=region;expectedDate=date;
     int input=openRead(files,"uk.wlg");
-    installed=inspect(input,info);
+    installed=check(input);
+    diskBytes=input<0?0:std::max(0L,long(lseek(input,0,SEEK_END)));
     if(input>=0)close(input);
 }
 bool Planner::stopped(void* user){
@@ -27,7 +36,7 @@ bool Planner::start(const char* files,const Query& q){
     if(running){last=Cancelled;return false;}
     request=q;
     fd=openRead(files,"uk.wlg");
-    installed=inspect(fd,info);
+    installed=check(fd);
     if(installed!=Ready){
         last=installed;
         if(fd>=0)close(fd);

@@ -25,11 +25,13 @@ constexpr U none=~0u,reverse=1u<<31,page=8192;
 constexpr U maxVisit=32768,maxLegs=12000;
 constexpr int grid=5000;
 struct Header {
+    const atlas::Region* region=nullptr;
     U date=0,endRows=0,endShapes=0,endNames=0,endIndex=0,size=0;
     Result load(int fd){
         if(fd<0)return Missing;
         uint8_t h[64];
-        if(lseek(fd,0,SEEK_SET)!=0||!readExact(fd,h,sizeof h)||memcmp(h,"WLRNET01",8)||
+        if(lseek(fd,0,SEEK_SET)!=0||!readExact(fd,h,sizeof h)||
+           !(region=atlas::identify(h,'R'))||
            crc(h,60)!=le32(h+60))return Bad;
         date=le32(h+8);
         endRows=le32(h+24);endShapes=le32(h+28);endNames=le32(h+32);
@@ -103,11 +105,9 @@ struct Row {U token,first,n,back;};
 struct Arc {U dest,weight,via;};
 double bearing(Geo a,Geo b){return atan2((b.lon-a.lon)*a.scale(),double(b.lat-a.lat));}
 double angleBetween(double a,double b){return atan2(sin(b-a),cos(b-a));}
-bool inArea(Geo p){
-    return p.lon>=-15000000&&p.lon<=5000000&&p.lat>=48000000&&p.lat<=63000000;
-}
 struct Engine {
     Header h;
+    bool inArea(Geo p)const{return h.region->roadBounds(p.lon,p.lat);}
     struct Block{U index;uint8_t bytes[page+4];};
     Block cache[256];
     Search fw,bw;
@@ -218,10 +218,10 @@ struct Engine {
     bool locate(Geo p,Snap& snap,bool origin){
         if(!inArea(p))return fail(origin?OriginFar:DestinationFar);
         const double scale=p.scale();
-        const int x=p.lon+15000000,y=p.lat-48000000;
+        const int x=p.lon-h.region->gridWest(),y=p.lat-h.region->gridSouth();
         U visited=0;
         double priority=1e9;
-        // Conservatively bound the cells within 125 metres at UK latitudes.
+        // Conservatively bound the cells within 125 metres at this latitude.
         const int pad=origin?660:1150,dx=int(ceil(pad/scale));
         for(int ix=std::max(0,(x-dx)/grid);ix<=(x+dx)/grid;ix++)
         for(int iy=std::max(0,(y-pad)/grid);iy<=(y+pad)/grid;iy++){
@@ -377,7 +377,7 @@ struct Engine {
     bool turn(Route& r,U offset,U ds,int type,const char* text,U nameID){
         if(r.nTurns>=Route::MaxTurns)return fail(TooLarge);
         Turn& t=r.turns[r.nTurns++];
-        t.at=offset;t.remain=ds/10;t.action=uint8_t(type);t.exit=0;
+        t.at=offset;t.remain=ds/10;t.action=uint8_t(type);t.exit=0;t.rightTraffic=!h.region->left;
         snprintf(t.instruction,sizeof t.instruction,"%s",text);t.sign[0]=0;
         return name(nameID,t.road);
     }
@@ -495,7 +495,7 @@ struct Engine {
         fd=file;stats=&s;stopped=cb;user=context;heading=query.heading;
         error=h.load(fd);
         if(error!=Ready)return error;
-        s.date=h.date;
+        s.date=h.date;s.region=h.region;
         error=Bad;
         for(auto& b:cache)b.index=none;
         if(!locate(query.start,start,true)||!locate(query.end,end,false))return error;
@@ -510,7 +510,8 @@ struct Engine {
 };
 }
 Result inspect(int fd,Stats& out){
-    Header h;Result r=h.load(fd);out.date=r==Ready?h.date:0;return r;
+    Header h;Result r=h.load(fd);out.date=r==Ready?h.date:0;
+    out.region=r==Ready?h.region:nullptr;return r;
 }
 Result calculate(int fd,const Query& query,Route& out,Stats& stats,Stop stop,void* user){
     stats=Stats();

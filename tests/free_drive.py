@@ -1,11 +1,15 @@
 """Route-free GPS projection and rotary input on the SDK's full and split surfaces."""
 from pathlib import Path
-import tempfile, time
+import shutil, tempfile, time
 from window import run
 
 def drive(folder, flags, cpu):
     prefix=('split' if flags else 'wide')+'-free-'+('cpu' if cpu else 'gles')
-    with run(folder,*flags,demo=False,cpu=cpu,files=Path('build/pack')) as d:
+    # A clean checkout has a regional replay pack. Keep its example route out
+    # of this route-free run and never overwrite a developer's full map.
+    for name in ('uk.wlv','uk.wlc','gb.wlx'):
+        shutil.copyfile(Path('assets/replay') / name, folder / name)
+    with run(folder,*flags,demo=False,cpu=cpu,files=folder) as d:
         def report(seq,kph,longitude):
             d.report(folder,'driving.speedActual',kph,seq)
             d.report(folder,'sensors.temperatureExterior',9.5,seq)

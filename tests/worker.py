@@ -7,7 +7,7 @@ t=PhoneFilesTests()
 try:
     t.setUp()
     assert t.host.startswith("127.0.0.1:")
-    t.install('wayline','bridge=1.5\nbridge-uses=show,files\nbridge-optional=\nbridge-files=wlmap,wltraf,wlr,wlf,wlv,wlc,wlp,wlx,wlg|1536|2304\n')
+    t.install('wayline','bridge=1.5\nbridge-uses=show,files\nbridge-optional=\nbridge-files=wlmap,wltraf,wlr,wlf,wlv,wlc,wlp,wlx,wlg|1024|1536\n')
     (t.root/'trust/apps/wayline.conf').chmod(0o600)
     (t.root/'state/wayline/installed').chmod(0o600)
     assert t.command('PHONE OPEN')=='OK'

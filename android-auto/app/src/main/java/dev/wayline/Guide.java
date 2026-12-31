@@ -99,7 +99,10 @@ final class Guide {
         final double at;
         final String valid;
         final int[] arrows;
-        LaneGroup(double miles,String mask,int[] directions){at=miles;valid=mask;arrows=directions;}
+        final boolean rightTraffic;
+        LaneGroup(double miles,String mask,int[] directions,boolean right){
+            at=miles;valid=mask;arrows=directions;rightTraffic=right;
+        }
     }
     private static int arrow(String s){
         switch(s){
@@ -148,7 +151,7 @@ final class Guide {
             }
             if(row.length()!=arrows.length||row.indexOf("1")<0)continue;
             if(!junctions.isEmpty()&&road.at[match]<=junctions.get(junctions.size()-1).at)continue;
-            junctions.add(new LaneGroup(road.at[match],row.toString(),arrows));
+            junctions.add(new LaneGroup(road.at[match],row.toString(),arrows,"right".equals(t.drivingSide)));
         }
     }
     LaneGroup lanesAhead(double pos){
@@ -186,8 +189,13 @@ final class Guide {
     Guide(Road road,JSONArray data)throws Exception{
         this.road=road;
         double at=0;
+        // The phone provider can cross borders in a single route. A side
+        // applies to the step and its intersections, never to the whole trip.
+        String previous=MapRegion.installed.left?"left":"right";
         for(int i=0;i<data.length();i++){
             Turn turn=new Turn(data.getJSONObject(i),at);
+            if("right".equals(turn.drivingSide)||"left".equals(turn.drivingSide))previous=turn.drivingSide;
+            else turn.drivingSide=previous;
             locateLanes(data.getJSONObject(i),turn);
             crosses|=turn.carried;
             if(turn.length>0 && road.line.length>=2){

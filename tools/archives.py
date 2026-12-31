@@ -39,6 +39,11 @@ def payload(source, arc):
     return data
 
 
+# The two public verification keys are the only PEM files a kit can include.
+PUBLIC_KEYS = {Path("release/wayline-public.pem"),
+               Path("android-auto/app/src/main/res/raw/map_key.pem")}
+
+
 def bundle(name, entries, root=""):
     """Refuse unsafe inputs and publish only after reading every member back."""
     expected = {}
@@ -53,10 +58,12 @@ def bundle(name, entries, root=""):
                         or {"..", ".git", "__pycache__", "deps", ".gradle", ".idea", "local.properties"}.intersection(parts)
                         or PurePosixPath(arc).as_posix() != arc or arc in expected or not source.is_file() or source.is_symlink()
                         or any(parent.is_symlink() for parent in source.parents)
-                        or (source.suffix.lower() == ".pem" and source != Path("release/wayline-public.pem"))
+                        or (source.suffix.lower() == ".pem" and source not in PUBLIC_KEYS)
                         or source.suffix.lower() in {".pyc", ".key", ".p12", ".jks", ".keystore"}):
                     raise ValueError(f"Unexpected archive member {source} -> {arc}")
                 data = payload(source, arc)
+                if source in PUBLIC_KEYS and not data.startswith(b"-----BEGIN PUBLIC KEY-----"):
+                    raise ValueError(f"Expected a public verification key in {source}")
                 if b"PRIVATE KEY" + b"-----" in data:
                     raise ValueError(f"Signing material in {source}")
                 info = ZipInfo.from_file(source, arc)

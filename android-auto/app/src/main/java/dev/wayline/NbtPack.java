@@ -7,7 +7,7 @@ import java.util.*;
 import java.util.zip.*;
 
 /** Validate a complete release before replacing any car file. Stream a raw
- * pack or the members of a UK ZIP. Never extract paths or allocate a
+ * pack or the members of a regional ZIP. Never extract paths or allocate a
  * map-sized byte array. The original provider must be readable a second time. */
 final class NbtPack {
     interface Source { InputStream open()throws IOException; }
@@ -24,9 +24,11 @@ final class NbtPack {
         final String name;
         final long size;
         final int date;
+        final MapRegion region;
         private final byte[] hash;
         private final NbtPack owner;
-        Part(String filename,long n,int day,byte[] digest,NbtPack p){
+        Part(String filename,long n,int day,MapRegion area,byte[] digest,NbtPack p){
+            region=area;
             name=filename;size=n;date=day;hash=digest;owner=p;
         }
         public long length(){return size;}
@@ -34,6 +36,11 @@ final class NbtPack {
         public void send(OutputStream out)throws IOException{owner.send(this,out);}
     }
     final List<Part> files=new ArrayList<>();
+    MapRegion region(){return files.get(0).region;}
+    Part find(String name){
+        for(Part p:files)if(p.name.equals(name))return p;
+        return null;
+    }
     private boolean archive;
     private final byte[] buffer=new byte[65536];
     private final Source source;
@@ -53,16 +60,16 @@ final class NbtPack {
                 try(ZipInputStream zip=new ZipInputStream(raw)){
                     ZipEntry item;
                     Set<String> seen=new HashSet<>();
-                    int ukDate=0;
+                    int mapDate=0;
                     while((item=zip.getNextEntry())!=null){
                         String name=item.getName();
                         boolean gb=name.equals("gb.wlx");
                         check((gb||name.equals("uk.wlv")||name.equals("uk.wlc"))&&seen.add(name)&&!item.isDirectory());
                         Part p=read(zip);
-                        check(p.name.equals(name));
+                        check(p.name.equals(name)&&(files.isEmpty()||p.region==region()));
                         if(!gb){
-                            check(ukDate==0||ukDate==p.date);
-                            ukDate=p.date;
+                            check(mapDate==0||mapDate==p.date);
+                            mapDate=p.date;
                         }
                         files.add(p);
                     }
@@ -101,10 +108,11 @@ final class NbtPack {
         byte[] header=new byte[64];in.readFully(header,0,20);
         String magic=new String(header,0,8,StandardCharsets.US_ASCII);
         int date=word(header,8),count=word(header,12),checksum=word(header,16);
-        check(date>=20200101&&date<=21001231&&count>0);
+        check(MapRegion.validDate(date)&&count>0);
         CRC32 crc=new CRC32();
         String name;long total;
-        if("WLRNET01".equals(magic)){
+        MapRegion region;
+        if((region=MapRegion.identify(magic,'R'))!=null){
             // The graph is an independent, optional native file. It is not
             // part of the Android Auto drawing pack. Validate in bounded RAM.
             name="uk.wlg";
@@ -114,11 +122,11 @@ final class NbtPack {
             int arcs=word(header,20),rows=word(header,24),shapes=word(header,28),
                 names=word(header,32),index=word(header,36),size=word(header,40);
             check((int)crc.getValue()==word(header,60)&&arcs>=0&&8L*count+12L*arcs==rows&&
-                  rows<shapes&&shapes<names&&names<index&&index<size&&size<=1536*1024*1024&&
+                  rows<shapes&&shapes<names&&names<index&&index<size&&size<=1024*1024*1024&&
                   (index-names)%8==0&&index-names>=16&&(size-index)%4==0);
             int pages=(size+8191)/8192;
             total=64L+8196L*pages;
-            check(total<=1536L*1024*1024);
+            check(total<=1024L*1024*1024);
             for(int p=0;p<pages;p++){
                 in.readFully(buffer,0,8196);
                 crc.reset();crc.update(buffer,0,8192);
@@ -126,7 +134,7 @@ final class NbtPack {
                 if((p&1023)==0||p+1==pages)progress.show(name,64L+8196L*(p+1),total);
             }
             check(in.read()==-1);
-        }else if("WLUKV001".equals(magic)){
+        }else if((region=MapRegion.identify(magic,'V'))!=null){
             name="uk.wlv";
             check(count<=100000);in.readFully(header,20,4);
             int size=word(header,20);
@@ -137,7 +145,7 @@ final class NbtPack {
             int end=24+index.length,previous=-1;
             for(int pos=0;pos<index.length;pos+=16){
                 int key=word(index,pos),offset=word(index,pos+4),bytes=word(index,pos+8);
-                check((key>>>24)<4&&((key>>>12)&4095)<410&&(key&4095)<410&&key>previous&&
+                check(region.key(key)&&key>previous&&
                      offset==end&&bytes>=8&&bytes<=1048576&&bytes<=size-end);
                 block(in,bytes,crc);
                 check((int)crc.getValue()==word(index,pos+12));
@@ -145,7 +153,7 @@ final class NbtPack {
                 if((pos&8191)==0)progress.show(name,end,size);
             }
             check(end==size&&in.read()==-1);total=end;
-        }else if("WLPOST01".equals(magic)){
+        }else if((region=MapRegion.identify(magic,'X'))!=null){
             name="gb.wlx";
             check(count<=2500000);
             byte[] index=new byte[((count+127)/128)*12];
@@ -168,13 +176,14 @@ final class NbtPack {
             }
             check(in.read()==-1);
         }else{
-            check("WLPOI001".equals(magic)&&count<=60000);
+            region=MapRegion.identify(magic,'C');
+            check(region!=null&&count<=60000);
             name="uk.wlc";
             byte[] row=new byte[56];total=20;
             for(int i=0;i<count;i++){
                 in.readFully(row,0,12);
                 int lon=word(row,0),lat=word(row,4),kw=(row[8]&255)+256*(row[9]&255),len=row[11]&255;
-                check(lon>=-10000000&&lon<=3000000&&lat>=49000000&&lat<=62000000&&kw<=1000&&
+                check(region.contains(lon,lat)&&kw<=1000&&
                     (row[10]&255)<=7&&len>=1&&len<=44);
                 in.readFully(row,12,len);
                 for(int j=12;j<len+12;j++)check(row[j]>=32&&row[j]<=126);
@@ -182,7 +191,7 @@ final class NbtPack {
             }
             check((int)crc.getValue()==checksum&&in.read()==-1);
         }
-        return new Part(name,total,date,digest.digest(),this);
+        return new Part(name,total,date,region,digest.digest(),this);
     }
     private void transfer(InputStream in,Part part,OutputStream out)throws IOException{
         long sent=0,last=-1;

@@ -145,8 +145,14 @@ with tempfile.TemporaryDirectory() as d:
     def latest():
         raw=(root/'page').read_bytes()
         return raw[raw.rfind(b'title\tWayline'):].decode('ascii','replace') if raw else ''
+    # Negative detents wrap at the end of the live Settings list. Keep the
+    # route to each setting tied to its name when more rows are introduced.
+    setting_rows=Path("src/state.hpp").read_text().split("enum Setting {",1)[1].split("SettingCount",1)[0]
+    setting_rows=[s.strip() for s in setting_rows.split(',') if s.strip()]
+    share_steps=len(setting_rows)-setting_rows.index('ShareEV')
+    power_steps=len(setting_rows)-setting_rows.index('PowerRate')
     def share_menu():
-        for _ in range(9):key('Left')
+        for _ in range(share_steps):key('Left')
         time.sleep(.25)
     def enabled():return struct.unpack_from('<I',snapshot(),44)[0]
     def capture(name):
@@ -180,7 +186,7 @@ with tempfile.TemporaryDirectory() as d:
         wait_for(enabled)
         assert not (store/'learn-local.wlb').exists() and 'Wayline EV1' not in latest()
         print('PASS first launch starts local BMW reads on fresh moving speed, no phone sharing')
-        for _ in range(9):key('Right')
+        for _ in range(share_steps):key('Right')
         time.sleep(.3)
         moving=True
         wait_for(lambda:{0xddbc,0xdd68,0xdd69,0xddc0,0xd111}.issubset(packets))
@@ -253,7 +259,8 @@ with tempfile.TemporaryDirectory() as d:
             for k in ('u','Right','Right','Right','Return'):key(k)
             for k in ('o','Return','Right','Right','Return','o'):key(k)
             wait_for(lambda:len(combined)>=8 and len(cluster_times)>=4,12)
-            print('PASS ARM combined pack reads and moving D107 speed through the diagnostic bridge')
+            wait_for(lambda:{0xdea7,0xdea6,0xde8c}.issubset(packets),12)
+            print('PASS ARM combined pack reads, D107 speed and Drive torque, motor and inverter temperatures')
             n=len(cluster_times)
             key('o')
             wait_for(lambda:len(cluster_times)>n+2)
@@ -279,9 +286,9 @@ with tempfile.TemporaryDirectory() as d:
             normal=measure('Normal',3)
             assert 1.8<=normal<3.2
             for index,name in enumerate(['Faster','Live']):
-                # From Battery, OPTION starts at Diagnostics. Wrap five rows
+                # From Battery, OPTION starts at Diagnostics. Wrap backwards
                 # to Power graph, edit, save, and return to Battery.
-                for k in ('o','Left','Left','Left','Left','Left','Return','Right','Return','o'):key(k)
+                for k in ('o',)+('Left',)*power_steps+('Return','Right','Return','o'):key(k)
                 time.sleep(.9)
                 cadence=measure(name,6)
                 assert (.9<=cadence<1.55 if not index else .24<=cadence<.54),cadence
@@ -314,13 +321,30 @@ with tempfile.TemporaryDirectory() as d:
             time.sleep(1.6)
             brakeFrame=capture('braking-bridge')
             assert brakeFrame.getpixel((385,67))==(105,214,255)
-            assert not set(packets)&{0xdea7,0xdea6,0xde8c}
-            # Panorama -> Pulse. Motor and inverter reads belong to the
-            # visible panel. They must not slow down the continuous pairs.
-            for k in ('Down','Right','Right','Right','Right','Return'):key(k)
-            wait_for(lambda:{0xdea7,0xdea6,0xde8c}.issubset(packets))
-            assert .32<=measure('Pulse',7)<.66
+            # All three displays need torque, motor and inverter. No picker
+            # or separate page visit should be needed for those readings.
+            motor_ids={0xdea7,0xdea6,0xde8c}
+            wait_for(lambda:motor_ids.issubset(packets),13)
+            assert .32<=measure('Road',7)<.66
             capture('motor-bridge')
+            key('d');time.sleep(1.25)
+            capture('map-bridge')
+            before=packets.count(0xdea7)
+            wait_for(lambda:packets.count(0xdea7)>before)
+            # Return to Instruments and save Panorama using the same keys
+            # as the physical controller. A trip page releases motor reads.
+            for k in ('a','Down','Return','Right','Return','BackSpace'):key(k)
+            time.sleep(.65)
+            pref=(store/'cockpit.bin').read_bytes()
+            assert pref[:4]==b'WLC5' and pref[4]&16 and pref[6]==2 and not pref[8]&4, pref
+            assert .32<=measure('Panorama',7)<.66
+            capture('panorama-bridge')
+            key('Return')
+            time.sleep(1.1);start=len(packets);time.sleep(2.4)
+            assert not set(packets[start:])&motor_ids
+            key('BackSpace')
+            wait_for(lambda:0xdea7 in packets[start:])
+            print('PASS Drive sensor requests on Road, map and Panorama, released for trip totals')
             # Exercise real worker timing, including the Live rate, not just
             # the sample parser. A single fault must not sleep a whole minute.
             for identifier,failure in ((0xdd69,1),(0xdd68,5),(0xdea7,5),(0xdd68,0x78),(0xdd69,3)):
@@ -334,12 +358,13 @@ with tempfile.TemporaryDirectory() as d:
                 print('PASS recovered after %04x status %d in %.2f s'%(identifier,failure,elapsed))
             # Retain the last failure even when the current feed is healthy.
             key('o');time.sleep(.6);capture('power-health');key('o')
-            key('d');time.sleep(1.25)
-            capture('pulse-map-bridge')
-            for k in ('a','Down','Left','Left','Left','Left','Return'):key(k)
-            time.sleep(.85);start=len(packets);time.sleep(2.4)
-            assert not set(packets[start:])&{0xdea7,0xdea6,0xde8c}
-            print('PASS motor request lease followed the selected Drive layout')
+            # Transport errors force the monitor back to normal for 12 s,
+            # regardless of the visible layout. Verify both the cool-down
+            # and the return to Live before leaving the moving state.
+            wait_for(lambda:time.monotonic()>=transient[-1][2]+12.5,14)
+            quiet=[t for t in power_times if transient[-1][2]+.5<t<transient[-1][2]+11.9]
+            assert 3<=len(quiet)<=6 and min(b-a for a,b in zip(quiet,quiet[1:]))>=1.7,quiet
+            assert .32<=measure('Live after recovery',7)<.66
             drive_current=-4095
             brake=False
             moving=False;charging=False
@@ -567,7 +592,7 @@ with tempfile.TemporaryDirectory() as d:
         assert not problems,problems
         expected={0xd111,0xd10d,0xdcdd,0xddbc,0xdd68,0xdd69,0xddc0,0xddbf,0xdc98,0xdc99,0xdc9a,0xdc9b}
         expected.update([0xde86,0x6335,0xd107])
-        if not arm:expected.update([0xdea7,0xdea6,0xde8c])
+        expected.update([0xdea7,0xdea6,0xde8c])
         assert set(packets)==expected,(set(packets)-expected,expected-set(packets))
         if arm:print("PASS ARM service and x86 desktop viewer")
         print("PASS %d read-only identifiers, manual diagnostic scans only, no writes"%len(expected))

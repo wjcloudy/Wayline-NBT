@@ -52,12 +52,30 @@ static void damaged(){
     body[80]^=1;
     reject();
     body[80]^=1;
+    // Exercise invalid stream lengths with recomputed integrity fields.
+    auto original=body;
+    auto rejectRepacked=[&](){
+        set32(header+24,crc(body.data(),body.size()));
+        set32(header+12,crc(header+16,sizeof(header)-16));
+        reject();
+        body=original;
+    };
+    const size_t streams=180+12*254*3+358*4;
+    assert(body.size()>streams+8);
+    set32(body.data()+streams,0xffffffffu);rejectRepacked();
+    set32(body.data()+streams+4,0xffffffffu);rejectRepacked();
+    // A token stream ending partway through the first escape must fail.
+    set32(body.data()+streams,1);
+    body.at(streams+8)=128;
+    rejectRepacked();
+    // Last opacity byte is an incomplete escape or a run with excess output.
+    body.back()=128;
+    body.at(body.size()-2)=128;
+    rejectRepacked();
     // A scanline offset exceeding the image width must fail even if the
     // container CRC matches and the remainder is a valid image.
     body[180+254*3]=body[180+254*3+1]=255;
-    set32(header+24,crc(body.data(),body.size()));
-    set32(header+12,crc(header+16,sizeof(header)-16));
-    reject();
+    rejectRepacked();
     char path[256];
     assert(fileName(path,sizeof path,dir,"i3.wl3"));
     assert(!remove(path));assert(!rmdir(dir));
@@ -157,25 +175,20 @@ int main(){
         assert(lights(54,1)==lights(54,0)); // no light through the bonnet
         assert(model.open("build/resources",variant,true));
         double doors[]={0,0,0,0,0,0};
-        auto cabin=[&](int angle,int heat,bool show){
+        auto cabin=[&](double heat,bool show,unsigned tick=500){
             std::fill(surface,surface+W*H,0u);
-            assert(model.cutaway(screen,23,90,angle,heat,doors,show,500));
+            assert(model.cutaway(screen,23,90,heat,doors,show,tick));
             assert(model.bytes()<2800000);return hash();
         };
-        unsigned previous=0;
-        for(int k=0;k<=24;k++){
-            unsigned plain=cabin(k,0,false);assert(plain!=previous);previous=plain;
-            unsigned low=cabin(k,1,false),medium=cabin(k,2,false),high=cabin(k,3,false);
-            assert(plain!=low&&low!=medium&&medium!=high);
-            assert(plain==cabin(k,4,false)&&plain!=cabin(k,0,true));
-        }
+        const unsigned plain=cabin(0,false),low=cabin(1,false),medium=cabin(2,false),high=cabin(3,false);
+        assert(plain!=low&&low!=medium&&medium!=high);
+        assert(plain==cabin(4,false)&&plain==cabin(NAN,false)&&plain!=cabin(0,true));
+        assert(high!=cabin(3,false,1600)); // the warm glow still breathes
         for(double& door:doors){
-            unsigned closed=cabin(12,0,false);
-            door=1;assert(cabin(12,0,false)!=closed);door=0;
+            door=1;assert(cabin(0,false)!=plain);door=0;
         }
-        assert(!model.cutaway(screen,23,90,25,0,doors,false,0));
     }
-    puts("PASS both i3 variants, 50 cabin angles, three heat levels, six access markers and rear brake response");
+    puts("PASS both i3 variants, overhead cabins, three heat levels, six access markers and rear brake response");
     model.release();
     damaged();
     std::printf("Studio: %d views, %.2f ms/frame incl. file read and drawing (host), all angles and bounds passed\n",count,elapsed/count);

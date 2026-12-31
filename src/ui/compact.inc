@@ -18,34 +18,30 @@ void reducePanel(int origin,int first,int extent){
 }
 void footerItem(int i,int sym,const char* name,double v,int dp,const char* suffix){
     int x=31+i*312;
-    icon(sym,x,453,blue);text(x+48,468,1,dim,"%s",name);
+    icon(sym,x,453,accent);text(x+48,468,1,dim,"%s",name);
     value(x+47,510,6,white,v,dp,suffix);
 }
 void compact(const State& t){
     if(t.panorama())reducePanel(80,0,CW);
     else{reducePanel(8,0,612);reducePanel(890,612,348);}
-    for(int y=423;y<H;y++)rect(0,y,CW,1,blend(0x0b233e,0x04101e,unsigned(255*ease((y-423.)/112.))));
-    rect(0,423,CW,1,0x2a4d71);
+    for(int y=423;y<H;y++)rect(0,y,CW,1,blend(skin(0x0b233e),skin(0x04101e),unsigned(255*ease((y-423.)/112.))));
+    rect(0,423,CW,1,skin(0x2a4d71));
     rect(CW,0,W-CW,H,0x000000);
     header(t);
     const Pack& p=t.sample.pack;
     if(t.page==Places&&t.remote.mode==Controls::Keyboard){
         text(31,469,3,white,"Turn to choose   /   Press to add   /   BACK to %s",t.choosingPin?"chargers":"destinations");
-        text(31,510,2,blue,t.remote.postal?"Down for ABC or 123. Right to find matches.":"Down for ABC or 123. Space is at the end of the dial.");return;
+        text(31,510,2,accent,t.remote.postal?"Down for ABC or 123. Right to find matches.":"Down for ABC or 123. Space is at the end of the dial.");return;
     }
     if(t.page==Options){
-        const char* action=t.parkedSetting()&&!t.parkedEntry()?"Park to change this setting.":t.guideMenu()?"Press for the next page. Back to return.":t.editing?"Turn to adjust. Press to save.":"Turn to browse. Press to select.";
-        if(t.roadSensors()&&t.menu==Diagnostics)action=t.fromPhone()?"Turn off Phone battery first.":
-            t.inputHelp?"Press or BACK to return.":!t.granted()||!t.car.connected?"Press for setup instructions.":
-            t.readingSwitch()?"Press to turn off for all trips.":"Press to enable for all trips.";
-        if(!t.demo&&t.menu==Learn)action=t.learning().enabled?"Press to pause learning.":"Press to learn and save.";
-        if(t.roadSensors()&&t.menu==VerifyCDS)action="Press to go to Car readings.";
-        if(t.managed(t.menu))action="Choose app in Manager to edit here.";
-        text(32,470,3,white,action);
-        text(32,509,1,dim,!t.demo&&t.menu==ShareEV?(t.sharing()?"Sharing with all paired phones":"All paired phones   /   This session"):t.editing?"Tilt left to cancel.":"Down for the next group. BACK returns.");
-        text(-915,497,2,blue,"%d / %d",t.menu+1,t.rows());return;
+        bool compare=t.instrumentMenu()||t.themeMenu()||t.cueMenu()||t.modelMenu()||t.markerMenu();
+        cue(36,471,Control::Turn,t.editing?(compare?"Compare":"Adjust"):"Browse",3);
+        cue(264,471,Control::Press,settingPress(t),3);
+        cue(571,471,Control::Left,t.editing||t.resetArmed?"Cancel":"Back",3);
+        fit(35,516,1,t.saveFailed?amber:dim,786,t.saveFailed?"Settings could not be saved":settingPurpose(t));
+        text(-915,496,2,accent,"%d / %d",t.menu+1,t.rows());return;
     }
-    rect(319,449,1,61,0x223a55);rect(631,449,1,61,0x223a55);
+    rect(319,449,1,61,skin(0x223a55));rect(631,449,1,61,skin(0x223a55));
     if(t.page==Vehicle){
         footerItem(0,Bolt,"Pack power",p.kw(),1," kW");
         footerItem(1,Cell,"Pack voltage",p.volts,1," V");
@@ -56,12 +52,8 @@ void compact(const State& t){
             footerItem(0,Bolt,"Pack voltage",p.volts,1," V");
             footerItem(1,Plug,"Pack current",p.amps,1," A");
             footerItem(2,Cell,"Added",t.demo?(p.soc-t.startSoc())*.01*t.capacity():t.sessions.kwh,2," kWh");
-        }else if(t.fullDrive()&&t.driveView()==Cockpit::Economy){
-            footerItem(0,Clock,"Moving time",m.hours?60*m.hours:NAN,0," min");
-            footerItem(1,Graph,"Average speed",m.hours?m.miles/m.hours:NAN,1," mph");
-            footerItem(2,Cell,"Cell delta",p.delta(),0," mV");
-        }else if(t.driveMap()||t.panorama()){
-            footerItem(0,Thermo,"Cell average",p.temp,1,"\177C");
+        }else if(t.driveMap()){
+            footerItem(0,RouteIcon,"Range",t.driveRange(),0," mi");
             footerItem(1,Graph,"Trip efficiency",m.efficiency(),2," mi/kWh");
             footerItem(2,Bolt,"Recovered",m.hours?m.recovered:NAN,2," kWh");
         }else{

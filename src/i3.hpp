@@ -28,7 +28,7 @@ struct Inspector {
 // I/O and memory are independent of the number of triangles in Blender.
 // Only the two visible layers and one compressed view need to be resident.
 class Model {
-    static constexpr int Width=784,Height=358,Count=120,CabinFrames=25,MaxFrame=512*1024;
+    static constexpr int Width=784,Height=358,Count=120,CabinFrames=1,MaxFrame=512*1024;
     struct UV { float x,y; };
     struct Frame {
         unsigned* image=nullptr;
@@ -52,7 +52,7 @@ public:
     Model(const Model&)=delete;
     Model& operator=(const Model&)=delete;
     bool open(const char* dir,bool asSport=false,bool cabin=false);
-    bool cutaway(Ink& dst,int x,int y,float camera,double heat,const double* doors,
+    bool cutaway(Ink& dst,int x,int y,double heat,const double* doors,
                  bool showDoors,uint64_t tick);
     bool preview(Ink& dst,int x,int y);
     bool draw(Ink& dst,int x,int y,float degrees,float reveal,float wheel,

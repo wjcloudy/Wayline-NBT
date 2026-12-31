@@ -1,0 +1,185 @@
+name: Build, test and update guide
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wayline-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Private development uses the local runner documented in docs/Testing.md.
+  # Never allocate a hosted runner or upload builds for a private repository.
+  native:
+    if: github.event.repository.private == false
+    name: NBT EVO module and simulator
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      WAYLINE_PREVIEWS: ${{ github.workspace }}/build/ui-tests
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install desktop and packaging dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends git ca-certificates make g++ libx11-dev libegl-dev libgles-dev libgl1-mesa-dri python3 python3-pil python3-numpy fonts-lato xvfb xauth xdotool zlib1g-dev openssl unzip
+      - name: Build, check packaging, test and capture the simulator
+        run: bash tools/ci/native.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-screens
+          path: build/guide/native/*.png
+          if-no-files-found: error
+          retention-days: 5
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nbt-module-unsigned
+          path: build/wayline.so
+          if-no-files-found: error
+          retention-days: 5
+
+  android:
+    if: github.event.repository.private == false
+    name: Companion APK, Android Auto and phone layouts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Verify wrapper and install SDK packages
+        working-directory: android-auto
+        run: |
+          echo "498495120a03b9a6ab5d155f5de3c8f0d986a449153702fb80fc80e134484f17  gradle/wrapper/gradle-wrapper.jar" | sha256sum -c -
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;34.0.0"
+      - name: Test, lint and assemble the debug APK
+        working-directory: android-auto
+        run: |
+          ./gradlew --no-daemon --max-workers=2 --console=plain :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify "$apk"
+          "$ANDROID_HOME/build-tools/34.0.0/zipalign" -c 4 "$apk"
+      - name: Run the phone WebView flows without external data
+        run: |
+          npm ci --prefix tools/ci --ignore-scripts --no-audit --no-fund
+          tools/ci/node_modules/.bin/playwright install --with-deps chromium
+          export PW="$PWD/tools/ci/node_modules/playwright"
+          node android-auto/tests/nbt.cjs
+          node android-auto/tests/auto.cjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: phone-screens
+          path: android-auto/app/build/auto-checks/*.png
+          if-no-files-found: error
+          retention-days: 5
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: companion-ci-debug
+          path: android-auto/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 3
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-test-reports
+          path: |
+            android-auto/app/build/reports/tests/
+            android-auto/app/build/reports/lint-results-debug.txt
+          if-no-files-found: warn
+          retention-days: 5
+
+  guide:
+    if: github.event.repository.private == false
+    name: Render the banner and refresh the illustrated README
+    needs: [native, android]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: native-screens
+          path: build/guide/native
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: phone-screens
+          path: build/guide/phone
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Render the banner from the tested screens and local artwork
+        run: |
+          npm ci --prefix tools/ci --ignore-scripts --no-audit --no-fund
+          tools/ci/node_modules/.bin/playwright install --with-deps chromium
+          node tools/ci/header.cjs build/guide/phone
+      - name: Check every capture and rebuild the marked README sections
+        run: |
+          python3 tools/guide.py --phone build/guide/phone
+          python3 tools/guide.py --check --phone build/guide/phone
+          git diff --check -- README.md
+      - name: Build phone-sized PDF from the checked captures
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-reportlab
+          /usr/bin/python3 -B tools/ci/quickstart.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: guide-preview
+          path: |
+            README.md
+            docs/screens/*.png
+            output/pdf/Wayline-Start.pdf
+          if-no-files-found: error
+          retention-days: 5
+
+  refresh:
+    name: Refresh screenshots on main
+    needs: guide
+    if: github.event.repository.private == false && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: guide-preview
+          path: build/guide-preview
+      - name: Commit verified guide files only if main has not moved
+        run: |
+          git fetch origin main --no-tags --depth=1
+          if [[ "$(git rev-parse FETCH_HEAD)" != "$GITHUB_SHA" ]]; then
+            echo 'A newer run will update the guide.'
+            exit 0
+          fi
+          cp build/guide-preview/README.md README.md
+          mkdir -p docs/screens
+          cp build/guide-preview/docs/screens/*.png docs/screens/
+          git add -- README.md docs/screens/*.png
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Refresh the illustrated Wayline guide'
+          git push origin HEAD:refs/heads/main

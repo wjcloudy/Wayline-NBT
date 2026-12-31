@@ -6,7 +6,7 @@ import zlib
 from window import run
 
 
-def junction(folder, directions, mask, action, label, exit_number=0):
+def junction(folder, directions, mask, action, label, exit_number=0, right_traffic=False):
     source = Path("assets/replay")
     for name in ("uk.wlv", "gb.wlx", "uk.wlc", "updates.wlf"):
         (folder/name).symlink_to((source/name).resolve(strict=True))
@@ -18,7 +18,7 @@ def junction(folder, directions, mask, action, label, exit_number=0):
     for _ in range(turns):
         at, = struct.unpack_from("<I", data, pos)
         if 76000 <= at < 76950:
-            data[pos+8:pos+10] = bytes([action,exit_number])
+            data[pos+8:pos+10] = bytes([action | (128 if right_traffic else 0),exit_number])
             start = pos+10
             text = label.encode("ascii")
             data[start:start+1+data[start]] = bytes([len(text)])+text
@@ -29,7 +29,7 @@ def junction(folder, directions, mask, action, label, exit_number=0):
     for _ in range(groups):
         at, n = struct.unpack_from("<IB", data, pos)
         if 76000 <= at < 76950:
-            data[pos+4:pos+6+n] = bytes([len(directions),mask]+directions)
+            data[pos+4:pos+6+n] = bytes([len(directions) | (128 if right_traffic else 0),mask]+directions)
             found = True
             break
         pos += 6+n
@@ -38,10 +38,10 @@ def junction(folder, directions, mask, action, label, exit_number=0):
     (folder/"route0.wlr").write_bytes(data)
 
 
-def show(name, signs, mask, action, label, compact, exit_number=0, car=True):
+def show(name, signs, mask, action, label, compact, exit_number=0, car=True, right_traffic=False):
     with tempfile.TemporaryDirectory() as temp:
         folder = Path(temp)
-        junction(folder, signs, mask, action, label, exit_number)
+        junction(folder, signs, mask, action, label, exit_number, right_traffic)
         with run(folder,"--lane",*(["--compact"] if compact else []),files=folder) as control:
             if car:
                 control.push(8)
@@ -92,6 +92,7 @@ def show(name, signs, mask, action, label, compact, exit_number=0, car=True):
                 assert stem>=round(5*scale),(size,name,stem)
                 assert (ink>8)==(0<exit_number<=99), (size,name,ink)
             print('PASS', size, name)
+            return frame
 
 
 if __name__ == "__main__":
@@ -116,4 +117,10 @@ if __name__ == "__main__":
         for number,mask in [(0,3),(1,1),(2,3),(3,2),(4,2),(5,2),(6,2),(12,2)]:
             name="round-"+str(number)
             text="Roundabout, exit "+str(number) if number else "Enter roundabout"
-            show(name,[3,5],mask,8,text,compact,number,car=False)
+            left=show(name,[3,5],mask,8,text,compact,number,car=False)
+            if number==3:
+                right=show(name+"-continental",[3,5],mask,8,text,compact,number,car=False,right_traffic=True)
+                rect=(8,77,96,168) if compact else (14,80,121,197)
+                from PIL import ImageChops
+                delta=ImageChops.difference(left.crop(rect),right.crop(rect))
+                assert sum(delta.convert("L").histogram()[55:])>50, "Roundabout must change with driving side"

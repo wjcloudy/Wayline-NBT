@@ -50,9 +50,11 @@ public final class NbtFixture {
         try{wrong.preview(road,time,profile,110);throw new AssertionError();}catch(IllegalArgumentException expected){}
         for(String button:new String[]{"B","N","T"})
             check(NbtRequest.read(cmd+button+" MEDIA\n",time,time).kind==button.charAt(0));
-        for(String bad:new String[]{cmd+"B RADIO",cmd+"G 0,0",cmd+"G 93000000,200000000",
-            cmd+"G MAPS",cmd+"R 51509122,-261426,51751023",cmd+"R 51509122,3000001,51751023,0",
-            cmd+"R 10000111,0,52000000,2100000",cmd+"F https://example.com",cmd+"K MEDIA",cmd+"F x",
+        check(NbtRequest.read(cmd+"R 49599660,6130020,49615774,6219801\n",time,time)!=null);
+        check(NbtRequest.read(cmd+"R -33868800,151209300,-33870000,151198000\n",time,time)!=null);
+        for(String bad:new String[]{cmd+"R 0,0,49615774,6219801",cmd+"B RADIO",cmd+"G 0,0",cmd+"G 93000000,200000000",
+            cmd+"G MAPS",cmd+"R 51509122,-261426,51751023",cmd+"R 51509122,180000001,51751023,0",
+            cmd+"R 85000001,0,52000000,2100000",cmd+"F https://example.com",cmd+"K MEDIA",cmd+"F x",
             find+find,cmd+"F ABCD\tN MEDIA",cmd+"T",cmd+"T MEDIA DATA","COMPANION\toff\n"})
             check(NbtRequest.read(bad,time,time)==null);
         check(NbtRequest.read(find,time+13,time)==null&&NbtRequest.read(find,time,time+1)==null);

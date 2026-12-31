@@ -32,6 +32,41 @@ final class NbtWifi {
         return phone[0]==peer[0]&&phone[1]==peer[1]&&phone[2]==peer[2]&&phone[3]!=peer[3]&&
             (prefix<=24||(((phone[3]^peer[3])&255) >>> (32-prefix))==0);
     }
+    // UI hint only. A subnet can suggest the transport, never a trusted car.
+    // No packets, Wi-Fi scans or BSSIDs are needed before the user requests a code.
+    static String suggest(Iterable<LinkProperties> links)throws UnknownHostException{
+        String choice="";
+        for(LinkProperties lp:links){
+            if(lp==null)continue;
+            for(String host:new String[]{NbtLink.DIRECT,NbtLink.HOTSPOT}){
+                InetAddress target=InetAddress.getByName(host.split(":")[0]);
+                for(LinkAddress address:lp.getLinkAddresses()){
+                    if(!sharesSubnet(address.getAddress(),address.getPrefixLength(),target))continue;
+                    if(!choice.isEmpty())return ""; // More than one possible link
+                    choice=host;
+                    break;
+                }
+            }
+        }
+        return choice;
+    }
+    private static boolean wifi(NetworkCapabilities cap){
+        return cap!=null&&cap.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)&&
+            !cap.hasTransport(NetworkCapabilities.TRANSPORT_VPN);
+    }
+    @SuppressWarnings("deprecation")
+    static String suggestion(Context context){
+        try{
+            ConnectivityManager cm=context.getApplicationContext().getSystemService(ConnectivityManager.class);
+            if(cm!=null){
+                java.util.List<LinkProperties> links=new java.util.ArrayList<>();
+                for(Network n:cm.getAllNetworks())
+                    if(wifi(cm.getNetworkCapabilities(n)))links.add(cm.getLinkProperties(n));
+                return suggest(links);
+            }
+        }catch(SecurityException|UnknownHostException unavailable){/* Manual selection remains available. */}
+        return "";
+    }
     static String identity(String specific,int count,String primary,String expected)throws IOException{
         String b=normal(specific);
         if(b.isEmpty()&&count==1)b=normal(primary);
@@ -117,8 +152,7 @@ final class NbtWifi {
         int count=0;
         if(cm!=null)for(Network n:cm.getAllNetworks()){
             NetworkCapabilities cap=cm.getNetworkCapabilities(n);
-            if(cap==null||!cap.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)||
-                    cap.hasTransport(NetworkCapabilities.TRANSPORT_VPN))continue;
+            if(!wifi(cap))continue;
             count++;
             LinkProperties lp=cm.getLinkProperties(n);
             if(lp==null)continue;

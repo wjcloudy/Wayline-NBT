@@ -13,7 +13,7 @@
 namespace wayline {
 enum Page {Vehicle,Overview,Journey,Battery,Charge,Plan,Tyres,Chargers,Efficiency,Places,Cabin,Media,Options,Link,Faults,Drive};
 enum Icon {CarIcon,Tiles,Nav,Cell,Plug,RouteIcon,Sliders,Clock,Pin,Thermo,Flag,Graph,Bolt,Sun,Music};
-enum Setting {Diagnostics,Reserve,Target,RouteSlot,TyreUnits,Ambient,Layout,MapMarker,MapFiles,SpokenTurns,MusicSetting,AutoViews,Learn,Forget,VerifyCDS,ShareEV,PhoneBattery,VehicleModel,StartPage,PowerRate,Tariff,FocusFinish,ButtonFinish,Guide,SettingCount};
+enum Setting {Diagnostics,Reserve,Target,RouteSlot,TyreUnits,Ambient,Layout,MapMarker,MapFiles,SpokenTurns,MusicSetting,AutoViews,Learn,Forget,VerifyCDS,ShareEV,PhoneBattery,VehicleModel,StartPage,PowerRate,InstrumentLayout,Tariff,FocusFinish,ButtonFinish,ControllerCues,ColourTheme,Guide,SettingCount};
 static const char* const titles[]={"Vehicle","Overview","Journey","Battery","Charging",
                                   "Energy plan","Tyres","Chargers","Efficiency","Places","Cabin","Music","Settings","Phone link","Diagnostics","Drive"};
 static const int symbols[]={CarIcon,Tiles,Nav,Cell,Plug,RouteIcon,CarIcon,Pin,Graph,Pin,Thermo,Music,Sliders,Tiles,Graph,Graph};
@@ -29,9 +29,7 @@ constexpr int starts[]={Vehicle,Journey,Battery,Charge,Media,Vehicle,Drive};
 static const char* const rates[]={"Normal","Faster","Live"};
 struct Cockpit {
     enum {StartCount=7};
-    enum View {Road,Forces,Scope,Economy,Wheels,Pack,Quiet,Guidance,Balance,Twin,Horizon,Flow,Orbital,Vector,Pulse,Matrix,ViewCount};
-    static_assert(ViewCount<=16,"cockpit.bin stores 4 view bits");
-    int view=Horizon;
+    bool wideInstruments=false,ember=false,rings=false;
     bool speech=false,shared=false;
     bool sport=false,music=true,autoViews=true;
     int start=0,rate=0,tariff=0,focus=3,markers=3;
@@ -43,18 +41,26 @@ struct Cockpit {
         const bool legacy=n==12&&!memcmp(b,"WLC1",4);
         const bool v3=n==sizeof b&&!memcmp(b,"WLC3",4);
         const bool v4=n==sizeof b&&!memcmp(b,"WLC4",4);
-        if((!legacy&&(n!=sizeof b||(!v4&&!v3&&memcmp(b,"WLC2",4))||b[8]>(v4?7:3)||b[9]>3))||
-           le32(b+n-4)!=crc(b,n-4)||(v4?b[4]>>4>=ViewCount:b[4]>(v3?7:1))||b[5]>=StartCount||b[6]>2||b[7]>200)return false;
-        view=v4?b[4]>>4:Horizon;speech=v4&&(b[4]&8);shared=v4&&(b[8]&4);
+        const bool v5=n==sizeof b&&!memcmp(b,"WLC5",4);
+        const bool recent=v4||v5;
+        if(!legacy&&(n!=sizeof b||(!recent&&!v3&&memcmp(b,"WLC2",4))||b[8]>(recent?7:3)||b[9]>(v5?15:3)))return false;
+        if(le32(b+n-4)!=crc(b,n-4)||b[4]>(v5?31:v4?255:v3?7:1)||b[5]>=StartCount||b[6]>2||b[7]>200)return false;
+        // WLC4 used the high nibble for sixteen experimental layouts. Keep
+        // the map choice and all other settings, start instruments on Road.
+        wideInstruments=v5&&(b[4]&16);
+        speech=recent&&(b[4]&8);shared=recent&&(b[8]&4);
         sport=b[4]&1;start=b[5];rate=b[6];tariff=b[7];
         music=!(b[4]&2);autoViews=!(b[4]&4);
         if(!music&&starts[start]==Media)start=0;
-        focus=legacy?3:(b[8]&3);markers=legacy?3:b[9];
+        // WLC5 packs colour and cue choices above the marker-finish bits.
+        // Legacy blue stays the default when reading any earlier layout.
+        focus=legacy?3:(b[8]&3);markers=legacy?3:(b[9]&3);
+        ember=v5&&(b[9]&4);rings=v5&&(b[9]&8);
         return true;
     }
     bool save(const char* path)const{
-        uint8_t b[14]={'W','L','C','4',uint8_t(sport+2*!music+4*!autoViews+8*speech+16*view),uint8_t(start),uint8_t(rate),uint8_t(tariff),
-                        uint8_t(focus+4*shared),uint8_t(markers)};
+        uint8_t b[14]={'W','L','C','5',uint8_t(sport+2*!music+4*!autoViews+8*speech+16*wideInstruments),uint8_t(start),uint8_t(rate),uint8_t(tariff),
+                        uint8_t(focus+4*shared),uint8_t(markers+4*ember+8*rings)};
         const uint32_t sum=crc(b,10);
         memcpy(b+10,&sum,4);
         return storeFile(path,"cockpit.bin",b,sizeof b);
@@ -86,15 +92,17 @@ struct State:Trip {
     Board board;
     BatteryRelay relay;
     bool tripView=false,wasMoving=false,verifiedCDS=false;
-    bool directory=false,chargeSummary=false,previewMap=false,doorView=false;
-    int quick=-1,previewView=-1;
-    bool comparing()const{return page==Drive&&!tripView&&previewView>=0;}
-    int driveView()const{return comparing()?previewView:prefs.view;}
-    bool fullDrive()const{return page==Drive&&!tripView&&(!charging()||comparing());}
-    bool driveMap()const{return fullDrive()&&(comparing()?previewMap:prefs.shared);}
-    bool drivePack()const{return fullDrive()&&!driveMap()&&driveView()==Cockpit::Flow;}
-    bool panorama()const{return fullDrive()&&!driveMap()&&
-        (driveView()==Cockpit::Horizon||driveView()>=Cockpit::Orbital);}
+    bool directory=false,chargeSummary=false,doorView=false;
+    int quick=-1;
+    bool fullDrive()const{return page==Drive&&!tripView&&!charging();}
+    bool driveMap()const{return fullDrive()&&prefs.shared;}
+    bool panorama()const{return fullDrive()&&!prefs.shared&&prefs.wideInstruments;}
+    void setDriveMap(bool shared){
+        if(prefs.shared==shared)return;
+        direction=shared?1:-1;
+        prefs.shared=shared;
+        if(!demo&&storage&&*storage&&!prefs.save(storage))saveFailed=true;
+    }
     Force force()const{
         if(!demo)return inputsFresh()?car.inputs.forces.view(now):Force();
         Force f;
@@ -113,7 +121,7 @@ struct State:Trip {
         if(carView.open||directory)return 0;
         if(page==Vehicle||page==Tyres||page==Charge||page==Plan||page==Link||
             (page==Drive&&tripView)||page==Overview)return 3;
-        if(page==Journey&&!mapZoomable()&&!directRouting())return 2;
+        if(page==Cabin||(page==Journey&&!mapZoomable()&&!directRouting()))return 2;
         return 0;
     }
     bool choosingAction()const{return choice>=0&&choice<choices()&&!inShortcuts();}
@@ -265,7 +273,7 @@ struct State:Trip {
             droveSince&&now-droveSince>=1800&&car.fields[Car::Speed].at>droveSince?OnRoad:Uncertain;
         if(current==Uncertain||current==lastActivity)return;
         lastActivity=current;
-        if(!autoViews()||choosingAction()||inShortcuts()||directory||controlsVisible||carView.open||tripView||comparing()||chargeSummary||
+        if(!autoViews()||choosingAction()||inShortcuts()||directory||controlsVisible||carView.open||tripView||chargeSummary||
            (page!=Drive&&page!=Charge))return;
         const int target=current==OnRoad?Drive:Charge;
         if(page==target)return;
@@ -295,7 +303,6 @@ struct State:Trip {
         else if(!directory)showDirectory();
         else minimise();
     }
-    int cabinView=2;
     bool inputHelp=false,controlsVisible=false,voiceSample=false,voiceFailed=false;
     uint64_t heldOption=0,nextInputs=0;
     unsigned priorFeeds=0;
@@ -305,6 +312,10 @@ struct State:Trip {
     double electricRange()const{
         double range=car.value(Car::Range,now);
         return (std::isfinite(range)?range:sample.rangeKm)/1.609344;
+    }
+    double driveRange()const{
+        if(!demo)return electricRange();
+        return std::isfinite(sample.pack.soc)?prediction().energy.range():NAN;
     }
     double odometer()const{
         double odo=car.value(Car::Odometer,now);
@@ -318,7 +329,7 @@ struct State:Trip {
         return inputsFresh()&&std::isfinite(car.inputs.brake)?int(car.inputs.brake>0):-1;
     }
     bool roadSensors()const{return car.inputs.enabled&&!demo;}
-    int secondsShown()const{return 30<<driveWindow;}
+    int secondsShown()const{return driveMap()?60:30<<driveWindow;}
     PeakPair drivePeaks()const{
         PeakPair r;
         if(charging()||!std::isfinite(sample.pack.kw())||!std::isfinite(kph()))return r;
@@ -453,9 +464,15 @@ struct State:Trip {
     bool arrow=true,markerChoice=true;
     Cockpit prefs,original;
     bool modelMenu()const{return menu==(demo?7:int(VehicleModel));}
-    bool cockpitMenu()const{return modelMenu()||(!demo&&menu>=StartPage&&menu<=ButtonFinish);}
+    int instrumentRow()const{return demo?8:int(InstrumentLayout);}
+    bool instrumentMenu()const{return menu==instrumentRow();}
+    int themeRow()const{return demo?9:int(ColourTheme);}
+    int cueRow()const{return demo?10:int(ControllerCues);}
+    bool cueMenu()const{return menu==cueRow();}
+    bool themeMenu()const{return menu==themeRow();}
+    bool cockpitMenu()const{return modelMenu()||instrumentMenu()||themeMenu()||cueMenu()||(!demo&&menu>=StartPage&&menu<=ButtonFinish);}
     bool wantStudio()const{
-        return !directory&&(carView.open||page==Vehicle||page==Cabin||drivePack()||
+        return !directory&&(carView.open||page==Vehicle||page==Cabin||
                             (page==Options&&modelMenu()));
     }
     unsigned graphRate()const{
@@ -731,9 +748,7 @@ struct State:Trip {
                 psi=prefs[4];side=prefs[5];ccs=prefs[7]&1;layout=(prefs[7]>>1)&1;chase=!(prefs[7]&4);arrow=prefs[7]&8;verifiedCDS=prefs[7]&16;
             }
         }
-        vectorPack.changed(files,"uk.wlv");pointPack.changed(files,"uk.wlc");postalPack.changed(files,"gb.wlx");
-        sites.open(files);postcodes.open(files);
-        if(!demo)planner.scan(files);
+        packs(true);
         if(!demo||replay)painter.start(files);
     }
     void persist(){
@@ -745,17 +760,30 @@ struct State:Trip {
         saveFailed=(!service.attached&&!localLearning.checkpoint(storage,climate))||!saved;
     }
     void shutdown(){cancelEdit();planner.stop();painter.stop();postcodes.close();service.close();if(board.share.began)board.revoke(phone);monitor.stop();persist();}
+    const atlas::Region* region()const{
+        return atlas::identify(vectorPack.header,'V');
+    }
+    unsigned long long mapBytes()const{
+        // Includes any leftover GB postcode or inactive network from a previous region.
+        return (0ULL+std::max(0L,vectorPack.bytes)+std::max(0L,pointPack.bytes)+
+            std::max(0L,postalPack.bytes)+std::max(0L,planner.diskBytes));
+    }
     void packs(bool force){
         if(force||!checkPacks||now>=checkPacks){
-            if(vectorPack.changed(files,"uk.wlv")||force)painter.reload();
-            if(pointPack.changed(files,"uk.wlc")||force){
-                sites.open(files);nearCount=0;nextSites=0;
+            bool changed=vectorPack.changed(files,"uk.wlv");
+            if(changed){planner.cancel();nearCount=site=0;nextSites=0;}
+            if(changed||force)painter.reload();
+            const atlas::Region* expected=region();
+            if(pointPack.changed(files,"uk.wlc")||changed||force){
+                sites.open(files,expected);nearCount=0;nextSites=0;
             }
-            if(postalPack.changed(files,"gb.wlx")||force){
-                postcodes.open(files);
+            if(!expected&&sites.count)expected=sites.region;
+            if(postalPack.changed(files,"gb.wlx")||changed||force){
+                if(!expected||expected->uk())postcodes.open(files);
+                else{postcodes.close();postcodes.rejected=false;}
                 if(remote.mode==Controls::Keyboard)remote.suggest(postcodes);
             }
-            if(!demo)planner.scan(files);
+            if(!demo)planner.scan(files,expected,region()?le32(vectorPack.header+8):0);
             checkPacks=now+15000;
         }
     }
@@ -956,7 +984,10 @@ struct State:Trip {
         if(!ok)remote.status=Controls::Unavailable;
     }
     static bool covered(Geo p){
-        return p.lat>=49000000&&p.lat<=62000000&&p.lon>=-10000000&&p.lon<=3000000;
+        return p.valid()&&(p.lon||p.lat);
+    }
+    bool canSnap(Geo p)const{
+        return covered(p)&&(!planner.info.region||planner.info.region->roadBounds(p.lon,p.lat));
     }
     bool hasGraph()const{return !demo&&planner.installed==offline::Ready;}
     bool localRoute()const{
@@ -973,7 +1004,8 @@ struct State:Trip {
         }
         const Fix f=car.position(now);
         if(!f.valid(now))return Controls::NeedGPS;
-        if(!covered(p)||!covered(Geo::degrees(f.lon,f.lat)))return Controls::OutsideMap;
+        const Geo start=Geo::degrees(f.lon,f.lat);
+        if(!covered(p)||!covered(start)||(localRoute()&&(!canSnap(p)||!canSnap(start))))return Controls::OutsideMap;
         return Controls::Idle;
     }
     bool canRequestRoute(Geo p)const{return routeRequirement(p)==Controls::Idle;}
@@ -1006,7 +1038,7 @@ struct State:Trip {
         const Fix fix=car.position(now);
         if(!fix.valid(now)){c.status=Controls::NeedGPS;return;}
         origin=Geo::degrees(fix.lon,fix.lat);
-        if(!covered(origin)||!covered(destination)){c.status=Controls::OutsideMap;return;}
+        if(!canSnap(origin)||!canSnap(destination)){c.status=Controls::OutsideMap;return;}
         offline::Query q;
         q.start=origin;q.end=destination;q.heading=course.radians;
         q.capacity=Trip::capacity();q.reserve=reserve;q.target=targetPct;
@@ -1127,7 +1159,7 @@ struct State:Trip {
             }
         }
         direction=record?1:-1;
-        carView.open=false;chargeSummary=false;tripView=doorView=false;previewView=-1;
+        carView.open=false;chargeSummary=false;tripView=doorView=false;
         if(faults.busy())faults.stop(FaultScan::Interrupted);
         if(target==Faults){faults.unit=-1;faults.cursor=faults.detail=0;}
         if(target==Efficiency){
@@ -1175,7 +1207,7 @@ struct State:Trip {
     }
     bool canStepBack()const{
         return choosingAction()||depth||page!=(demo?Journey:starts[startup()])||routing()||
-               carView.open||chargeSummary||(page==Cabin&&doorView)||(page==Drive&&(tripView||driveMap()||comparing()))||
+               carView.open||chargeSummary||(page==Cabin&&doorView)||(page==Drive&&(tripView||driveMap()))||
                (page==Efficiency&&plot!=Contours)||(page==Media&&player.panel!=Player::Controls)||
                (page==Places&&remote.mode!=Controls::Home)||(page==Faults&&(faults.busy()||faults.unit>=0))||
                (page==Link&&linkReturn>=0);
@@ -1258,8 +1290,7 @@ struct State:Trip {
         if(carView.open){carView.cycle(1);return;}
         if(page==Drive){
             if(tripView)go(Efficiency);
-            else if(comparing())previewMap=!previewMap;
-            else if(fullDrive()){direction=driveMap()?-1:1;prefs.shared=!prefs.shared;}
+            else if(fullDrive())setDriveMap(!driveMap());
             else go(Charge);
             return;
         }
@@ -1316,7 +1347,7 @@ struct State:Trip {
             else player.sources();
         }else go(Media);
     }
-    int rows()const{return demo?8:SettingCount;}
+    int rows()const{return demo?11:SettingCount;}
     void beginEdit(){
         editing=true;
         if(cockpitMenu()){original=prefs;return;}
@@ -1363,9 +1394,8 @@ struct State:Trip {
         if(directory){directory=false;direction=1;return;}
         if(page==Efficiency&&plot!=Contours){plot=Contours;swapAxes=false;return;}
         if(page==Options&&inputHelp){inputHelp=false;return;}
-        if(comparing()){previewView=-1;return;}
         if(page==Drive&&tripView){tripView=false;return;}
-        if(driveMap()){prefs.shared=false;direction=-1;return;}
+        if(driveMap()){setDriveMap(false);return;}
         if(page==Charge&&chargeSummary){chargeSummary=false;return;}
         if(page==Cabin&&doorView){doorView=false;return;}
         if(page==Faults){
@@ -1417,7 +1447,6 @@ struct State:Trip {
         }
     }
     void options(){
-        previewView=-1;
         cancelDirect();
         const bool studio=carView.open;
         carView.open=false;
@@ -1435,7 +1464,7 @@ struct State:Trip {
             if(!demo&&previous==Plan)menu=Reserve;
             if(!demo&&previous==Efficiency)menu=Learn;
             if(!demo&&previous==Media)menu=MusicSetting;
-            if(!demo&&previous==Drive&&enabled())menu=PowerRate;
+            if(previous==Drive&&!studio)menu=demo?instrumentRow():enabled()?int(PowerRate):int(Diagnostics);
             if(!demo&&previous==Tyres&&!enabled())menu=Diagnostics;
             slot=book.manual?book.selected:-1;
         }
@@ -1468,14 +1497,8 @@ struct State:Trip {
             return;
         }
         if(carView.open){carView.rotate(d);return;}
-        if(page==Cabin){cabinView=int(limit(cabinView+limit(d,-12,12)*3,0.,24.));return;}
         if(page==Faults){faults.rotate(d);return;}
-        if(mapZoomable()){changeZoom(zoom,-std::max(-4,std::min(4,d)));return;}
-        if(comparing()){
-            direction=d>0?1:-1;
-            previewView=(previewView+Cockpit::ViewCount+d%Cockpit::ViewCount)%Cockpit::ViewCount;
-            return;
-        }
+        if(driveMap()||mapZoomable()){changeZoom(zoom,-std::max(-4,std::min(4,d)));return;}
         if((page==Drive&&!tripView)||page==Battery){
             driveWindow=std::max(0,std::min(2,driveWindow+std::max(-2,std::min(2,d))));return;
         }
@@ -1505,6 +1528,9 @@ struct State:Trip {
         if(markerMenu()){if(d%2)markerChoice=!markerChoice;return;}
         if(cockpitMenu()){
             if(modelMenu()){if(d%2)prefs.sport=!prefs.sport;}
+            else if(instrumentMenu()){if(d%2)prefs.wideInstruments=!prefs.wideInstruments;}
+            else if(themeMenu()){if(d%2)prefs.ember=!prefs.ember;}
+            else if(cueMenu()){if(d%2)prefs.rings=!prefs.rings;}
             else if(menu==StartPage){
                 int count=Cockpit::StartCount-int(!musicShown());
                 int index=startup()-(!musicShown()&&startup()>4);
@@ -1570,14 +1596,12 @@ struct State:Trip {
             }else dial(1);
             return;
         }
-        if(page==Cabin){cabinView=cabinView<12?12:cabinView<24?24:0;return;}
         if(page==Drive){
             if(tripView)go(Cabin);
-            else if(comparing())previewView=-1;
-            else{previewMap=prefs.shared;previewView=prefs.view;}
+            else{options();menu=instrumentRow();}
             return;
         }
-        if(page==Battery||page==Media){dial(1);return;}
+        if(page==Battery||page==Media||page==Cabin){dial(1);return;}
         if(page==Tyres){psi=!psi;return;}
         if(page==Efficiency){swapAxes=!swapAxes;return;}
         if(page==Chargers){
@@ -1606,10 +1630,6 @@ struct State:Trip {
             if(action==2){tilt(1);return;}
         }
         if(carView.open){carView.cycle(1);return;}
-        if(comparing()){
-            prefs.view=previewView;prefs.shared=previewMap;previewView=-1;persist();
-            return;
-        }
         if(page==Faults){faultPress();return;}
         if(page==Options){
             if(managed(menu))return;

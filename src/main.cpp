@@ -34,10 +34,32 @@ namespace view {
 #include "ui/controls.inc"
 #include "ui/transition.inc"
 
+// The panorama and the warm version of the regular background never
+// appear at once. Share a single cached sheet and leave the atlas intact.
+void backdrop(const State& t){
+    const bool warm=t.prefs.ember;
+    const bool deck=!t.directory&&!t.controlsVisible&&!t.carView.open&&t.panorama();
+    selectPalette(warm);
+    cockpit::output=warm?0xff9954:0x58caff;
+    if(!deck&&!warm){sprite(chrome);return;}
+    static uint32_t cache[H][W];
+    static int previous=-1;
+    const int key=int(warm)+2*int(deck);
+    if(key!=previous){
+        sprite(chrome);
+        if(warm){
+            const int rows=deck?75:H;
+            for(int y=0;y<rows;y++)for(int x=0;x<W;x++)pixels[y][x]=palette::ember(pixels[y][x]);
+        }
+        if(deck)cockpit::instrumentDeck();
+        memcpy(cache,pixels,sizeof pixels);
+        previous=key;
+    }else memcpy(pixels,cache,sizeof pixels);
+}
 void draw(State& t){
-    focusFinish=t.prefs.focus;markerFinish=t.prefs.markers;
+    focusFinish=t.prefs.focus;markerFinish=t.prefs.markers;clearCues=t.prefs.rings;
     road::background=nullptr;
-    sprite(chrome);
+    backdrop(t);
     if(t.controlsVisible){controlsPage(t);return;}
     if(t.directory){directoryPage(t);tabPrompts(t);return;}
     if(t.carView.open)inspection(t);
@@ -91,7 +113,7 @@ void input(State& t,int k){
     case 'd':t.horizontal(1);break;
 #ifndef WAYLINE_HEADUNIT
     case 'l':if(t.replay){
-        t.scenario=Motorway;t.seconds=76000*kMiles*3600/54;
+        t.scenario=Motorway;t.seconds=76324*kMiles*3600/54;
         t.paused=true;t.go(Journey);
     }break;
     case ' ':if(t.demo)t.active().paused=!t.active().paused;else t.press();break;
@@ -174,6 +196,7 @@ int main(int argc,char** argv){
     VideoConfig cfg={"Wayline | BMW i3",W,H};
 #ifndef WAYLINE_HEADUNIT
     bool lane=false;
+    long replayMetres=-1;
     for(int i=1;i<argc;i++){
         if(!strcmp(argv[i],"--compact"))cfg.host_width=CW;
         if(!strncmp(argv[i],"--finish=",9)&&strlen(argv[i])==11&&
@@ -185,6 +208,13 @@ int main(int argc,char** argv){
         if(!strcmp(argv[i],"--legacy-cds"))trip.car.inputs.enabled=false;
         if(!strcmp(argv[i],"--replay"))simulated=true;
         if(!strcmp(argv[i],"--lane"))lane=simulated=true;
+        if(!strcmp(argv[i],"--ember"))trip.prefs.ember=true;
+        if(!strncmp(argv[i],"--replay-at=",12)){
+            char* end=nullptr;
+            long m=strtol(argv[i]+12,&end,10);
+            if(*end||end==argv[i]+12||m<0||m>5000000)return 2;
+            replayMetres=m;lane=simulated=true;
+        }
     }
     if(simulated&&(!files||!*files))files="assets/replay";
 #endif
@@ -213,6 +243,7 @@ int main(int argc,char** argv){
 #endif
 #ifndef WAYLINE_HEADUNIT
         if(lane)input(trip,'l');
+        if(trip.replay&&replayMetres>=0)trip.seconds=replayMetres*kMiles*3600/54;
 #endif
         if(trip.demo&&!trip.replay){updates.loadMap(files);installLayer();}
     }

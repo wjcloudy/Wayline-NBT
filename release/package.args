@@ -9,7 +9,7 @@ show,controller,runner
 --bridge-optional
 status,files,car-data,diag,companion,service,number-keys,live-settings
 --bridge-files
-wlmap,wltraf,wlr,wlf,wlv,wlc,wlp,wlx,wlg|1536|2304
+wlmap,wltraf,wlr,wlf,wlv,wlc,wlp,wlx,wlg|1024|1536
 --bridge-cds
 driving.acceleration,sensors.temperatureExterior,sensors.temperatureInterior,driving.speedActual,navigation.GPSPosition,climate.driverSettings,climate.seatHeatDriver,driving.acceleratorPedal,driving.brakeContact,navigation.finalDestination
 --bridge-diag
@@ -21,7 +21,7 @@ on_return|When reopened|resume|resume,start-page
 --setting
 background|Background car readings|on|on,off
 --setting
-auto_views|Auto Drive and Charging|app|app,on,off
+auto_views|Drive or Charging|app|app,on,off
 --setting
 music|Music tab|app|app,on,off
 --setting
@@ -29,18 +29,18 @@ routing|Route source|auto|auto,phone,offline
 --name
 Wayline
 --icon
-build/icon.png
+release/icon.png
 --property
 Vehicle|BMW i3 / NBT EVO
 --property
 Mode|Parked preview
 --text
-With Manager access, local readings start with fresh speed data. Turning them off is remembered.
+Allow Car data and Diagnostics for local readings. They start when speed data arrives and stay off if disabled.
 --text
 Parked testing only. Manual read-only fault scans. Keep other diagnostic tools disconnected.
 --text
-UK maps, experimental routing, optional voice guidance and phone media. No vehicle commands.
+Offline maps, experimental routing, spoken directions and optional phone music. No vehicle commands.
 --text
-Optional EV sharing with all paired Manager phones until stopped or the Wayline service exits.
+Send car data shares battery and tyre readings with all paired phones until stopped or the service exits.
 --text
 Includes OpenStreetMap (ODbL), NBTFoundry (MPL-2.0), Tabler (MIT), Lato (OFL) and OBDb (CC BY-SA 4.0).

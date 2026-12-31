@@ -1,11 +1,11 @@
 void studio(bool top){
     // A soft floor reflection on a dark blue cyclorama, continuous with chrome.
-    halo(402,270,503,305,0x124989,157);
-    halo(380,305,438,186,0x2771c7,82);
+    halo(402,270,503,305,skin(0x124989),157);
+    halo(380,305,438,186,skin(0x2771c7),82);
     if(top)return;
     // Only light the floor here. The atlas projects the shadow at each angle.
-    halo(399,359,512,117,0x77b0dd,65);
-    halo(406,409,462,72,0x165797,76);
+    halo(399,359,512,117,skin(0x77b0dd),65);
+    halo(406,409,462,72,skin(0x165797),76);
 }
 void vehiclePage(const State& t){
     studio(false);
@@ -62,13 +62,13 @@ void tyres(const State& t){
         if(valid)n++;
         int x=right?603:62,y=rear?323:130;
         int ax=right?530:320,ay=rear?407:189;
-        screen.stroke(right?596:255,ay,ax,ay,1.5,valid?blue:0x546d82);
-        screen.disc(ax,ay,9,0x041c33);screen.disc(ax,ay,5,valid?blue:dim);
+        screen.stroke(right?596:255,ay,ax,ay,1.5,valid?accent:skin(0x546d82));
+        screen.disc(ax,ay,9,skin(0x041c33));screen.disc(ax,ay,5,valid?accent:dim);
         text(x,y+9,1,dim,"%s %s",rear?"Rear":"Front",right?"right":"left");
         int end=std::isfinite(wheel.bar)?
             text(x-2,y+64,13,white,"%.*f",t.psi?1:2,t.psi?wheel.bar*14.5037738:wheel.bar):
             text(x-2,y+64,13,dim,"--");
-        text(end+10,y+63,2,blue,"%s",t.psi?"psi":"bar");
+        text(end+10,y+63,2,accent,"%s",t.psi?"psi":"bar");
         value(x,y+103,5,dim,wheel.degrees,0,"\177C");
         if(!t.demo&&wheel.fresh(t.now))
             text(x+94,y+102,12,dim,"%u s ago",unsigned((t.now-wheel.readAt)/1000));
@@ -78,9 +78,9 @@ void tyres(const State& t){
     rowLabel(Mark::Wheels,282,2,dim,"Pressure and temperature");
     rule(314);
     stat(362,Mark::Outside,"Outside",t.air(),1,"\177C");
-    statusLine(415,Mark::Source,"Source",t.demo?"Simulation":n?"DSC":t.diagText(),n?blue:dim);
+    statusLine(415,Mark::Source,"Source",t.demo?"Simulation":n?"DSC":t.diagText(),n?accent:dim);
     rule(441);
     cue(908,484,Control::Right,"3D wheel");
     cue(1141,484,Control::Down,t.psi?"Use bar":"Use psi");
-    if(!t.demo&&n<4)rowLabel(Mark::Info,519,12,t.enabled()?dim:blue,t.enabled()?"A wheel can be asleep or unavailable.":"OPTION   /   Set up car readings");
+    if(!t.demo&&n<4)rowLabel(Mark::Info,519,12,t.enabled()?dim:accent,t.enabled()?"A wheel can be asleep or unavailable.":"OPTION   /   Set up car readings");
 }

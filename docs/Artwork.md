@@ -4,6 +4,8 @@ Vehicle and the rotary inspector share a Blender camera and two model files, `i3
 
 The owner supplied the underlying mesh. The studio pipeline retains the roof, doors and glass, replaces the earlier bumper and lighting with facelift assemblies, and builds the wheel faces and tyre details in 3D. The i3 has black window trim and a right-hand-drive interior. The i3s adds the sport arches, wider stance and split spokes. See `i3-NOTICE.txt` for attribution and the source kit's `tools/studio/README.md` for rebuild instructions.
 
+The separate cabin files now have one overhead view each. Warm and unlit layers share the projected seat and doors. The encoder groups palette indices, RGB residuals and opacity, then compresses repeated indices without dropping any of the exterior or chassis angles. A decoder comparison against the earlier version matched the 480 composited views and all eight cabin heat samples. This is pre-rendered animation. The head unit composites the layers, light effects and projected indicators.
+
 ## Illustration references and fallback views
 
 The following prompts describe the original transparent illustrations. Vehicle can use the front and side images as fixed views if the model file is unavailable. The overhead tyre illustration is independent of the [navigation cameras](NavigationMarker.md). The native map and lane panel use the rendered i3 and i3s views in `assets/i3-markers.zip` and `assets/i3s-markers.zip`. The blue pointer and lane arrows are drawn in code.

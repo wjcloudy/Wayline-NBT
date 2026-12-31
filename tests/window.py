@@ -40,7 +40,7 @@ class Driver:
         if page is not None:
             tab=(0,2,2,3,3,3,0,2,3,2,0,4,5,5,5,1)[page]
             x=(196+79*tab if self.w==960 else 254+131*tab)
-            assert image.getpixel((x,67))==BLUE,(name,page,image.getpixel((x,67)))
+            assert image.getpixel((x,67)) in (BLUE,(255,164,99)),(name,page,image.getpixel((x,67)))
         return image
     def report(self,directory,name,value,seq=1):
         f=directory/("nbt-bridge1-cds-"+name)
@@ -227,7 +227,7 @@ def test(folder):
         d.push()
         assert not (folder/"settings.bin").read_bytes()[7]&16
         print("PASS dial confirmation and revocation for BMW CDS")
-        d.turn(9);d.shot("guide",12)
+        d.turn(12);d.shot("guide",12)  # Verify CDS to Control guide, past icons and theme.
         d.push();d.push();d.shot("guide-dial",12)
         d.push();d.push();d.shot("credits",12)
         d.turn(1);d.turn(7);d.push();d.turn(-1);d.shot("map-marker",12)

@@ -1,7 +1,7 @@
 #pragma once
 #include "routes.hpp"
 
-// An optional, read-only graph. The UK drawing tiles are never used for
+// An optional, read-only graph. The drawing tiles are never used for
 // routing. All offsets and page checksums are checked on demand.
 namespace wayline {
 namespace offline {
@@ -9,6 +9,7 @@ enum Result {Idle,Searching,Ready,Missing,Bad,OriginFar,DestinationFar,NoPath,To
 struct Stats {
     unsigned date=0,pages=0,visited=0,segments=0;
     double from=0,to=0;
+    const atlas::Region* region=nullptr;
 };
 struct Query {
     Geo start,end;

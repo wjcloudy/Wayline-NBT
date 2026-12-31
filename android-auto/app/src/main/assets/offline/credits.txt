@@ -1,9 +1,31 @@
-**UK roads, places, charge locations and route example.** © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). OpenStreetMap data and the derived road and charger databases are available under the [Open Database Licence 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The 27 December 2026 input came from Geofabrik. The reference route was calculated with [OSRM](https://project-osrm.org/). The source kit contains the processing code. Respect ODbL obligations if distributing derived databases or public works.
+Wayline · Android companion
 
-**GB postcodes.** [OS Code-Point Open](https://www.ordnancesurvey.co.uk/products/code-point-open), source metadata dated 19 October 2026, used under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
+Map display, places, charging sites and routing
+
+© OpenStreetMap contributors. Data from Geofabrik. Open Database Licence 1.0 (ODbL). Wayline simplifies and indexes roads and charging sites and prepares routing graphs. The derived databases remain available under ODbL 1.0. The bundled UK overview and demonstration corridor use the 27 December 2026 extract. See Offline maps for the selected update date.
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+https://download.geofabrik.de/europe.html
+https://github.com/wjcloudy/Wayline-NBT/tree/main/maps
+
+GB postcode centres
+
+OS Code-Point Open, 19 October 2026. Converted to geographic coordinates under the Open Government Licence v3.0.
+https://www.ordnancesurvey.co.uk/products/code-point-open
+https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
 
 Contains Ordnance Survey data © Crown copyright and database right 2026.
-
 Contains Royal Mail data © Royal Mail copyright and database right 2026.
-
 Contains National Statistics data © Crown copyright and database right 2026.
+
+Phone planner and examples
+
+Routes use OSRM. Additional French charge data comes from the national IRVE database via data.gouv.fr, Licence Ouverte 2.0. Weather and elevation services use Open-Meteo, CC BY 4.0. Third-party marks, including BMW and the charging networks, are the property of their owners. See NETWORKS.md and NOTICE.md with the test kit.
+https://project-osrm.org/
+https://www.data.gouv.fr/datasets/base-nationale-des-points-de-recharge-pour-vehicules-electriques-en-france-irve
+https://open-meteo.com/
+https://creativecommons.org/licenses/by/4.0/
+
+Typeface and software
+
+Lato by Łukasz Dziedzic, SIL Open Font License 1.1. AndroidX and the Android for Cars App Library by the Android Open Source Project, Apache License 2.0. Licence texts follow.

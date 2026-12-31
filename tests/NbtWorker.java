@@ -17,17 +17,28 @@ public final class NbtWorker {
         System.out.println(p.pair());System.out.flush();
         if(System.in.read()!='y')throw new AssertionError();
         check(p.paired().equals("02:11:22:33:44:55"));
-        p.checkFiles();
+        NbtStorage before=p.storage();
+        check(before.files.isEmpty()&&before.quota==NbtStorage.HARD_LIMIT&&before.maxFile==NbtStorage.MAX_FILE);
         for(String name:new String[]{"route0.wlr","updates.wlf","places.wlp","preview.wlr","preview.wlf"}){
             Path path=(name.startsWith("uk")?Paths.get("build/pack"):f).resolve(name);
             p.put(name,Files.readAllBytes(path));
         }
-        for(NbtPack.Part part:NbtMapFixture.readPack(args[1]).files)p.put(part.name,part);
-        if(args.length==3){
-            NbtPack.Part graph=NbtMapFixture.readPack(args[2]).files.get(0);
-            if(!graph.name.equals("uk.wlg"))throw new AssertionError();
-            p.put(graph.name,graph);
-            System.out.println("PASS signed UK routing upload, "+graph.size+" bytes");
+        NbtPack zip=NbtMapFixture.readPack(args[1]);
+        NbtPack roads=args.length==3?NbtMapFixture.readPack(args[2]):null;
+        NbtStorage.Target manager=new NbtStorage.Target(){
+            public NbtStorage inspect()throws Exception{return p.storage();}
+            public void write(NbtPack.Part f)throws Exception{p.put(f.name,f);}
+        };
+        check(p.storage().count==5);
+        try{NbtStorage.send(manager,256,zip,roads);throw new AssertionError("cap accepted");}
+        catch(NbtStorage.Limit expected){check(p.storage().maps()==0);}
+        NbtStorage sent=NbtStorage.send(manager,1536,zip,roads);
+        check(sent.count==(roads==null?8:9)&&sent.used<sent.quota);
+        check(sent.maps()==sent.bytes("uk.wlg")+sent.bytes("uk.wlc")+sent.bytes("uk.wlv")+sent.bytes("gb.wlx"));
+        System.out.println("PASS Manager cap, preflight refusal, all files accounted for · "+sent.summary());
+        if(roads!=null){
+            check(sent.bytes("uk.wlg")==roads.find("uk.wlg").size);
+            System.out.println("PASS signed UK routing upload, "+sent.bytes("uk.wlg")+" bytes");
         }
         try{p.put("other.bin",new byte[32]);throw new AssertionError();}catch(IllegalArgumentException expected){}
         System.out.println("PASS unpaired refusal, code match, paired file list and eight signed uploads including the UK map and GB postcodes");

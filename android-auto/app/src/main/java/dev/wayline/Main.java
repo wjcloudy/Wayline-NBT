@@ -292,6 +292,19 @@ public class Main extends Activity {
         @JavascriptInterface public void nbtLink(){
             ui.post(()->{if(resumed&&!isFinishing())startActivity(new Intent(Main.this,NbtScreen.class));});
         }
+        @JavascriptInterface public void nbtTrip(){
+            ui.post(()->{if(resumed&&!isFinishing())startActivity(NbtScreen.phoneTrip(Main.this));});
+        }
+        @JavascriptInterface public void nbtMaps(){
+            ui.post(()->{if(resumed&&!isFinishing())startActivity(new Intent(Main.this,OfflineMaps.class));});
+        }
+        @JavascriptInterface public boolean carPaired(){return NbtLink.paired(Main.this);}
+        @JavascriptInterface public boolean carReadings(){return HeadUnitFeed.enabled(Main.this);}
+        @JavascriptInterface public boolean sendsTrips(){return NbtLink.enabled(Main.this);}
+        @JavascriptInterface public String phoneMap(){
+            int date=AutoPack.date(Main.this);
+            return date>0?AutoPack.region(Main.this).name+" · "+MapRegion.date(date):"UK overview";
+        }
         @JavascriptInterface public String nbtStatus(){
             return NbtLink.enabled(Main.this)?"Automatic trip transfer":NbtLink.paired(Main.this)?"Paired · manual transfer":"Pair or export a route";
         }
@@ -452,14 +465,16 @@ public class Main extends Activity {
         @JavascriptInterface public boolean obdPaused(){return false;}
         @JavascriptInterface public void projectedProfile(String prefs){AutoProfile.save(Main.this,prefs);}
         @JavascriptInterface public String huStatus(){return HeadUnitFeed.status(Main.this);}
-        @JavascriptInterface public String huSummary(){
+        @JavascriptInterface public String huDashboard(){
             HuReading h=HeadUnitFeed.current();
             long now=android.os.SystemClock.elapsedRealtime();
-            if(!HeadUnitFeed.usable(Main.this,h,now))return "";
-            StringBuilder b=new StringBuilder(h.battery(now));
-            if(Double.isFinite(h.rangeKm))b.append("  ·  ").append(HuReading.fmt(h.rangeKm/Guide.KM,"%.0f mi"));
-            if(Double.isFinite(h.outside))b.append("  ·  ").append(HuReading.fmt(h.outside,"%.1f °C"));
-            return b.toString();
+            if(!HeadUnitFeed.enabled(Main.this)||!HeadUnitFeed.usable(Main.this,h,now))return "";
+            try{
+                JSONObject reading=new JSONObject().put("soc",h.soc);
+                if(Double.isFinite(h.rangeKm))reading.put("rangeKm",h.rangeKm);
+                if(Double.isFinite(h.outside))reading.put("outside",h.outside);
+                return reading.toString();
+            }catch(JSONException e){return "";}
         }
         @JavascriptInterface public boolean hasTrafficKey(){return TrafficKey.saved(Main.this);}
         @JavascriptInterface public String trafficUsage(){

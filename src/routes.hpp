@@ -31,10 +31,14 @@ struct Turn {
     unsigned at,remain;
     uint8_t action,exit;
     char instruction[57],road[29],sign[45];
+    // Bit 7 of the wire action is independent of the physical turn direction.
+    // Older packets all describe left-hand traffic. A journey may cross borders.
+    bool rightTraffic;
 };
 struct LaneGroup {
     uint32_t at;
     uint8_t lanes,mask,arrows[8];
+    bool rightTraffic;
 };
 struct Envelope {
     uint32_t id,stamp;
@@ -91,6 +95,7 @@ struct Route:Envelope {
         for(unsigned i=0;i<nTurns;i++){
             Turn& t=turns[i];
             t.at=b.u32();t.remain=b.u32();t.action=b.u8();t.exit=b.u8();
+            t.rightTraffic=t.action&128;t.action&=127;
             if(t.at>length||t.remain>seconds||t.action>Turn::Transport||
                (i&&(t.at<turns[i-1].at||t.remain>turns[i-1].remain)))return false;
             if(!b.string(t.instruction,sizeof t.instruction,b.u8())||!t.instruction[0]||
@@ -99,6 +104,7 @@ struct Route:Envelope {
         for(unsigned i=0;i<nLanes;i++){
             LaneGroup& l=junctions[i];
             l.at=b.u32();l.lanes=b.u8();l.mask=b.u8();
+            l.rightTraffic=l.lanes&128;l.lanes&=127;
             if(l.at>length||(i&&l.at<junctions[i-1].at)||l.lanes<2||l.lanes>8||
                !l.mask||l.mask>=(1u<<l.lanes))return false;
             for(int j=0;j<l.lanes;j++)l.arrows[j]=b.u8();
@@ -399,7 +405,7 @@ struct RouteBook {
             auto& p=r.line[i];put(p.p.lon);put(p.p.lat);put(p.m);
         }
         for(unsigned i=0;i<r.nTurns;i++){
-            auto& t=r.turns[i];put(t.at);put(t.remain);put(t.action,1);put(t.exit,1);
+            auto& t=r.turns[i];put(t.at);put(t.remain);put(t.action|(t.rightTraffic?128:0),1);put(t.exit,1);
             label(t.instruction);label(t.road);label(t.sign);
         }
         if(pos>sizeof bytes)return false;

@@ -9,17 +9,27 @@ const char* vertex=
 const char* fragment=
     "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n"
     "varying vec2 uv; uniform sampler2D road;\n"
-    "uniform vec4 cam; uniform vec4 view; uniform vec4 display;\n"
+    "uniform vec4 cam; uniform vec4 view; uniform vec4 display; uniform int ember; uniform vec2 projection;\n"
     "void main(){\n"
     " vec2 xy=(uv*display.xy-vec2(0.0,75.0))*display.z+vec2(display.w,75.0)-0.5;\n"
     " float k=view.z/max(1.0,xy.y-view.y);\n"
     " vec2 side=vec2(-cam.w,cam.z);\n"
-    " vec2 p=cam.xy+cam.zw*((k-1.0)*view.w)+side*((xy.x-view.x)*k/2.93);\n"
+    " vec2 p=cam.xy+cam.zw*((k-1.0)*view.w*projection.x)+side*((xy.x-view.x)*k*projection.y);\n"
     " vec2 dim=vec2(1120.0,1024.0);\n"
     " vec2 edge=min(p,dim-p);\n"
     " float mask=smoothstep(0.,42.,min(edge.x,edge.y))*smoothstep(158.,248.,xy.y);\n"
-    " vec3 sky=mix(vec3(4.,14.,27.),vec3(20.,57.,89.),(1.-smoothstep(0.,131.,abs(xy.y-157.))))/255.0;\n"
+    " vec3 top=ember==1?vec3(24.,12.,16.):vec3(4.,14.,27.);\n"
+    " vec3 haze=ember==1?vec3(106.,20.,28.):vec3(20.,57.,89.);\n"
+    " vec3 sky=mix(top,haze,(1.-smoothstep(0.,131.,abs(xy.y-157.))))/255.0;\n"
+    " vec2 span=(p-cam.xy+cam.zw*(view.w*projection.x))/max(1.,xy.y-view.y);\n"
+    " vec2 t=fract(p); p+=0.55*t*(1.-t)*(2.*t-1.);\n"
     " vec3 c=texture2D(road,(p+0.5)/dim).bgr;\n"
+    // At the horizon one display row covers several metres of road.
+    // Filter along the receding axis only. Keep a single tap near the car.
+    " if(xy.y<297. && mask>0.){\n"
+    "  vec2 delta=span*min(.34,.34*(297.-xy.y)/60.);\n"
+    "  c=(c+texture2D(road,(p+0.5-delta)/dim).bgr+texture2D(road,(p+0.5+delta)/dim).bgr)/3.;\n"
+    " }\n"
     " gl_FragColor=vec4(mix(sky,c,mask),1.);\n"
     "}\n";
 GLuint compile(GLenum which,const char* src){
@@ -33,22 +43,38 @@ GLuint compile(GLenum which,const char* src){
 }
 void Chase::software(unsigned* dest,int stride,const Image* frame)const{
     auto smooth=[](double x){double t=limit(x,0,1);return t*t*(3.-2.*t);};
+    // Same fractional texel curve as the GPU. No extra taps or frame buffers.
+    static const struct Weights{
+        unsigned v[257];
+        Weights(){for(int i=0;i<=256;i++){double t=i/256.;v[i]=unsigned(lround(256*(t+.55*t*(1.-t)*(2.*t-1.))));}}
+    } weights;
     for(int y=75;y<540;y++){
         double visible=smooth((y-158)/90.);
-        unsigned sky=blend(0x040e1b,0x143959,unsigned(255*smooth(1.-abs(y-157)/131.)));
+        unsigned sky=blend(ember?0x180c10:0x040e1b,ember?0x6a141c:0x143959,unsigned(255*smooth(1.-abs(y-157)/131.)));
         Point a=inverse(0,y),b=inverse(1,y);
         double dx=b.x-a.x,dy=b.y-a.y;
+        const double depth=y>=297?0.:std::min(.34,.34*(297.-y)/60.)/std::max(1.,y-horizon());
+        const double hx=focal()*density()*fx-ox,hy=focal()*density()*fy-oy;
+        auto tap=[&](double x,double y){
+            int u=int(x),v=int(y);
+            unsigned ax=weights.v[unsigned((x-u)*256)],ay=weights.v[unsigned((y-v)*256)];
+            const auto* p=frame->pixels+v*Image::Width+u;
+            unsigned near=blend(p[0],p[1],ax),far=blend(p[Image::Width],p[Image::Width+1],ax);
+            return blend(near,far,ay);
+        };
         unsigned* row=dest+y*stride;
         for(int x=0;x<880;x++,a.x+=dx,a.y+=dy){
             row[x]=sky;
             if(!frame||visible<=0||a.x<0||a.y<0||a.x>=Image::Width-1||a.y>=Image::Height-1)continue;
             double edge=std::min(std::min(a.x,Image::Width-a.x),std::min(a.y,Image::Height-a.y));
             unsigned alpha=unsigned(255.*visible*smooth(edge/42.));
-            int u=int(a.x),v=int(a.y);
-            unsigned ax=unsigned((a.x-u)*256),ay=unsigned((a.y-v)*256);
-            const auto* p=frame->pixels+v*Image::Width+u;
-            unsigned near=blend(p[0],p[1],ax),far=blend(p[Image::Width],p[Image::Width+1],ax);
-            row[x]=blend(sky,blend(near,far,ay),alpha);
+            unsigned c=tap(a.x,a.y);
+            if(depth>0&&edge>10){
+                double du=(a.x+hx)*depth,dv=(a.y+hy)*depth;
+                if(edge>std::max(fabs(du),fabs(dv))+1.)
+                    c=blend(c,blend(tap(a.x-du,a.y-dv),tap(a.x+du,a.y+dv),128),171);
+            }
+            row[x]=blend(sky,c,alpha);
         }
     }
 }
@@ -69,6 +95,8 @@ bool GroundGL::init(){
     camera_=glGetUniformLocation(program_,"cam");
     view_=glGetUniformLocation(program_,"view");
     screen_=glGetUniformLocation(program_,"display");
+    ember_=glGetUniformLocation(program_,"ember");
+    projection_=glGetUniformLocation(program_,"projection");
     GLfloat quad[]={-1,-1,1,-1,-1,1,1,1};
     glGenBuffers(1,&quad_);glBindBuffer(GL_ARRAY_BUFFER,quad_);
     glBufferData(GL_ARRAY_BUFFER,sizeof quad,quad,GL_STATIC_DRAW);glBindBuffer(GL_ARRAY_BUFFER,0);
@@ -97,6 +125,8 @@ bool GroundGL::draw(const Chase& c,const atlas::Backdrop& f,int w,int h,bool com
         loaded_=f.serial;
     }
     glUniform1i(road_,0);
+    glUniform1i(ember_,c.ember?1:0);
+    glUniform2f(projection_,c.density(),c.density()/c.mag());
     glUniform4f(camera_,c.ox,c.oy,c.fx,c.fy);
     glUniform4f(view_,c.mid(),c.horizon(),c.base(),c.focal());
     glUniform4f(screen_,cols,540.f,compact?4.f/3.f:1.f,compact?8.f:0.f);

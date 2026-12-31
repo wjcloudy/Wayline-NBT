@@ -17,10 +17,7 @@ ReadingPlan ReadingPlan::visible(const State& t){
         case Vehicle:r.panels|=Voltages;break;
         case Battery:r.panels|=Cluster;r.feeds|=Interior;break;
         case Charge:r.feeds|=Interior;break;
-        case Drive:
-            if(t.driveMap()||t.panorama())r.panels|=Cells;
-            if(t.driveView()==Cockpit::Economy&&!t.driveMap())r.panels|=Voltages;
-            break;
+        case Drive:break;
         case Overview:case Journey:case Plan:case Options:case Cabin:case Efficiency:break;
         default:r.panels|=Cluster|Cells;break;
         }
@@ -58,38 +55,11 @@ ReadingPlan ReadingPlan::visible(const State& t){
         if(t.tripView)break;
         if(!t.fullDrive()){r.panels|=Cluster|Cells|Wheels|Voltages;break;}
         if(r.rate==2)r.panels|=SpeedDial;
-        const int v=t.driveView();
-        if(t.driveMap()){
-            r.feeds|=Location;
-            if(v==Cockpit::Orbital||v==Cockpit::Wheels||v==Cockpit::Road)r.panels|=Wheels;
-            else if(v==Cockpit::Vector||v==Cockpit::Forces||v==Cockpit::Balance)r.feeds|=Acceleration;
-            else if(v==Cockpit::Pulse)r.panels|=Rotation|Windings;
-            else if(v==Cockpit::Matrix)r.panels|=Cells|Windings|Electronics;
-            else if(v==Cockpit::Pack)r.panels|=Cells|Voltages;
-            else r.panels|=Cluster;
-            break;
-        }
-        switch(v){
-        case Cockpit::Road:case Cockpit::Forces:case Cockpit::Scope:
-            r.panels|=Cluster;
-            r.feeds|=Pedal|Brake;
-            if(t.kph()==0)r.panels|=Doors|Cells;
-            if(v==Cockpit::Forces)r.feeds|=Acceleration;
-            if(v==Cockpit::Road)r.panels|=Wheels;
-            break;
-        case Cockpit::Pack:r.panels|=Cluster|Cells|Voltages|Condition;break;
-        case Cockpit::Wheels:r.panels|=Cluster|Wheels|Cells;break;
-        case Cockpit::Twin:r.panels|=Cluster|Cells|Voltages;break;
-        case Cockpit::Balance:case Cockpit::Horizon:
-            r.panels|=Cluster|Wheels;r.feeds|=Acceleration;break;
-        case Cockpit::Orbital:r.panels|=Cluster|Rotation|Windings|Wheels;r.feeds|=Acceleration;break;
-        case Cockpit::Vector:r.panels|=Cluster|Wheels|Rotation;r.feeds|=AllInputs;break;
-        case Cockpit::Pulse:r.panels|=Rotation|Windings|Electronics|Cells;r.feeds|=Pedal|Brake;break;
-        case Cockpit::Matrix:r.panels|=Windings|Electronics|Wheels|Cells|Condition;break;
-        case Cockpit::Flow:r.panels|=Cluster|Cells;r.feeds|=Brake;break;
-        case Cockpit::Quiet:r.panels|=Cluster;break;
-        default:r.panels|=Cluster|Cells;break;
-        }
+        // Road and Panorama share the same instrument data. The map adds
+        // position and only shows the range in its split-screen footer.
+        r.panels|=Rotation|Windings|Electronics|Wheels|Cells;
+        if(t.driveMap())r.feeds|=Location;
+        if(!t.driveMap()||t.compact())r.panels|=Cluster;
         break;
     }
     default:break;

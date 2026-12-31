@@ -1,0 +1,310 @@
+/* Handset WebView only. The projected display uses Android Auto templates and a separate surface. */
+html.night {
+ --base:#020b19;--surface:#0a1d36;--panel:#0a1b32;--control:#112c48;--ink:#f6fbff;
+ --sub:#abc4dd;--edge:#305072;--soft:#0e2847;--sky:#061529;
+ --accent:#75e2ff;--blue:#85d7ff;--green:#6effde;--onBlue:#03172d;
+ --phoneGlass:linear-gradient(114deg,#c3e8ff14,transparent 35%,#1e568b0a 73%,#77bfff0f),
+    radial-gradient(85% 55% at 22% -3%,#8ecfff42,transparent),linear-gradient(180deg,#2466a355,#08274e50 45%,#03162c85 74%,#0360a934);
+ --shine:inset 0 1px 0 #c6efff65,inset 0 -1px 0 #509ada3d,0 6px 14px #000b1d40;
+ --wash:radial-gradient(105% 410px at 106% 23%,#0a40738c,transparent 85%),
+    radial-gradient(114% 460px at -20% 62%,#0d39649c,transparent 88%),linear-gradient(170deg,#010917,#03162c 46%,#020b19);
+}
+.night body,.night #overlay.landing,.night .landing article,.night dialog#preferences {background:var(--base);color:var(--ink)}
+.night body {font-family:Wayline,Roboto,system-ui,sans-serif;letter-spacing:0}
+.night article,.night #modalHead,.night .startDock,.night .prefBar,.night #reviewBody .startDock {background:var(--base);color:var(--ink)}
+.night #modalHead,.night .prefBar {border-bottom:1px solid var(--edge)}
+.night #overlay.landing article {
+ --gutter:clamp(15px,5.3vw,26px);padding:0 var(--gutter) max(22px,env(safe-area-inset-bottom));
+ background:var(--wash);isolation:isolate
+}
+.night #overlay.landing #modalHead {background:transparent;padding:10px var(--gutter) 4px;border:none;gap:5px}
+.night #overlay.landing #modalHead h2 {font-size:22px;gap:8px;letter-spacing:-.5px;margin-right:auto;font-weight:600}
+#overlay.landing #modalHead h2 svg,.word svg {width:35px;height:20px}
+.night #overlay #settingsButton,.night #overlay.landing #close {
+ border:0;background:none;min-height:44px;color:#edf9ff;font-weight:500;padding:0 8px;gap:6px;font-size:15px;
+}
+.night #overlay.landing #close {padding-right:0}
+#overlay.landing #modalHead #close svg {width:15px;fill:currentColor;stroke-width:1}
+.night #overlay #settingsButton svg {color:#ddf4ff}
+.night #overlay.landing #settingsButton svg {width:21px}
+#sheet .garage {
+ margin:0 calc(-1 * var(--gutter,21px));position:relative;display:flex;align-items:center;
+ min-height:clamp(170px,49vw,264px);isolation:isolate;padding:8px var(--gutter,21px) 13px 0;justify-content:flex-end;
+}
+#sheet .garage::before,#sheet .garage::after {position:absolute;content:"";inset:-60px 0 -70px;z-index:-2;pointer-events:none}
+#sheet .garage::before {
+ bottom:5px;
+ background:linear-gradient(#020b19a1 2%,transparent 41%,transparent 63%,#0a254a00 68%,#03132a8c 86%,#04152b),
+            url(wayline-night.png) 25% 36% / cover no-repeat;
+ -webkit-mask-image:linear-gradient(#000 64%,transparent 100%);
+ mask-image:linear-gradient(#000 64%,transparent 100%);
+}
+#sheet .garage::after {
+ background:radial-gradient(50% 43% at 90% 43%,#00091be0 8%,#011126b5 44%,transparent 63%);
+}
+#sheet .vehicleName {position:absolute;top:6%;left:var(--gutter,21px);display:flex;align-items:center;gap:11px}
+#sheet .vehicleName b {font-size:18px;font-weight:500;letter-spacing:.2px}
+#sheet #carFeed {display:flex;color:#bdd3e7;font-size:13px;gap:6px;align-items:center;font-weight:500}
+#sheet #carFeed::before {content:"";width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.9}
+#sheet #carFeed.live {color:var(--green)}
+#sheet #carFeed.live::before {box-shadow:0 0 7px 1px #1cf0bf70}
+#sheet .vehicleArt {position:absolute;left:-1.5%;bottom:11%;width:63.5%;pointer-events:none}
+#sheet .vehicleArt img {display:block;width:100%;height:auto;position:relative}
+#sheet .vehicleArt::before {content:"";position:absolute;inset:0;
+ background:radial-gradient(ellipse 13% 4.5% at 50% 95%,#000 5%,#000b 45%,transparent 97%),
+    radial-gradient(ellipse 11% 4% at 84.5% 83%,#000 5%,#000c 46%,transparent 99%),
+    radial-gradient(ellipse 12% 4% at 19% 89%,#000 5%,#000c 38%,transparent 98%),
+    radial-gradient(ellipse 43% 10.5% at 43% 86%,#000 26%,#000c 65%,transparent 99%),
+    radial-gradient(ellipse 37% 10% at 57% 80%,#000 26%,#000d 64%,transparent 99%)
+}
+#sheet #carReading {position:relative;width:32%;text-shadow:0 2px 9px #00111f;line-height:1.42}
+#sheet #pairHelp {color:#ebf8ff;font-size:clamp(14px,3.8vw,18px);text-wrap:pretty}
+#sheet #carStats {--energy:#70eaff;font-variant-numeric:tabular-nums}
+#sheet #carStats[data-level=reserve] {--energy:#ffad62}
+#sheet #carStats[data-level=low] {--energy:#ff7374}
+#sheet #carRange {display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 5px;margin-bottom:9px;line-height:1}
+#sheet #carRange small {display:block;width:100%;color:#b0d4ee;font-size:14px;font-weight:500}
+#sheet #rangeNumber {font-size:clamp(38px,12vw,68px);letter-spacing:-.05em;font-weight:400}
+#sheet #rangeUnit {color:#c0dbf5;font-size:clamp(15px,4vw,21px)}
+#sheet #rangeNumber.long {font-size:clamp(30px,9.2vw,51px)}
+#sheet #carCharge,#sheet #airReading {display:flex;align-items:center;gap:7px}
+#sheet #carCharge {font-size:clamp(18px,5.1vw,25px);color:#fff}
+#sheet #carCharge svg {color:var(--energy)}
+#sheet .levelTrack {height:4px;margin:6px 0 12px;width:100%;background:#86c3fb42}
+#sheet #levelFill {display:block;height:100%;background:var(--energy);box-shadow:0 0 10px #00bfff61}
+#sheet [data-level=normal] #levelFill {background:linear-gradient(90deg,#2384ff,var(--energy))}
+#sheet #airReading {font-size:clamp(14px,4vw,18px);color:#e9f6ff}
+#sheet #airReading svg {color:#8fe9ff}
+#sheet .quickLinks {display:grid;grid-template-columns:1fr 1.16fr;gap:10px;margin:0;position:relative}
+#sheet .quickLinks button,.night #sheet #homeMap,.night #sheet #find .row {
+ display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--ink);
+ border:1px solid #5aa4dc59;border-top-color:#a3dfff61;border-radius:15px;
+ background:var(--phoneGlass);box-shadow:var(--shine);position:relative
+}
+#sheet .quickLinks button {min-height:78px;padding:11px 11px 11px 14px;text-align:left;font-weight:400}
+#sheet .quickLinks button span {margin-right:auto;min-width:0}
+#sheet .quickLinks button b {display:block;font-size:17px;font-weight:600;line-height:1.35}
+#sheet .quickLinks small {display:block;color:#b3d5ef;font-size:13px;line-height:1.35;margin-top:3px}
+#sheet .quickLinks svg,#sheet #homeMap svg {color:var(--accent);stroke-width:1.6;filter:drop-shadow(0 0 8px #00baff45)}
+#sheet .quickLinks button>svg:last-child,#sheet #homeMap>svg:last-child {color:#b0e5ff}
+#sheet .quickLinks button::after {
+ content:"";position:absolute;bottom:-1px;right:12%;height:1px;width:40%;
+ background:linear-gradient(90deg,transparent,#6cceff7d,transparent)
+}
+#sheet .quickLinks button::before,#sheet .appChoices [aria-pressed=true]::before {
+ content:"";position:absolute;top:-1px;left:12%;height:1px;width:56%;
+ background:linear-gradient(90deg,transparent,#adf1ffb5,transparent)
+}
+#sheet #pairNote {font-size:14px;line-height:1.4;color:#c8def2;display:flex;gap:9px;text-wrap:pretty;margin:12px 0 0}
+#sheet:has(#places:not(:empty)) #pairNote,#sheet:has(#pairNote:not([hidden])) #places:empty~.navigatorPanel .tripLink {display:none}
+#sheet .planHeading {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:26px 0 12px}
+#sheet .planHeading h1 {text-shadow:0 1px 16px #569eff3d;font-size:clamp(23px,6.2vw,29px);font-weight:500;letter-spacing:-.6px;margin:0}
+#sheet .planHeading span {display:flex;align-items:center;gap:6px;color:var(--sub);font-size:13px}
+#sheet .planHeading span svg {color:var(--accent)}
+.night #overlay.landing #find,.night #overlay.landing #places.picked {background:none}
+.night #sheet #find .row {gap:4px;padding:6px 6px 6px 16px;min-height:59px;
+ background:linear-gradient(94deg,#05162cb3,#0c2e4d9e),linear-gradient(#1e579955,#07193866);
+ border-color:#5592bf87;box-shadow:inset 0 1px 0 #c0ebff1f,0 5px 20px #01050a30}
+.night #sheet #find .row:focus-within {border-color:var(--accent)}
+.night #sheet #find .row>svg {width:21px;color:var(--accent);stroke-width:1.8}
+.night #sheet #find input#query {background:none;padding-inline:7px;margin:0;min-width:0;color:var(--ink);height:44px;outline:none}
+.night #sheet #find input#query::placeholder {color:#cbdeef;opacity:1}
+.night #sheet #find button {border-radius:11px;width:44px;height:44px;flex-shrink:0}
+.night #sheet #find #voicePlace {background:none;color:#bdeaff}
+.night #sheet #find [aria-label="Find destination"],.night #sheet .primary,.night .primary {
+ background:linear-gradient(158deg,#9ef1ff,#49c8ff 55%,#228bdf);border:0;
+ color:var(--onBlue);font-weight:650;box-shadow:inset 0 1px 0 #fffc,inset 0 -1px 0 #87e7ff80,0 0 18px #018eff26
+}
+.night #sheet .primary,.night #sheet .secondary {border-radius:13px}
+.night #sheet #homeMap {min-height:55px;font-size:16px;padding:0 15px;gap:11px;
+ background:linear-gradient(120deg,#12639335,#10508c0d);margin:10px 0 0;
+ box-shadow:inset 0 1px 0 #c1e6ff0a;border-color:#5b95c650}
+.night #sheet #homeMap span {margin-right:auto;text-align:left}
+.night #sheet #homeMap small {color:#bae4ff;font-size:14px;font-weight:400}
+.night #sheet #homeMap>svg:first-child {color:var(--green)}
+#sheet .phonePanel,.night #sheet form#start {display:block;border:0;background:none;box-shadow:none;padding:0;margin:0;border-radius:0}
+#sheet:has(#places:not(:empty)) .garage,#sheet:has(#places.choosing) .quickLinks,
+#sheet:has(#places.picked) .planHeading,#sheet:has(#places.picked) .quickLinks,
+#sheet #places.choosing~:is(.phonePanel,#start) {display:none}
+#sheet:has(#places:not(:empty)) .planHeading {margin-top:14px}
+#sheet:has(#places:not(:empty)) .quickLinks {margin-top:10px}
+#sheet #navSettings {margin:17px 0 0;display:flex;gap:11px;text-align:left;min-height:74px;
+ width:100%;border-top:1px solid #65bbff40;padding:12px 3px 12px 0;color:var(--ink);justify-content:space-between}
+#sheet #navSettings svg,#sheet .tripOptions summary svg {color:var(--accent);stroke-width:1.6}
+#sheet #navSettings span {font-size:14px;color:var(--sub);font-weight:400;margin-right:auto}
+#sheet #phoneNavigator {display:block;font-weight:500;font-size:18px;margin-top:2px;color:#fff}
+#sheet #navSettings small {font-size:15px;font-weight:500;color:var(--accent)}
+#sheet .tripLink {display:flex;gap:11px;align-items:center;font-size:15px;font-weight:400;line-height:1.5;
+ color:#bdd4ea;padding:16px 0;border-top:1px solid #65bbff40}
+#sheet .tripLink svg {color:var(--accent);flex:none;stroke-width:1.6}
+#sheet .tripLink #transferHint {text-wrap:pretty}
+#sheet #start summary span {margin-right:auto;margin-left:12px}
+#sheet #start details.tripOptions {border-bottom:0;border-top:1px solid #65bbff40}
+#sheet #start details.tripOptions summary {display:flex;align-items:center;justify-content:space-between;
+ font-weight:500;font-size:16px;list-style:none;min-height:54px;cursor:pointer}
+#sheet .tripOptions summary::after {display:none}
+#sheet .tripOptions summary::-webkit-details-marker {display:none}
+#sheet .tripOptions summary svg {color:var(--accent)}
+#sheet .tripOptions[open] summary svg {transform:rotate(180deg)}
+.night #sheet .startDock {background:var(--base);box-shadow:0 -8px 20px #06101c36;border-top:1px solid var(--edge)}
+.night #sheet .planDock {margin-top:14px}
+.night #overlay.landing #sheet .planDock {background:linear-gradient(#04132610,#041326 28%);box-shadow:none;margin-top:5px}
+.night #sheet:has(.tripOptions[open]) .planDock {background:var(--base)}
+#sheet .planDock:has(#startNav[hidden]):has(#startError:empty) {display:none}
+#sheet .planDock [hidden] {display:none!important}
+.night #sheet .destinationCard,.night #sheet .match,.night #sheet .reviewHero {background:var(--phoneGlass);border-color:#345877}
+.night #overlay :is(input,select,button,summary):focus-visible {outline:2px solid #97deff;outline-offset:2px}
+.night #overlay button:active:not(:disabled) {filter:brightness(1.25);opacity:.95}
+@media(max-width:450px){
+ #sheet .quickLinks button>svg:last-child {display:none}
+}
+@media(max-width:395px){
+ #sheet .quickLinks button {gap:9px;padding-inline:10px;min-height:68px}
+ #sheet .quickLinks button b {font-size:16px}
+ #sheet .quickLinks {gap:8px}
+ .night #overlay #settingsButton span {display:none}
+ .night #overlay #settingsButton {min-width:44px}
+}
+@media(max-width:355px){
+ #sheet .quickLinks button {padding-inline:8px;gap:6px}
+ #sheet .quickLinks button b {font-size:15px}
+ #sheet .quickLinks button>svg:first-child {width:21px}
+ #sheet .quickLinks small {font-size:12px}
+ .night #sheet #find .row>svg {display:none}
+ .night #overlay #find #query {font-size:15px}
+ #sheet .planHeading {margin-top:18px}
+ #sheet .planHeading span {font-size:12px}
+ #sheet .phonePanel p,#sheet .tripLink {font-size:14px}
+}
+@media(max-height:500px){
+ #sheet .planDock {position:static}
+ #sheet .garage {display:none}
+ #sheet .quickLinks {margin-top:6px}
+ #sheet .planHeading {margin:10px 0 5px}
+}
+#overlay:not(.landing) #sheet .garage {display:none}
+
+/* Phone settings. Reuse the horizon and glass edges, with a solid layer behind small type. */
+.night #overlay #preferences {
+ --inset:clamp(15px,4.9vw,24px);padding-inline:var(--inset);
+ background:linear-gradient(#04142855,#071c38d6 200px,var(--base) 520px),url(wayline-night.png) 38% top/auto 280px no-repeat,
+            var(--wash)
+}
+.night #preferences .prefBar {background:linear-gradient(#020c1bf2,#061a32e6);color:var(--ink);border:0;gap:8px;
+ margin:0 calc(-1 * var(--inset)) 14px;padding:8px calc(var(--inset) - 8px);min-height:66px;box-shadow:0 1px #7bbfea38;
+ -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.night #preferences h2 {font-size:21px;letter-spacing:-.35px;font-weight:500}
+.night .prefBar #prefSave {font-weight:600;min-width:72px;height:44px;color:var(--accent);font-size:16px}
+.night #prefBack {color:#b3ecff}
+.night #prefIndex p,.night #phoneNavPrefs>p {font-size:15px;line-height:1.44;font-weight:400;margin:0 0 18px;text-wrap:pretty;color:#bdd5ea}
+.night #prefIndex button {background:linear-gradient(115deg,#397fb92f,transparent 42%),linear-gradient(180deg,#0f2e4dc2,#081b32d1);
+ gap:14px;padding:15px 14px;min-height:76px;border:1px solid #578abd47;border-bottom:none}
+.night #prefIndex button:first-of-type {box-shadow:inset 0 1px #a8e5ff59}
+.night #prefIndex button:last-of-type {border-bottom:1px solid #549dde52;margin-bottom:4px}
+.night #prefIndex i,.night #prefIndex button>svg {width:28px;height:28px;border-radius:0;color:var(--accent);background:none}
+.night #prefIndex i svg {width:24px;height:24px;stroke-width:1.6}
+.night #prefIndex button>svg {width:16px;height:16px;color:#a4cff3}
+.night #prefIndex b {font-size:17px;font-weight:500}
+.night #prefIndex small {font-size:14px;font-weight:400;margin-top:2px;line-height:1.4;color:#b0cae4}
+.night #prefForm .prefPage {background:none;padding:0;box-shadow:none;border-radius:0}
+#sheet .appChoices {display:grid;gap:14px;margin:24px 0}
+#sheet .appChoices button {position:relative;display:flex;align-items:flex-start;gap:14px;justify-content:space-between;
+ text-align:left;border-radius:16px;border:1px solid #5798be54;background:linear-gradient(134deg,#133355be,#061c35b8);
+ padding:20px 16px;font-size:18px;color:var(--ink)}
+#sheet .appChoices button svg {color:#88c1ea;stroke-width:1.75}
+#sheet .appChoices button>svg:last-child {visibility:hidden;margin-top:3px}
+#sheet .appChoices b {display:block;font-size:19px;font-weight:600}
+#sheet .appChoices small {display:block;line-height:1.45;margin-top:6px;color:#b5cee6;font-size:15px;font-weight:400}
+#sheet .appChoices [aria-pressed=true] {border-color:#70dfffab;background:var(--phoneGlass);
+ box-shadow:var(--shine),inset 0 0 35px #008aff1a,0 8px 18px #0063c624}
+#sheet .appChoices button[aria-pressed=true]>svg:last-child,#sheet .appChoices [aria-pressed=true] svg {visibility:visible;color:var(--accent)}
+#sheet .appChoices [aria-pressed=true] small {color:#e4f4ff}
+.night #overlay :is(input:not([type=checkbox],[type=radio],[type=range],[type=hidden],#query),select) {
+ background:linear-gradient(135deg,#040f20d1,#061a30cd);border:1px solid #528dc87d;
+ box-shadow:0 1px #68bcff26,inset 0 2px 4px #0002;border-radius:12px;color:#f5fcff;
+ font-size:16px;line-height:1.4;font-weight:400;min-height:49px
+}
+.night #overlay select option {background:var(--sky)}
+.night #overlay input::placeholder {color:#a3b6cb;opacity:1}
+.night #prefForm label {font-size:15px;font-weight:500;margin:16px 0 6px}
+.night #prefForm label:first-child {margin-top:5px}
+.night #prefForm .optRow,.night #start .optRow {min-height:44px;font-size:16px;cursor:pointer;line-height:1.4}
+.night #prefForm .optRow {flex-direction:row-reverse;justify-content:space-between;margin:14px 0 0;gap:12px}
+.night #prefForm .optRow input[type=checkbox],.night #start .optRow input[type=checkbox] {
+ display:block;appearance:none;width:40px;height:23px;margin:0;flex:0 0 40px;cursor:pointer;
+ padding:0;background:linear-gradient(#10243d,#1d3b5d);border:1px solid #668bb381;border-radius:14px;
+ box-shadow:inset 0 2px 5px #010c1c8c;position:relative
+}
+.night #overlay .optRow input[type=checkbox]::after {
+ content:"";position:absolute;left:3px;top:2px;width:17px;height:17px;
+ background:linear-gradient(154deg,#d6e8f4,#9bb2c7);border-radius:50%;box-shadow:0 1px 4px #00122dad;
+ transition:transform .14s
+}
+.night #overlay :is(#prefForm,#start) .optRow input[type=checkbox]:checked {
+ background:linear-gradient(160deg,#008aff,#009cc6);border-color:#7ae7ff;
+ box-shadow:inset 0 1px 2px #93f9ff73,0 1px 9px #00bfff34
+}
+.night #overlay .optRow input[type=checkbox]:checked::after {transform:translateX(15px);background:linear-gradient(#fff,#d4f4ff)}
+.night #overlay .optRow input[type=checkbox]:disabled {opacity:.46}
+.night #prefForm :is(p,.sub,.note,small:not(.appChoices small)) {line-height:1.48}
+.night #prefForm :is(.note,small:not(.appChoices small)) {font-size:14px;font-weight:400;color:#b2cae1}
+.night #prefForm :is(.note,.trimCard,#tomStatus,.tiltControl),.night #overlay :is(.quickPrefs,.crossInfo,.secondary,.packPower) {
+ background:var(--phoneGlass);border:1px solid #67a6e239;border-radius:14px;box-shadow:var(--shine)
+}
+.night #prefForm #trimPrefs .trimForecast {margin:2px 0 22px;background:var(--phoneGlass);border:1px solid #65bfff52;box-shadow:var(--shine)}
+.night #prefForm .networkPicks {gap:8px}
+.night #prefForm .networkPicks label {margin:0;font-size:14px;border:1px solid #5ea8e051;background:#061931a8}
+.night #prefForm .networkPicks label:has(input:checked) {border-color:#6edaffba;background:var(--phoneGlass);box-shadow:var(--shine)}
+.night #overlay .networkPicks input {accent-color:#55d8ff}
+@media(max-width:370px){
+ .night #prefIndex button {padding-inline:9px;gap:9px}
+ .night #preferences h2 {font-size:19px}
+ #sheet .appChoices button {padding:17px 12px;gap:11px}
+ .night #prefForm .networkPicks label {font-size:13px;gap:4px}
+}
+@media(prefers-reduced-motion:reduce){
+ .night #overlay .optRow input[type=checkbox]::after {transition:none}
+}
+
+/* Active guidance, route review, chargers and demo share the handset palette.
+   Preserve the amber states on low reserve and other trip warnings. */
+.night .onTrip {
+ --glass:linear-gradient(155deg,#14395dea,#031327f2 74%,#09539ad6);
+ --paper:#031225;--shadow:0 6px 21px #0007,inset 0 1px 0 #a1d8ff66,inset 0 0 0 1px #5eb8ff4d;
+}
+.night .onTrip #directions {
+ background:radial-gradient(ellipse at 2% 4%,#359ed24d,transparent 55%),linear-gradient(165deg,#123259fa,#082044f7 60%,#06518cf5);
+ border-radius:17px;box-shadow:var(--shadow)
+}
+.night .onTrip #directions .turnIcon {filter:drop-shadow(0 0 9px #00ceff7a)}
+.night .onTrip #directions.seeking {background:linear-gradient(158deg,#16446a,#0d253e)}
+.night .onTrip #afterTurn {background:#031120ab;color:#cff1ff}
+.night .onTrip #afterTurn .laneGroup span {color:#95b9cf}
+.night .onTrip #afterTurn .selectedLane {background:#86ecff;color:#041c2f}
+.night .onTrip #map :is(#traffic,#telemetry,#focus) {background:var(--glass);box-shadow:var(--shadow)}
+.night .onTrip #viewMode {background:linear-gradient(155deg,#9ff3ff,#57b7ff);box-shadow:0 1px 12px #001c40a3}
+.night .onTrip main>section {background:linear-gradient(178deg,#123354,#071c35 31%,var(--paper) 98%);
+ border-radius:20px 20px 0 0;box-shadow:0 -5px 20px #02091557,inset 0 1px #78c7ff83}
+.night .onTrip #prediction:not(.warn,.bad) {
+ background:var(--phoneGlass);box-shadow:var(--shine);border:1px solid #4793ce44}
+.night .onTrip #economy b,.night .onTrip #trend small,.night .onTrip #economy small {color:#b8ddfc}
+.night .onTrip footer {border-color:#65b1ed2b}
+.night .onTrip #go[data-toggle=true],.night .onTrip #openCarFeed {background:var(--phoneGlass);color:#b6e7ff;box-shadow:var(--shine)}
+.night #overlay:not(.landing) article,.night #cardEditor,.night #historyDialog,.night #chargerMap {
+ background:radial-gradient(ellipse at 86% -4%,#0d365c,transparent 48%),linear-gradient(180deg,#06182c,var(--base));
+ box-shadow:0 -5px 30px #0005,inset 0 1px 0 #b4e6ff77
+}
+.night #overlay:not(.landing) #modalHead {background:#06162df5;border-color:#75d2ff36;box-shadow:0 9px 16px #07173321}
+.night #overlay:not(.landing) #modalHead h2 {font-weight:550;letter-spacing:-.4px}
+.night #overlay:not(.landing) #close,.night #sheet .recalcControl button,.night #sheet .note:not(.amber,.warn,.bad),
+.night #sheet .airPace button[aria-pressed=false] {background:var(--phoneGlass);box-shadow:var(--shine);color:var(--ink)}
+.night #overlay:not(.landing) #close {color:#cff3ff;min-width:44px;min-height:44px}
+.night #sheet .siteTabs,.night dialog .siteTabs {border:1px solid #2c5d8c8c;background:#010d1d91}
+.night #sheet .siteTabs button[aria-pressed=true],.night dialog .siteTabs [aria-pressed=true],.night .airPace button[aria-pressed=true] {
+ background:linear-gradient(162deg,#276296,#113766 52%,#0b5395);color:#f2fcff;
+ box-shadow:inset 0 1px #b9f0ff88,inset 0 -2px #5ad8ffb8,inset 0 0 0 1px #74bddd92
+}
+.night #reviewBody .startDock {background:#06152a;box-shadow:0 16px 0 #06152a}
+.night #sheet :is(.match,.destinationCard,.reviewHero) {box-shadow:var(--shine)}
+.night #atlasSearch {background:#020d1cc7;box-shadow:0 1px #3a7096}
+.night #atlasInfo:not(:empty) {background:linear-gradient(173deg,#0e365a,#041325 80%);box-shadow:0 -2px 16px #0003,inset 0 1px #66c9ff6b}

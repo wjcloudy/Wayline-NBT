@@ -22,7 +22,7 @@ void pane(int x,int y,int w,int h,int radius,unsigned tint,int shape,double stre
         const int start=int(inset);
         const double above=sat((.42-v)*2.38);
         const double pool=beam((v-.98)*4.2);
-        unsigned wash=mix(0x04152c,tint,.22+.55*above+.31*pool);
+        unsigned wash=mix(skin(0x04152c),tint,.22+.55*above+.31*pool);
         const double alpha=strength*transmission;
         for(int i=start;i<w-start;++i){
             const double u=(i+.5)*iw;
@@ -34,12 +34,12 @@ void pane(int x,int y,int w,int h,int radius,unsigned tint,int shape,double stre
             const double reflection=above*(.12+.22*film)+sweep*(shape==0||shape==3?.07:.12);
             const double bluePool=pool*(.13+.36*beam((u-.72)*2.27));
             unsigned c=mix(wash,tint,bluePool+.19*film);
-            c=mix(c,0xc6f4ff,reflection);
+            c=mix(c,skin(0xc6f4ff),reflection);
             if(cut){
                 // Crisp opposing facets, with a darker centre table.
                 const double s=std::min(u,1.-u)*w;
                 if(s<r*1.73&&s<fabs(v-.52)*h+3)
-                    c=mix(c,v<.5?light:0x021325,.18);
+                    c=mix(c,v<.5?light:skin(0x021325),.18);
             }
             double a=alpha;
             if(rim<3.6){
@@ -58,21 +58,21 @@ void pane(int x,int y,int w,int h,int radius,unsigned tint,int shape,double stre
 void key(int x,int y,int w,int h,bool lit=true){
     int style=markerFinish;
     int r=style==3?std::min(11,h/4+1):style==1?h/2:style==2?std::min(13,h/3):std::min(15,h/4+1);
-    if(lit&&style!=3)halo(x+w/2,y+h*3/4,w*3/5,h*2/3,0x1476e6,62);
-    pane(x,y,w,h,r,style==0?0x1180ee:style==1?0x35cfff:style==3?0x1384e0:0x38a4ff,
+    if(lit&&style!=3)halo(x+w/2,y+h*3/4,w*3/5,h*2/3,skin(0x1476e6),62);
+    pane(x,y,w,h,r,style==0?skin(0x1180ee):style==1?skin(0x35cfff):style==3?skin(0x1384e0):skin(0x38a4ff),
          style,style==3?(lit?.82:.62):lit?.97:.62,!lit);
 }
 }
 void focusBand(int x,int y,int w,int h,bool edit=false){
     if(w<5||h<5)return;
     const int mode=focusFinish;
-    const unsigned ice=edit?0x91ffe1:0x8ae8ff;
-    const unsigned light=edit?0x00d49a:mode==0?0x168dff:mode==1?0x28bcff:0x2284ff;
+    const unsigned ice=edit?0x91ffe1:skin(0x8ae8ff);
+    const unsigned light=edit?0x00d49a:mode==0?skin(0x168dff):mode==1?skin(0x28bcff):skin(0x2284ff);
     if(mode==3){
         // Clear. A thin polished rim around dark glass. Concentrate the
         // blue reflection at the focus edge and keep the centre clear.
         halo(x+18,y+h/2,std::min(103,w/2),h*4/5,light,64);
-        optic::pane(x,y,w,h,std::min(16,h/3),edit?light:0x0980de,3,.84);
+        optic::pane(x,y,w,h,std::min(16,h/3),edit?light:skin(0x0980de),3,.84);
         halo(x+8,y+h/2,16,h/2,light,115);
         screen.stroke(x+6,y+13,x+6,y+h-13,2.6,ice);
         screen.stroke(x+6,y+16,x+6,y+h-16,1.1,white,180);

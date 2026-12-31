@@ -17,14 +17,42 @@ import static dev.wayline.Road.*;
 final class AutoPack {
     private static SharedPreferences prefs(Context c){return c.getSharedPreferences("offline-v1",Context.MODE_PRIVATE);}
     static String revision(Context c,String name){return prefs(c).getString(name,"");}
-    static String status(Context c){
-        int date=prefs(c).getInt("uk.wlv-date",0);
-        return (date==0?"UK overview · detailed M40":"UK map · "+date)+" · GB postcodes";
+    static MapRegion region(Context c){
+        MapRegion r=MapRegion.code(prefs(c).getString("region","UK"));
+        return r!=null?r:MapRegion.UK;
     }
-    static synchronized void install(Context c,NbtPack pack)throws Exception{
+    static int date(Context c){return prefs(c).getInt("uk.wlv-date",0);}
+    static String status(Context c){
+        int day=date(c);
+        MapRegion r=region(c);
+        return day==0?"UK overview · detailed M40 · GB postcodes":
+            r.name+" · "+MapRegion.date(day)+(prefs(c).getInt("release",0)>0?
+                " · r"+prefs(c).getInt("release",0):"")+" · "+r.traffic();
+    }
+    static boolean matches(Context c,MapCatalogue.Edition e){
+        if(region(c)!=e.area||date(c)!=e.date||!prefs(c).getString("source-hash","").equals(e.zip.sha))return false;
+        for(java.util.Map.Entry<String,Long> expected:e.files(false).entrySet()){
+            String key=revision(c,expected.getKey());
+            if(key.isEmpty()||new File(c.getFilesDir(),key).length()!=expected.getValue())return false;
+        }
+        return true;
+    }
+    static void install(Context c,NbtPack pack)throws Exception{install(c,pack,null);}
+    static synchronized void install(Context c,NbtPack pack,MapCatalogue.Edition edition)throws Exception{
         File root=c.getFilesDir();
         List<File> staging=new ArrayList<>(),old=new ArrayList<>();
         SharedPreferences.Editor edit=prefs(c).edit();
+        MapRegion region=pack.region();
+        if(region!=region(c)){
+            if(pack.find("uk.wlv")==null||pack.find("uk.wlc")==null)
+                throw new IOException("Change regions with a complete map ZIP");
+            String previous=revision(c,"gb.wlx");
+            if(previous.matches("auto-[a-f0-9-]{36}-gb[.]wlx"))old.add(new File(root,previous));
+            edit.remove("gb.wlx").remove("gb.wlx-date");
+        }
+        edit.putString("region",region.code);
+        if(edition==null)edit.remove("source-hash").remove("release");
+        else edit.putString("source-hash",edition.zip.sha).putInt("release",edition.revision);
         long needed=16*1024*1024;
         for(NbtPack.Part p:pack.files){
             if("uk.wlg".equals(p.name))throw new IOException("iDrive routing only");
@@ -50,7 +78,7 @@ final class AutoPack {
                 edit.putString(part.name,key).putInt(part.name+"-date",part.date);
             }
             if(!edit.commit())throw new IOException("Storage unavailable");
-            committed=true;
+            committed=true;MapRegion.installed=region;
         }finally{
             for(File f:committed?old:staging)if(f.exists()&&!f.delete())f.deleteOnExit();
         }
@@ -61,6 +89,7 @@ final class AutoPack {
         private final FileInputStream input;
         private final FileChannel channel;
         Reader(Context c,String name)throws IOException{
+            if(name.equals("gb.wlx")&&region(c)!=MapRegion.UK)throw new IOException("GB postcode index inactive");
             String version=revision(c,name);
             if(version.isEmpty()){
                 fd=c.getAssets().openFd("offline/"+name);
@@ -117,19 +146,20 @@ final class AutoPack {
         }
         return null;
     }
-    // The UK gazetteer includes AC-only, Tesla and access-restricted sites.
+    // The offline gazetteer includes AC-only, Tesla and access-restricted sites.
     // Only positive CCS records with no access warning enter route planning.
     static List<Stop> publicCcs(Reader r)throws IOException{
         ArrayList<Stop> out=new ArrayList<>();
         byte[] h=r.read(0,20);int count=word(h,12);
-        if(!ascii(h,0,8).equals("WLPOI001")||count<1||count>60000||r.size>20+56L*count)throw new IOException();
+        MapRegion rgn=MapRegion.identify(ascii(h,0,8),'C');
+        if(rgn==null||count<1||count>60000||r.size>20+56L*count)throw new IOException();
         byte[] a=r.read(20,(int)r.size-20);
         if(check(a)!=word(h,16))throw new IOException();
         int i=0;
         for(int n=0;n<count;n++){
             if(i+12>a.length)throw new IOException();
             int x=word(a,i),y=word(a,i+4),power=u16(a,i+8),flags=a[i+10]&255,len=a[i+11]&255;
-            if(len<1||len>44||i+12+len>a.length||x< -10000000||x>3000000||y<49000000||y>62000000||power>1000||flags>7)throw new IOException();
+            if(len<1||len>44||i+12+len>a.length||!rgn.contains(x,y)||power>1000||flags>7)throw new IOException();
             String label=ascii(a,i+12,len);i+=12+len;
             String lower=label.toLowerCase(Locale.ROOT);
             if((flags&5)!=1||lower.contains("tesla")||lower.contains("supercharger"))continue;

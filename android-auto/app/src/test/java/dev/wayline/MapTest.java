@@ -417,7 +417,9 @@ public class MapTest {
         NbtPack pack=new NbtPack(()->new FileInputStream(path),(file,sent,total)->{});
         assertEquals(3,pack.files.size());
         AutoPack.install(app,pack);
-        assertTrue(AutoPack.status(app).contains("20261227"));
+        assertEquals(20261227,AutoPack.date(app));
+        assertTrue(AutoPack.status(app).contains("27 Dec 2026"));
+        assertTrue(AutoPack.status(app).contains("Left-hand traffic"));
         for(String file:new String[]{"uk.wlc","uk.wlv","gb.wlx"})assertFalse(AutoPack.revision(app,file).isEmpty());
         AutoPlaces.Place edinburgh=AutoPack.postcode(app,"EH1 1YZ");
         assertNotNull(edinburgh);assertEquals(55.95,edinburgh.lat,.02);assertEquals(-3.19,edinburgh.lon,.03);

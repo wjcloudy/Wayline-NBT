@@ -64,7 +64,8 @@ def relative_links(archive, member, names):
 
 
 STUDIO = ("i3-NOTICE.txt", "i3.wl3", "i3s.wl3", "cabin.wl3", "cabins.wl3", "english.wlvoice",
-          "Tabler-LICENSE.txt", "Readings-NOTICE.txt")
+          "Tabler-LICENSE.txt", "Readings-NOTICE.txt", "Lato.txt", "NBTFoundry-NOTICE.txt",
+          "MPL-2.0.txt", "Map-NOTICE.txt", "Wayline-NOTICE.txt")
 
 
 def native_assets_digest():
@@ -74,7 +75,7 @@ def native_assets_digest():
     require(sorted(p.name for p in base.iterdir()) == names, "Unexpected native resources")
     for name in STUDIO:
         require(sha_file(base / name) == sha_file(Path("assets") / name), "Stale studio file " + name)
-    icon = Path("build/icon.png").read_bytes()
+    icon = Path("release/icon.png").read_bytes()
     digest = sha256()
     class Sink:
         def write(self, block):
@@ -169,6 +170,13 @@ def verify_kit(name):
                       (ROOT / "wayline-public.pem", "wayline-public.pem"),
                       (ROOT / "INSTALL.txt", "INSTALL.txt"), (ROOT / "results.txt", "results.txt"),
                       (Path("docs/Drive.md"), "docs/Drive.md"), (Path("docs/Maps.md"), "docs/Maps.md")]
+            for file in ("NOTICE.md", "LICENSE.md", "release/ICON-LICENSE.md", "release/icon.png", "release/icon.svg"):
+                inputs.append((Path(file), file))
+            for file in ("Wayline-NOTICE.txt", "Map-NOTICE.txt", "Readings-NOTICE.txt", "i3-NOTICE.txt",
+                         "NBTFoundry-NOTICE.txt", "Tabler-LICENSE.txt", "Lato.txt", "MPL-2.0.txt"):
+                inputs.append((Path("assets") / file, "licences/" + file))
+            inputs.append((Path("android-auto/app/src/main/assets/credits/apache-2.0.txt"),
+                           "licences/Android-Apache-2.0.txt"))
             for source, member in inputs:
                 require(z.read(member) == payload(source, member), f"Stale parked kit file {member}")
             for member in (PHONE_DRIVE, full):

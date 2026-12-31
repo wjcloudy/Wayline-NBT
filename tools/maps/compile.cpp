@@ -1,4 +1,4 @@
-// Offline UK basemap compiler. Runs on the build machine only.
+// Offline regional basemap compiler. Runs on the build machine only.
 // Read a sorted OSM PBF once. Keep a compact index of nodes in RAM, tile ways
 // as they arrive, and emit a separate, small charging POI database.
 #include "wire.hpp"
@@ -48,9 +48,13 @@ static string plain(const char* p,size_t limit=32){
 }
 static const char* get(const Tags& t,const char* k){return t.get_value_by_key(k,"");}
 static bool is(const char* v,const char* k){return strcmp(v,k)==0;}
-static bool in(Pt p){return p.x>800000&&p.x<13000000&&p.y>700000&&p.y<12800000;}
+static const Region* mapRegion=&home();
+static bool in(Pt p){
+    if(mapRegion->uk())return p.x>800000&&p.x<13000000&&p.y>700000&&p.y<12800000;
+    return p.x>0&&p.y>0&&p.x<=(mapRegion->east-mapRegion->west)*1000000&&p.y<=(mapRegion->north-mapRegion->south)*1000000;
+}
 static Pt location(osmium::Location l){
-    return {int(lround(l.lon_without_check()*1e6))-west,north-int(lround(l.lat_without_check()*1e6))};
+    return {int(lround(l.lon_without_check()*1e6))-mapRegion->west*1000000,mapRegion->north*1000000-int(lround(l.lat_without_check()*1e6))};
 }
 struct NodeRef {uint32_t low; Pt p;};
 struct LocationTable {
@@ -291,27 +295,35 @@ struct Compiler:osmium::handler::Handler {
         u32(header,date);u32(header,tiles.size());u32(header,crc(index.data(),index.size()));u32(header,bytes);
         ofstream out(folder+"/uk.wlv",ios::binary);
         out.exceptions(ios::badbit|ios::failbit);
-        out<<"WLUKV001";block(out,header);block(out,index);
+        char magic[9];mapRegion->tag('V',magic);out<<magic;block(out,header);block(out,index);
         for(auto& t:tiles)block(out,t.second);
         out.close();
         Bytes data;
         for(auto& s:plugs){
-            u32(data,s.p.x+west);u32(data,north-s.p.y);u16(data,s.kw);
+            u32(data,s.p.x+mapRegion->west*1000000);u32(data,mapRegion->north*1000000-s.p.y);u16(data,s.kw);
             data.push_back(s.flags);data.push_back(s.name.size());
             data.insert(data.end(),s.name.begin(),s.name.end());
         }
         header.clear();u32(header,date);u32(header,plugs.size());u32(header,crc(data.data(),data.size()));
         ofstream po(folder+"/uk.wlc",ios::binary);
         po.exceptions(ios::badbit|ios::failbit);
-        po<<"WLPOI001";block(po,header);block(po,data);po.close();
+        mapRegion->tag('C',magic);po<<magic;block(po,header);block(po,data);po.close();
     }
 };
 int main(int argc,char** argv){
-    if(argc!=4){cerr<<"Usage: compile source.osm.pbf output_directory YYYYMMDD\n";return 2;}
+    if(argc<4||argc>5){cerr<<"Usage: compile source.osm.pbf output_directory YYYYMMDD|auto [region]\n";return 2;}
     try{
-        unsigned date=stoul(argv[3]);
-        if(date<20200101||date>21001231)throw runtime_error("Invalid extract date");
+        mapRegion=profile(argc==5?argv[4]:"UK");
+        if(!mapRegion)throw runtime_error("Unknown map region");
         osmium::io::Reader r(argv[1],osmium::osm_entity_bits::node|osmium::osm_entity_bits::way);
+        const string stamp=r.header().get("osmosis_replication_timestamp");
+        unsigned source=0;
+        if(stamp.size()>=10&&stamp[4]=='-'&&stamp[7]=='-')
+            source=stoul(stamp.substr(0,4)+stamp.substr(5,2)+stamp.substr(8,2));
+        unsigned date=string(argv[3])=="auto"?source:stoul(argv[3]);
+        if(date<20200101||date>21001231)throw runtime_error("Supply an extract date, YYYYMMDD");
+        if(source&&source!=date)throw runtime_error("Date does not match OSM replication timestamp");
+        cerr<<mapRegion->name<<" "<<stamp<<"\n";
         Compiler c(r.file_size()>1000000000ULL?310000000:1000000);
         osmium::apply(r,c);r.close();c.finish(argv[2],date);
     }catch(const exception& e){cerr<<e.what()<<"\n";return 1;}
