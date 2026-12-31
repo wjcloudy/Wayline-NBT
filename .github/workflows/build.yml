@@ -204,6 +204,9 @@ jobs:
           cp build/guide-preview/docs/screens/*.png docs/screens/
           git add -- README.md docs/screens/*.png
           if git diff --cached --quiet; then exit 0; fi
+          # Run the same checks on generated files before publishing them.
+          git diff --cached --check
+          python3 -B tools/ci/public_check.py
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -m 'Refresh the illustrated Wayline guide'

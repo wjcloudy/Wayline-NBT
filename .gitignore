@@ -6,7 +6,6 @@
 !assets/i3s-markers.zip
 core
 core.*
-!release/core.args
 __pycache__/
 *.pem
 !release/wayline-public.pem

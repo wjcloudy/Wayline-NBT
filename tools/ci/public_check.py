@@ -20,10 +20,12 @@ import zlib
 ROOT = Path(__file__).resolve().parents[2]
 APP = "android-auto/app/src/main/assets/"
 BASE = "tools/ci/public-data.json"
+HISTORY = "tools/ci/public-history.json"
+OPAQUE = (".ttf", ".wl3", ".wli", ".wlvoice", ".jar", ".pdf")
 DB = (".wlx", ".wlv", ".wlr", ".wlf", ".wlc", ".wlg", ".osm", ".jsonl")
 OFFLINE = {"assets/example.js", APP+"example.js", APP+"demomap.js", APP+"services.json",
            APP+"irve-ports.json", "tests/data/london-oxford.json", "tools/dhu/oxford-limits.json"}
-BLOCKED = ("previews/dhu/", "release/dhu/Wayline-i3-screens.html", "design-picker/",
+BLOCKED = ("previews/dhu/", "release/dhu/wayline-i3-screens.html", "design-picker/",
            "concepts/", "hybrid/", APP+"marks/", APP+"gridserve.json", APP+"tesla.jsonl")
 BAD = (".p12", ".pfx", ".jks", ".key", ".keystore", ".hprof", ".log", ".kml", ".kmz", ".gpx",
        ".har", ".pcap", ".pcapng", ".sqlite", ".db", ".wltrace", ".adb", ".apk", ".aab", ".nbt")
@@ -56,9 +58,11 @@ def git(*args):
 
 def check_path(name):
     file = PurePosixPath(name)
-    if name.startswith(BLOCKED) or name.lower().endswith(BAD) or file.name in (".env", "local.properties"):
+    if (name.lower().startswith(BLOCKED) or name.lower().endswith(BAD)
+            or file.name.lower() in (".env", "local.properties")
+            or file.name.lower().startswith(".env.")):
         raise ValueError("local file or provider asset")
-    if file.suffix == ".pem" and name not in PUBLIC_KEYS:
+    if file.suffix.lower() == ".pem" and name not in PUBLIC_KEYS:
         raise ValueError("unrecognised key")
     if file.is_absolute() or ".." in file.parts or "\\" in name or any(ord(c) < 32 for c in name):
         raise ValueError("invalid path")
@@ -81,9 +85,18 @@ def png(data):
     raise ValueError("missing PNG terminator or trailing payload")
 
 
+def check_text(data):
+    if PRIVATE.search(data):
+        raise ValueError("possible credential")
+    if VIN.search(data):
+        raise ValueError("possible VIN")
+    if LOCAL.search(data):
+        raise ValueError("local account path")
+
+
 def inspect(name, data):
-    """Return a fingerprint for reviewed geodata or synthetic test literals."""
-    if name.endswith(".png"):
+    """Return a fingerprint for opaque assets, geodata or synthetic test literals."""
+    if name.lower().endswith(".png"):
         png(data)
         return
     if name in MARKERS:
@@ -97,27 +110,24 @@ def inspect(name, data):
                 if item.filename.endswith(".png"):
                     png(archive.read(item))
                 elif item.filename == "index.json":
-                    if LOCAL.search(archive.read(item)):
-                        raise ValueError("local render path")
+                    check_text(archive.read(item))
                 else:
                     raise ValueError("unrecognised archive member")
-        return
-    if name.endswith((".jpeg", ".jpg", ".heic", ".webp", ".zip", ".mov", ".mp4")):
+        return sha256(data).hexdigest()
+    if name.lower().endswith((".jpeg", ".jpg", ".heic", ".webp", ".zip", ".mov", ".mp4")):
         raise ValueError("review and strip media metadata before adding a new format")
     if name in PUBLIC_KEYS and not re.fullmatch(rb"-----BEGIN PUBLIC KEY-----\s+[A-Za-z0-9+/=\r\n]+-----END PUBLIC KEY-----\s*", data):
         raise ValueError("expected public verification key")
-    if name.endswith(DB) or name in OFFLINE:
+    if name.lower().endswith(OPAQUE):
         return sha256(data).hexdigest()
-    if name.endswith((".ttf", ".wl3", ".wli", ".wlvoice", ".jar", ".pdf")):
-        return
+    geodata = name.lower().endswith(DB) or name in OFFLINE
     if b"\0" in data[:2000]:
-        raise ValueError("unclassified binary")
-    if PRIVATE.search(data):
-        raise ValueError("possible credential")
-    if VIN.search(data):
-        raise ValueError("possible VIN")
-    if LOCAL.search(data):
-        raise ValueError("local account path")
+        if not geodata:
+            raise ValueError("unclassified binary")
+    else:
+        check_text(data)
+    if geodata:
+        return sha256(data).hexdigest()
     values = sorted(set(DATA.findall(data)))
     if values:
         return sha256(b"\n".join(values)).hexdigest()
@@ -152,15 +162,21 @@ def history():
             yield name.decode(), oid
 
 
+def history_marks(current, previous):
+    # Also cover files introduced and deleted before the tip of a branch.
+    return {name: sorted(marks - {current.get(name)})
+            for name, marks in previous.items() if marks - {current.get(name)}}
+
+
 def main():
     parser = ArgumentParser(description=__doc__)
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--history", action="store_true", help="also scan all reachable Git blobs")
-    mode.add_argument("--report", action="store_true", help="print only paths and hashes for manual review")
+    parser.add_argument("--history", action="store_true", help="also scan all reachable Git blobs")
+    parser.add_argument("--report", action="store_true", help="print only paths and hashes for manual review")
     args = parser.parse_args()
     entries = dict(index())
-    reviewed = {} if args.report else json.loads((ROOT/BASE).read_text(encoding="utf-8"))
-    fingerprints, problems, seen = {}, set(), set()
+    # Use exactly the approvals in the index, even with an edited working copy.
+    reviewed = {} if args.report else json.loads(git("show", ":"+BASE))
+    fingerprints, previous, problems, seen = {}, {}, set(), set()
     if not args.report:
         for f in CREDITS:
             if f not in entries:
@@ -187,7 +203,9 @@ def main():
                 if mark:
                     fingerprints[name] = mark
                     if not args.report and reviewed.get(name) != mark:
-                        raise ValueError("unreviewed location, map data or device fixture")
+                        raise ValueError("unreviewed location, binary asset or device fixture")
+            elif mark:
+                previous.setdefault(name, set()).add(mark)
         except ValueError as ex:
             problems.add((name, str(ex)))
     for name, oid in entries.items():
@@ -196,14 +214,20 @@ def main():
         for name, oid in history():
             scan(name, oid, False)
         meta = git("log", "--all", "--format=%an %ae %cn %ce %B")
-        if VIN.search(meta) or PRIVATE.search(meta) or LOCAL.search(meta):
+        if VIN.search(meta) or PRIVATE.search(meta) or LOCAL.search(meta) or DATA.search(meta):
             problems.add(("history", "check commit metadata"))
     proc.stdin.close()
     if proc.wait():
         raise RuntimeError("git cat-file failed")
+    older = history_marks(fingerprints, previous)
     if args.report:
-        print(json.dumps(fingerprints, indent=2, sort_keys=True))
+        print(json.dumps(older if args.history else fingerprints, indent=2, sort_keys=True))
     else:
+        if args.history:
+            approved = json.loads(git("show", ":"+HISTORY))
+            for name, marks in older.items():
+                if set(marks) - set(approved.get(name, [])):
+                    problems.add((name, "unreviewed historical data or binary asset"))
         for name in reviewed.keys()-fingerprints.keys():
             problems.add((name, "obsolete location review"))
     for name, reason in sorted(problems):
@@ -211,7 +235,8 @@ def main():
     if problems:
         return 1
     if not args.report:
-        print(f"PASS {len(entries)} tracked files, {len(seen)} unique blobs, {len(fingerprints)} reviewed data fingerprints")
+        print(f"PASS {len(entries)} tracked files, {len(seen)} unique blobs, "
+              f"{len(fingerprints)} current and {sum(map(len, older.values()))} historical fingerprints")
     return 0
 
 

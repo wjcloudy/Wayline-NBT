@@ -1,0 +1,29 @@
+{
+  "android-auto/app/src/main/java/dev/wayline/AutoTiles.java": [
+    "57a6f7ffa710c622e1112d15045b36a466bc22fc116b3c16d26a6352faedc6f9"
+  ],
+  "android-auto/app/src/test/java/dev/wayline/DriveFeedTest.java": [
+    "704af80c29d335766d6a153d10ddd2c809ca7b67ebf09ee0da332a2a65665ede"
+  ],
+  "android-auto/tests/nbt.cjs": [
+    "ed0e2ff7db9c515c626c2cb9ea2620430ed959973865976ba14fe2f158940e5e"
+  ],
+  "assets/cabin.wl3": [
+    "ff3bf8f91c3e8f05d0015be7a817c294b75fa3f93e62682ae5e45e45d151d4af"
+  ],
+  "assets/cabins.wl3": [
+    "f6c5e12b97b7292f5b9c08dc7214d652960577d6a34aadbc62fb9c37466641f4"
+  ],
+  "assets/i3.wl3": [
+    "54b1160e796464eb045d7c3578fe01e59f7ae78fc8b296f03610678061d6692c"
+  ],
+  "assets/i3s.wl3": [
+    "5867a3acdca972f660ab52dd79782443fc2257e81fd095164dc7e4d5e0d6780b"
+  ],
+  "tests/controls.py": [
+    "f46fd4d3a7cb3edc5e1c66501dce10a363c4aca1843bd0bba07e521777a268b1"
+  ],
+  "tests/routes.cpp": [
+    "da060f62d828eecab4fd55fd4a249d50b86141275951521d9415c7cc077ddb1a"
+  ]
+}

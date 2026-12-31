@@ -5,7 +5,7 @@ import zlib
 from io import BytesIO
 from zipfile import ZipFile
 
-from public_check import check_path, inspect, png
+from public_check import check_path, history_marks, inspect, png
 
 
 class PublicFiles(unittest.TestCase):
@@ -25,6 +25,23 @@ class PublicFiles(unittest.TestCase):
         for name in ("car.gpx", "app.p12", "local.properties", "previews/dhu/test.png", "unlisted.pem"):
             with self.assertRaises(ValueError):
                 check_path(name)
+
+    def test_earlier_data_is_checked_even_if_its_file_was_removed(self):
+        past = {"old.csv": {"old"}, "test.cpp": {"previous", "same"}, "test.java": {"a"}}
+        current = {"test.cpp": "same", "test.java": "a"}
+        self.assertEqual(history_marks(current, past), {"old.csv": ["old"], "test.cpp": ["previous"]})
+        self.assertFalse(history_marks(current, {"test.java": {"a"}}))
+
+    def test_no_unreviewed_opaque_files_or_plaintext_secrets_in_map_sources(self):
+        for name in ("assets/file.pdf", "sample.wl3", "gradle-wrapper.jar"):
+            self.assertNotEqual(inspect(name, b"first"), inspect(name, b"second"))
+        for name in ("points.jsonl", "tests/roads.osm", "assets/example.js"):
+            with self.assertRaises(ValueError):
+                inspect(name, b"VIN = "+b"Z"*17)
+        for name in ("photo.JPG", "bad.APK", ".env.test", "backup.PEM"):
+            with self.assertRaises(ValueError):
+                check_path(name)
+                inspect(name, b"unreviewed")
 
     def test_png_metadata_is_checked_inside_the_marker_zip(self):
         def chunk(kind, value):
