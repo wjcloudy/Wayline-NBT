@@ -79,48 +79,65 @@ bool Monitor::readOne(){
 }
 void Monitor::loop(){
     using R=BusReadings;
-    const int interval[R::Count]={3500,1800,1800,10000,7500,30000,30000,30000,30000,10000,60000,2300};
     uint64_t due[R::Count]={},quietUntil=0,normalUntil=0;
     unsigned consecutive=0,misses[R::Count]={};
     unsigned generation=0;
+    uint64_t lastPair=0;
+    // Some SME versions accept two identifiers in a single read. Only
+    // try this on Live. A rejected pair falls back for this worker lifetime.
+    bool tryCombined=true;
     while(!stopped()){
         pthread_mutex_lock(&lock_);
         bool enabled=enabled_;
         unsigned next=generation_;
         const bool view=monotonic_ms()<rateUntil_;
         unsigned rate=view?rate_:0;
-        const bool body=view&&bodyView_;
+        const unsigned panels=background_|(view?panels_:0);
         pthread_mutex_unlock(&lock_);
         if(!enabled){waitMs(100);continue;}
         // The same worker serialises manual reads with paired telemetry.
         // Only check between complete readings, never between volts/amps.
         if(readOne()){if(!waitMs(180))return;continue;}
         if(next!=generation){
-            generation=next;consecutive=0;quietUntil=normalUntil=0;
+            generation=next;consecutive=0;lastPair=quietUntil=normalUntil=0;
             memset(due,0,sizeof due);memset(misses,0,sizeof misses);
         }
         uint64_t now=monotonic_ms();
         if(now<quietUntil){waitMs(int(std::min<uint64_t>(100,quietUntil-now)));continue;}
         if(now<normalUntil)rate=0;
+        // Respond promptly to an instrument change, but never shorten a
+        // failed request's backoff or the quiet time for another tester.
+        const bool together=rate==2&&tryCombined;
+        if(lastPair&&!misses[R::Voltage])due[R::Voltage]=lastPair+(together?
+            R::powerPeriod(rate,true):R::interval(R::Voltage,rate));
         int i=-1;
         for(int k=0;k<R::Count;++k){
-            if(k==R::Current||due[k]>now||(k==R::Access&&!body))continue;
+            if(k==R::Current||due[k]>now||!R::wanted(k,panels))continue;
             // A group of slow tyre responses must not starve power.
-            if(k==R::Voltage&&now>=due[k]+300){i=k;break;}
+            if(k==R::Voltage){i=k;break;}
             if(i<0||due[k]<due[i])i=k;
         }
-        if(i<0){waitMs(rate?25:100);continue;}
+        // A slow sensor may use a gap between pairs. Don't start one
+        // immediately before power is due. Very late readings still get
+        // a slot even when this car replies slowly.
+        if(rate==2&&i>=0&&i!=R::Voltage&&now+R::LiveSpacing>due[R::Voltage]&&
+           due[i]&&now<due[i]+1700)i=-1;
+        if(i<0){
+            uint64_t delay=due[R::Voltage]>now?due[R::Voltage]-now:1;
+            waitMs(int(std::min<uint64_t>(rate?16:90,delay)));continue;
+        }
         // Voltage and current are one sample. No unrelated requests in between.
-        for(int j=i;j<=i+(i==R::Voltage?1:0);++j){
+        const bool joint=together&&i==R::Voltage;
+        for(int j=i;j<=i+(i==R::Voltage&&!joint?1:0);++j){
             pthread_mutex_lock(&lock_);
             bool send=enabled_&&!stop_&&generation==generation_&&
-                      (j!=R::Access||(bodyView_&&monotonic_ms()<rateUntil_));
+                      R::wanted(j,background_|(monotonic_ms()<rateUntil_?panels_:0));
             pthread_mutex_unlock(&lock_);
             if(!send)break;
             unsigned did=R::did(j);
-            const uint8_t request[]={0x22,uint8_t(did>>8),uint8_t(did)};
+            const uint8_t request[]={0x22,uint8_t(did>>8),uint8_t(did),0xdd,0x69};
             uint8_t reply[96]={};size_t n=0;
-            Bus::Status rc=bus_.request(R::ecu(j),request,sizeof request,reply,sizeof reply,&n,800);
+            Bus::Status rc=bus_.request(R::ecu(j),request,joint?sizeof request:3,reply,sizeof reply,&n,800);
             if(stopped()||rc==Bus::kCancelled)return;
             now=monotonic_ms();
             pthread_mutex_lock(&lock_);
@@ -128,7 +145,7 @@ void Monitor::loop(){
             // Transport failures are not measurements. Retain the previous
             // independent stamps only until their own freshness limits. Never
             // combine a current reading with a voltage from a failed pair.
-            const bool ok=rc==Bus::kOk&&readings_.accept(j,reply,n,now);
+            const bool ok=rc==Bus::kOk&&(joint?readings_.acceptPair(reply,n,now):readings_.accept(j,reply,n,now));
             const bool nrc=!ok&&rc==Bus::kOk&&n>=3&&reply[0]==0x7f;
             const bool waiting=nrc&&(reply[2]==0x21||reply[2]==0x78||reply[2]==0x22);
             const bool noUnit=rc==Bus::kNoRoute&&bus_.last_via()==Bus::kViaMost;
@@ -136,10 +153,10 @@ void Monitor::loop(){
             if(!ok&&i==R::Voltage)readings_.stamp[R::Voltage]=0;
             status_=ok?int(Bus::kOk):waiting?int(Bus::kBusy):
                     rc==Bus::kOk?int(Bus::kMalformed):int(rc);
-            if(ok&&j==R::Current)health_.paired(now);
+            if(ok&&(joint||j==R::Current))health_.paired(now,joint);
             if(!ok&&(i==R::Voltage||busy||rc==Bus::kNoChannel))
                 health_.report(now,waiting?unsigned(PowerHealth::NotReady):unsigned(status_),bus_.last_via());
-            if(i==R::Voltage&&(!ok||j==R::Current))powerStatus_=status_;
+            if(i==R::Voltage&&(!ok||joint||j==R::Current))powerStatus_=status_;
             if(rc==Bus::kNoChannel)readings_=BusReadings();
             pthread_mutex_unlock(&lock_);
             // A missed read used to cost a minute, with a global sleep on
@@ -150,9 +167,17 @@ void Monitor::loop(){
                 // The channel is provided by Manager. No alternate transport.
                 quietUntil=now+30000;due[i]=quietUntil;break;
             }
+            if(joint&&!ok){
+                tryCombined=false;
+                // Malformed/partial response or an unsupported identifier
+                // combination. Honour busy and timeout backoffs as usual.
+                if(!transient&&(rc==Bus::kOk||rc==Bus::kMalformed)){
+                    due[i]=now+R::LiveSpacing;lastPair=0;break;
+                }
+            }
             if(!ok){
                 unsigned missesHere=std::min(5u,misses[i]+1);misses[i]=missesHere;
-                int retry=transient?std::max(interval[i],int(1800u<<(missesHere-1))):60000;
+                int retry=transient?std::max(R::interval(i),int(1800u<<(missesHere-1))):60000;
                 due[i]=now+retry;
                 if(transient){
                     consecutive=std::min(5u,consecutive+1);
@@ -163,12 +188,13 @@ void Monitor::loop(){
                 break;
             }
             consecutive=0;
-            if(j!=R::Voltage)misses[i]=0;
-            // Preserve 80 ms within the power pair and 220 ms after it.
-            due[i]=now+(i==R::Voltage&&rate?(rate==1?875:410):interval[i]);
-            if(j==R::Voltage && !waitMs(80))return;
+            if(joint||j!=R::Voltage)misses[i]=0;
+            if(joint||j==R::Current)lastPair=now;
+            // All waits start after the reply, even on a slow gateway.
+            due[i]=now+R::interval(i,rate);
+            if(j==R::Voltage&&!joint&&!waitMs(R::PairGap))return;
         }
-        if(!waitMs(220))return;
+        if(!waitMs(rate==2?R::LiveSpacing:R::IdleSpacing))return;
     }
 }
 }

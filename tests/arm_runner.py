@@ -73,7 +73,20 @@ with tempfile.TemporaryDirectory(dir=pack.parent) as d:
                 if i==2:btn(128)
                 time.sleep(1.10)
             # Toggle the new default arrow to the car and check the persisted bit.
-            btn(8);enter();turn(1);enter();btn(4)
+            btn(8);enter();turn(1);enter()
+            # From Map marker, pass Map files and enable UK spoken turns.
+            # Use the runner's real audio callback and require playback and
+            # release, even though this test has no sound card or BMW radio.
+            report(50)
+            turn(2);time.sleep(.55);enter()
+            deadline=time.monotonic()+7
+            while 'fake-audio:' not in log.read_text() and time.monotonic()<deadline:
+                assert proc.poll() is None
+                report(51+int(time.monotonic()*10)%6000);time.sleep(.33)
+            audio=re.search(r'fake-audio: (\d+) frames pulled, (\d+) non-silent samples',log.read_text())
+            assert audio and int(audio[1])>12000 and int(audio[2])>10000,log.read_text()[-850:]
+            print("PASS ARM UK voice sample, %s stereo frames, %s non-silent samples and audio close"%audio.groups())
+            enter();btn(4)
             # Maintain a stationary signal through text entry and the handoff.
             # Stale or missing speed is exercised separately in tests/state.cpp.
             report(5)

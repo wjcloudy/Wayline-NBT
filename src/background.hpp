@@ -8,7 +8,7 @@
 namespace wayline {
 namespace bridge {
 // Foreground and background share one signed car-data list. The UI
-// polls the driver inputs, the service only needs speed, air and EV range.
+// polls the driver inputs. The service tracks speed, air and the cluster range.
 // The module runner provides NBT_DATA_DIR across the two processes. Its mmap
 // is anonymous only, and its sockets are reserved for Manager channels. Use
 // bounded local records, replaced atomically, with a short-lived UI lease.
@@ -19,7 +19,7 @@ struct Command {
     uint32_t action,sequence;
     int64_t wall;
     Request message;
-    uint32_t codeTicket,unitIndex,graphRate,bodyView,music;
+    uint32_t codeTicket,unitIndex,graphRate,panels,music;
 };
 // Send only the fine cells changed since the last atomic checkpoint, even
 // when the viewer misses a frame. The full profile stays out of the fast
@@ -54,7 +54,8 @@ struct Reply {
     FaultResult codes;
     double kwh;
     uint64_t lastPositive,start;
-    ReadingPoint tail[8];
+    ReadingPoint tail[8],powerTail[8];
+    uint32_t nPower;
     uint32_t sharing;
     uint32_t phoneMode; // 0 unavailable, 1 off, 2 phone meter for this session
     PeakPair peaks;
@@ -86,14 +87,14 @@ struct Client {
     bool attached=false,alive=false,fault=false;
     uint64_t viewer=0,instance=0,lastReply=0,nextPing=0,nextRead=0;
     unsigned seq=0,awaiting=0,history=0,revision=0;
-    unsigned rate=0;
-    bool body=false,music=true;
+    unsigned rate=0,panels=0;
+    bool music=true;
     void listenForMusic(bool on){
         if(music!=on){music=on;nextPing=0;}
         if(!music)state.track=NowPlaying();
     }
-    void foregroundRate(unsigned selection,bool showBody=false){
-        if(rate!=selection||body!=showBody){rate=selection;body=showBody;nextPing=0;}
+    void foregroundRate(unsigned selection,unsigned show=0){
+        if(rate!=selection||panels!=show){rate=selection;panels=show;nextPing=0;}
     }
     const char* dir=nullptr;
     Reply state{};

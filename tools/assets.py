@@ -82,6 +82,15 @@ with open('build/atlas.h','w') as h, open('build/resources/wayline.bin','wb') as
     symbols=layer('symbols',(504,36)).getchannel('A')
     print('static const int icon_offset=%d;'%out.tell(),file=h)
     out.write(symbols.tobytes())
+    # Pre-rasterised Tabler outline masks. No SVG engine in the car.
+    names,marks=Path('assets/instruments.wli').read_bytes().split(b'\n',1)
+    labels=names.decode('ascii').split(',')
+    if (not all(s.isalpha() for s in labels) or len(set(labels))!=len(labels)
+            or len(marks)!=len(labels)*(28*28+36*36)):
+        raise ValueError('Invalid instrument mask atlas')
+    print('enum class Mark { '+','.join(labels)+' };',file=h)
+    print('static const int mark_offset=%d;'%out.tell(),file=h)
+    out.write(marks)
     print('struct Glyph {int pos,x,y,w,h,advance;};\nstatic const Glyph glyphs[][96]={',file=h)
     fonts=[(16,'Regular'),(20,'Regular'),(23,'Regular'),(24,'Semibold'),
            (26,'Regular'),(28,'Bold'),(30,'Semibold'),(34,'Semibold'),

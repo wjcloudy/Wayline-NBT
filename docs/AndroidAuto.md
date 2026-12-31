@@ -1,4 +1,4 @@
-# Wayline Auto 0.82 with Wayline NBT 0.5.7
+# Wayline Auto 0.82 with Wayline NBT 0.5.8
 
 The phone companion, projected navigation, Live i3 screen and widget are a single app. **Wayline-Auto-0.82.apk** (Android 8 or later) reads from the head unit through Manager. No plug-in reader is needed. Follow [the setup guide](Drive.md) for the exact order, permission grants and supported installation routes.
 

@@ -245,7 +245,7 @@ Camera camera(const State& t,Geo here,bool valid){
     if(!valid)return Camera(Geo::degrees(-3.04,55.45),3250.);
     const double scales[]={1.50,3.,6.,15.,50.};
     const double follow[]={.9,1.8,3.25,7.,15.};
-    return Camera(here,t.perspective()&&t.mapZoomable()?follow[t.zoom]:scales[t.zoom]);
+    return Camera(here,t.perspective()&&(t.mapZoomable()||t.driveMap())?follow[t.zoom]:scales[t.zoom]);
 }
 void waitingMap(State& t){
     bool invalid=false;
@@ -266,7 +266,7 @@ void waitingMap(State& t){
     screen.disc(x,y,12,white);screen.disc(x,y,9,0x0086ff);
     centre(x,386,7,white,"Waiting for position");
     centre(x,427,2,dim,"Wayline can use the car or your phone for GPS.");
-    centre(x,495,1,invalid?amber:blue,invalid?"UK map rejected   /   Check Map files":
+    centre(x,t.driveMap()?462:495,1,invalid?amber:blue,invalid?"UK map rejected   /   Check Map files":
            date?"UK map installed":"Add the UK map in Manager for offline roads");
 }
 void draw(State& t){
@@ -279,8 +279,9 @@ void draw(State& t){
     Geo here{};
     bool valid=t.position(here);
     if(matched)here=route->point(book.progress);
-    bool guide=matched&&t.page==Journey;
-    const bool freeDrive=!route&&!preview&&valid&&t.page==Journey;
+    const bool follow=t.page==Journey||t.driveMap();
+    bool guide=matched&&follow;
+    const bool freeDrive=!route&&!preview&&valid&&follow;
     const double bearing=freeDrive&&t.course.known()?motion.course.value(t.now):NAN;
     Camera desired=camera(t,here,valid);
     if(preview){
@@ -378,8 +379,16 @@ void draw(State& t){
         unsigned c=pixels[y][source];
         for(int i=0;i<140;i++)screen.pixel(edge-140+i,y,c,ramp[i]);
     }
-    text(26,519,0,white,"~ OpenStreetMap contributors");
     const char* issue=!roads?(!frame?"Loading map":"Map unavailable"):frame->bad?"Partial coverage":nullptr;
+    if(t.driveMap()){
+        for(int j=0;j<100;j++)screen.span(0,edge,H-100+j,bg,unsigned(211*ease(j/85.)));
+        text(36,473,0,white,"~ OpenStreetMap contributors");
+        if(issue||book.off||book.waiting)
+            text(-778,473,1,amber,"%s",issue?issue:book.off?"Off route":"Guidance paused");
+        else if(guide&&book.onboard)text(-778,473,12,dim,"Offline");
+        return;
+    }
+    text(26,519,0,white,"~ OpenStreetMap contributors");
     if(guide||preview||t.mapZoomable()){
         const int level=preview?t.pinZoom:t.zoom;
         cue(288,518,Control::Turn,"Zoom");

@@ -1,5 +1,6 @@
 #include "state.hpp"
 #include "motion.hpp"
+#include "spoken.hpp"
 #include "chase.hpp"
 #include "atlas.h"
 #include <cstdarg>
@@ -148,6 +149,7 @@ void controller(void* ctx,const nbt_controller_wire_state& state,const nbt::cont
     else if(keys&NBT_CONTROLLER_TILT_RIGHT)t.horizontal(1);
 }
 State trip;
+spoken::Player directions;
 }
 using namespace view;
 int main(int argc,char** argv){
@@ -246,6 +248,7 @@ int main(int argc,char** argv){
                     }
                 }
                 trip.tick(now);
+                directions.tick(trip,dir);
                 if(trip.wantStudio())bodyModel.open(dir,trip.prefs.sport,trip.page==Cabin&&!trip.carView.open);
                 else bodyModel.release();
                 access.release();
@@ -280,6 +283,7 @@ int main(int argc,char** argv){
         poll(nullptr,0,life.is_check_mode()?35:done<refresh?int(std::min<uint64_t>(18,refresh-done)):0);
     }
     if(!trip.quit&&life.is_user_mode()&&!life.is_check_mode()&&life.stopping())trip.rememberPage();
+    directions.stop();
     trip.shutdown();
     bodyModel.release();
     road::ground.stop();gpu.shutdown();video.shutdown();life.close_fds();

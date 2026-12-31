@@ -1,6 +1,6 @@
 # NBT EVO compatibility and vehicle data
 
-For **Wayline 0.5.7** use a Manager that grants bridge **1.26**. Package sequence 18 is a single update with the same Wayline identity. The [0.57.4 verifier](https://github.com/NBTFoundry/manager/releases/tag/v0.57.4) accepted the signed app and capability requests locally. Manager [0.43.0](https://github.com/NBTFoundry/manager/releases/tag/v0.43.0) only provides bridge 1.23 and correctly refused this build. Prior Core and Full choices belong to [0.5.3](https://github.com/wjcloudy/Wayline-NBT/tree/v0.5.3). The map release, NBTevo_P software line and model year do not by themselves establish compatibility.
+For **Wayline 0.5.8** use a Manager that grants bridge **1.26**. Package sequence 19 is a single update with the same Wayline identity. The [0.57.4 verifier](https://github.com/NBTFoundry/manager/releases/tag/v0.57.4) accepted the signed app and capability requests locally. Manager [0.43.0](https://github.com/NBTFoundry/manager/releases/tag/v0.43.0) only provides bridge 1.23 and correctly refused this build. Prior Core and Full choices belong to [0.5.3](https://github.com/wjcloudy/Wayline-NBT/tree/v0.5.3). The map release, NBTevo_P software line and model year do not by themselves establish compatibility.
 
 Open [Drive.md](Drive.md) for the current installation and defaults. Show, controller and runner are mandatory. The signed manifest requests optional status, files, car-data, diag, companion, service, number-keys, live-settings and receive-only MOST. Missing access limits the affected features. The app asks for no diagnostic writes, ECU control or fault clearing.
 
@@ -10,7 +10,7 @@ The [Manager signal catalogue](https://github.com/NBTFoundry/manager/blob/main/d
 
 | BMW signals | Purpose |
 | --- | --- |
-| driving.displayRangeElectricVehicle | BMW's available range, kept separate from route and reserve estimates |
+| driving.acceleration | Lateral and longitudinal acceleration on relevant Drive layouts. Reported axes and scaling need checking on the car |
 | sensors.temperatureExterior and sensors.temperatureInterior | Outside conditions, efficiency model and Cabin |
 | driving.speedActual | Fresh heartbeat for startup and recovery, session detection, observed speed bands, parked entry checks |
 | navigation.GPSPosition and navigation.finalDestination | Vehicle location and destination if supplied by BMW. This is independent of Google Maps on the phone |
@@ -30,10 +30,38 @@ With Manager grants, local monitoring starts at the first fresh speed heartbeat 
 | 29 · DSC | DC98, DC99, DC9A, DC9B | Front left, front right, rear left and rear right pressures and temperatures |
 | 60 · KOMBI | D111 and D10D | Auxiliary load, range and distance readings where supported |
 | 56 · Body | DCDD | Opening status when a relevant vehicle view requests it |
+| 1A · EME | DEA7, DEA6, DE8C | Motor rpm, delivered and requested torque, winding temperature, inverter and converter readings |
+| 15 · KLE | DE86 | Charger AC supply and 12 V readings |
+| 07 · SME | 6335 | Battery health reading on relevant battery and charge summaries |
 
-The decoder was checked against [recorded 2021 BMW i3 cases](https://github.com/OBDb/BMW-i3/tree/f66b9ba173501dc2b8848ceb20def162463bbee2/tests/test_cases/2021/commands), including [cell temperatures](https://github.com/OBDb/BMW-i3/blob/f66b9ba173501dc2b8848ceb20def162463bbee2/tests/test_cases/2021/commands/6F1.607.22DDC0%7Ce%3D07%2Cfc%3D1.yaml) and [front-left tyre data](https://github.com/OBDb/BMW-i3/blob/f66b9ba173501dc2b8848ceb20def162463bbee2/tests/test_cases/2021/commands/6F1.629.22DC98%7Ce%3D29%2Cfc%3D1.yaml). Unavailable tyre values such as 6.30 bar and 127 °C are rejected. The app does not know which pressure BMW recommends for a specific tyre or load and never labels a reading safe.
+The decoder was checked on 106 frames against [recorded 2021 BMW i3 cases](https://github.com/OBDb/BMW-i3/tree/f66b9ba173501dc2b8848ceb20def162463bbee2/tests/test_cases/2021/commands), including [cell temperatures](https://github.com/OBDb/BMW-i3/blob/f66b9ba173501dc2b8848ceb20def162463bbee2/tests/test_cases/2021/commands/6F1.607.22DDC0%7Ce%3D07%2Cfc%3D1.yaml) and [front-left tyre data](https://github.com/OBDb/BMW-i3/blob/f66b9ba173501dc2b8848ceb20def162463bbee2/tests/test_cases/2021/commands/6F1.629.22DC98%7Ce%3D29%2Cfc%3D1.yaml). Unavailable tyre values such as 6.30 bar and 127 °C are rejected. The app does not know which pressure BMW recommends for a specific tyre or load and never labels a reading safe.
+
+The signed Manager property list has a byte ceiling. To make room for acceleration, this build takes indicated electric range from KOMBI D111 via Diagnostics and drops the duplicate range subscription. With Diagnostics off, or when D111 does not respond, the BMW range field can be empty. Route estimates are independent. The acceleration reader treats the numeric axes as m/s² and divides by 9.80665. A speed-derived longitudinal estimate is explicitly labelled. No lateral estimate is invented. Check the [adapted data attribution](../assets/Readings-NOTICE.txt).
 
 The charger trace starts after at least three valid positive samples covering ten seconds at a reported standstill. It interrupts integration on a stale or missing pair, a gap of six seconds, or an unsuitable speed reading. Measured pack power can differ from the charging station display because of losses and vehicle loads. The time-to-target figure uses observed power and a model taper, with no control over charging.
+
+### Refresh and speed sources
+
+[ReadingPlan](../src/reading_plan.cpp) describes the page's demand. The single [diagnostic worker](../src/diagnostics.cpp) combines it with the [learning, charging and sharing requests](../src/reading_plan.hpp). It serialises reads, backs off on busy replies, drops page leases within 3.3 s and keeps separate validity times. Overview menus and a closed viewer release optional demand. The signed subscription list remains fixed.
+
+| Value | Target when requested | Source |
+| --- | --- | --- |
+| Voltage and current for power | Normal 2 s, Faster 1 s, Live 250 or 333 ms plus reply time | SME. Live tries both identifiers once per pair, falling back to individual reads on rejection |
+| Road speed | Incoming broadcasts with CDS fallback | Receive only. Drive checks the Manager speed cache about every 90 ms |
+| G, pedal and brake | 130 ms or next eligible viewer poll | Manager values when shown |
+| GPS | 225 ms or next eligible viewer poll | Maps, position-based search or guidance |
+| Exterior and cabin temperature | 5 s | Manager cache. Cabin when displayed |
+| Pack level, cell temperature and voltage spread | 4, 8 and 7.5 s respectively | SME |
+| Shaft speed and torque | 1 s | EME |
+| Motor, inverter and charger temperatures or supply | 8, 10 and 8 s respectively | EME and KLE |
+| Tyres | Each wheel every 30 s, expires at 90 s | DSC reply age. A fresh reply can carry an older sensor sample |
+| Range and auxiliary load, odometer, body, health | 7, 60, 2.3 and 90 s respectively | KOMBI, body and SME |
+
+[Manager's MOST catalogue](https://github.com/NBTFoundry/manager/blob/main/docs/most-params.tsv) lists CarSpeed at `05.*.221`. Two successive observations within 500 ms must agree with a fresh moving CDS reading within 8 km/h. The optional Drive speed source reverts to [CDS](https://github.com/NBTFoundry/manager/blob/main/docs/app-bridge.md) on disagreement or after 450 ms. Training, charge detection, access checks and the heartbeat use BMW CDS speed. Reading a cache more often cannot create more BMW events.
+
+[Manager's diagnostic policy](https://github.com/NBTFoundry/manager/blob/main/src/model/diag_policy.cpp) permits a read of both identifiers. A valid combined reply must contain both complete measurements in order. A partial or unsupported combination falls back for the worker lifetime. **Drive → OPTION → Power graph** measures up to six recent intervals. Compare the reported rate and input names with the target. The real i3’s combined response, speed broadcasts, G signals and channel performance are unconfirmed.
+
+Only the graph and instrument tracks interpolate. A monotone cubic joins valid samples. Live history uses a bounded 0.45 s look-behind, and an input gap of six seconds breaks power history. Training, digital values, energy integration and 60-second peak holds always use measurements. The desktop render rate does not establish a frame rate on QNX.
 
 ### Background operation and temperature learning
 

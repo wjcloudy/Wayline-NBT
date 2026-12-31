@@ -73,7 +73,7 @@ def run(service):
             time.sleep(.9)
             assert values() == missing, "phone transfer received before local permission"
             turn(button=8)
-            turn(15)  # Phone battery, starting from Car readings
+            turn(16)  # Phone battery, starting from Car readings
             turn(button=1)
             time.sleep(.91)
             shot("relay")
@@ -93,7 +93,7 @@ def run(service):
                 time.sleep(.86)
                 assert values() != missing, "no recovery after signal loss"
             turn(button=8)
-            turn(13)  # With monitoring active Charging focuses Charge target
+            turn(14)  # With monitoring active Charging focuses Charge target
             turn(button=1)
             time.sleep(.9)
             turn(button=4)

@@ -7,10 +7,10 @@ all: $(APP)
 $(CORE):
 	$(MAKE) -s -C $(SDK) $@
 MARKERS := assets/i3-markers.zip assets/i3s-markers.zip
-build/atlas.h build/resources/wayline.bin build/icon.png build/m40.wlmap &: tools/assets.py tools/glass.py assets/example.js assets/base.png assets/road.png assets/i3-side.png assets/symbols.png assets/i3-front.png assets/i3-top.png $(MARKERS)
+build/atlas.h build/resources/wayline.bin build/icon.png build/m40.wlmap &: tools/assets.py tools/glass.py assets/instruments.wli assets/example.js assets/base.png assets/road.png assets/i3-side.png assets/symbols.png assets/i3-front.png assets/i3-top.png $(MARKERS)
 	mkdir -p build/resources
 	python3 tools/assets.py
-STUDIO := build/resources/i3.wl3 build/resources/i3s.wl3 build/resources/cabin.wl3 build/resources/cabins.wl3 build/resources/i3-NOTICE.txt
+STUDIO := build/resources/i3.wl3 build/resources/i3s.wl3 build/resources/cabin.wl3 build/resources/cabins.wl3 build/resources/i3-NOTICE.txt build/resources/english.wlvoice build/resources/Tabler-LICENSE.txt build/resources/Readings-NOTICE.txt
 $(STUDIO): build/resources/%: assets/%
 	mkdir -p build/resources
 	cp $< $@
@@ -21,14 +21,14 @@ build/playback: tests/playback.cpp $(APP) | $(STUDIO)
 run: $(APP)
 	./$(APP)
 HOST_PY := LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1440x600x24" python3 -u
-HOST_TESTS := $(addprefix build/,$(addsuffix -test,model telemetry chase maps postcodes i3))
+HOST_TESTS := $(addprefix build/,$(addsuffix -test,model telemetry chase maps postcodes i3 spoken))
 build/i3-test: tests/i3.cpp src/i3.cpp src/*.hpp | $(STUDIO)
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< src/i3.cpp -o $@
 build/%-test: tests/%.cpp src/*.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< -o $@
-.PHONY: test-core test-ui test-pack test-link test-arm test-worker test-transfer test-offline test-roads test-uk-chargers
+.PHONY: test-core test-ui test-cadence test-pack test-link test-arm test-worker test-transfer test-offline test-roads test-uk-chargers
 build/state-test build/offline-test: build/%-test: tests/%.cpp src/*.hpp src/*.cpp build/atlas.h $(CORE)
 	$(CXX) $(CXXFLAGS) $< $(filter-out src/main.cpp,$(wildcard src/*.cpp)) $(SDK)/ui/frame.cpp $(SDK)/ui/gl_presenter.cpp $(CORE) -lX11 -lEGL -lGLESv2 -lm -ldl -lpthread -o $@
 test-transfer: build/transfer-test
@@ -56,11 +56,15 @@ test-core: $(HOST_TESTS) build/state-test test-offline
 	./build/maps-test assets/replay
 	./build/postcodes-test
 	./build/i3-test
+	./build/spoken-test
+test-cadence: $(APP)
+	$(HOST_PY) tests/cadence.py
 test-ui: $(APP)
 	$(HOST_PY) tests/window.py
 	$(HOST_PY) tests/lane_views.py
 	$(HOST_PY) tests/studio.py
 	$(HOST_PY) tests/cockpit.py
+	$(HOST_PY) tests/drive_views.py
 	$(HOST_PY) tests/topbar.py
 	$(HOST_PY) tests/actions.py
 	$(HOST_PY) tests/manager_options.py
@@ -89,8 +93,8 @@ test-worker:
 	python3 tests/worker.py "$(JAVA)" "$(UK_ZIP)"
 
 MGR := $(abspath deps/manager)
-VER := 0.5.7
-SEQ := 18
+VER := 0.5.8
+SEQ := 19
 PACKAGE := release/wayline-$(VER).nbt
 NBT_MOD_ROOT := $(SDK)
 NBT_MOD_BUILD := $(SDK)/build

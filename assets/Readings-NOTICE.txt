@@ -1,0 +1,13 @@
+The OBDb BMW-i3 contributors provide signal descriptions and test
+observations under Creative Commons Attribution-ShareAlike 4.0.
+https://github.com/OBDb/BMW-i3/tree/f66b9ba173501dc2b8848ceb20def162463bbee2
+https://creativecommons.org/licenses/by-sa/4.0/
+
+The project maps a subset of BMW i3 descriptions to the NBT Manager
+reader, converts units, checks plausibility and masks unavailable fields.
+The adapted signal descriptions and test data remain under CC BY-SA 4.0.
+The optional developer test downloads the recorded observations separately.
+No vehicle recordings are installed on the head unit.
+
+The figures are supplementary observations. Refer to the vehicle's
+instruments for driving and BMW's documentation for tyre pressures.

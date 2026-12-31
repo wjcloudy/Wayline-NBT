@@ -42,13 +42,13 @@ void vehiclePage(const State& t){
     bool reported=!available&&std::isfinite(soc);
     chargeRow(!reported?"Battery":t.verifiedCDS?"BMW CDS":"Unverified",soc,reported&&!t.verifiedCDS);
     if(t.roadSensors()&&t.doorsFresh()&&t.car.inputs.openCount())
-        statusLine(439,"Doors",t.car.inputs.summary(),amber);
-    else if(t.charging())stat(439,"Pack input",p.kw(),1," kW",mint);
-    else stat(439,"Cabin",cabin,1,"\177C");
-    if(reported&&!t.verifiedCDS)text(910,489,1,amber,"Excluded from range estimates");
-    else stat(489,"Cell average",p.temp,1,"\177C");
+        statusLine(439,Mark::Door,"Doors",t.car.inputs.summary(),amber);
+    else if(t.charging())stat(439,Mark::Regeneration,"Pack input",p.kw(),1," kW",mint);
+    else stat(439,Mark::Climate,"Cabin",cabin,1,"\177C");
+    if(reported&&!t.verifiedCDS)rowLabel(Mark::Warning,489,1,amber,"Excluded from range estimates");
+    else stat(489,Mark::Heat,"Cell average",p.temp,1,"\177C");
     if(!t.demo&&!std::isfinite(distance)&&!std::isfinite(cabin)&&!available)
-        text(914,318,1,amber,t.car.connected?"Waiting for iDrive":"No vehicle connection");
+        rowLabel(Mark::Wait,318,1,amber,t.car.connected?"Waiting for iDrive":"No vehicle connection");
 }
 void tyres(const State& t){
     studio(true);
@@ -70,15 +70,17 @@ void tyres(const State& t){
             text(x-2,y+64,13,dim,"--");
         text(end+10,y+63,2,blue,"%s",t.psi?"psi":"bar");
         value(x,y+103,5,dim,wheel.degrees,0,"\177C");
+        if(!t.demo&&wheel.fresh(t.now))
+            text(x+94,y+102,12,dim,"%u s ago",unsigned((t.now-wheel.readAt)/1000));
     }
-    title(CarIcon,"Tyre readings");
+    title(Mark::Wheels,"Tyre readings");
     text(911,237,14,white,"%d",n);text(963,235,7,dim,"of 4 wheels");
-    text(911,282,2,dim,"Pressure and temperature");
+    rowLabel(Mark::Wheels,282,2,dim,"Pressure and temperature");
     rule(314);
-    stat(362,"Outside",t.air(),1,"\177C");
-    statusLine(415,"Source",t.demo?"Simulation":n?"DSC":t.diagText(),n?blue:dim);
+    stat(362,Mark::Outside,"Outside",t.air(),1,"\177C");
+    statusLine(415,Mark::Source,"Source",t.demo?"Simulation":n?"DSC":t.diagText(),n?blue:dim);
     rule(441);
     cue(908,484,Control::Right,"3D wheel");
     cue(1141,484,Control::Down,t.psi?"Use bar":"Use psi");
-    if(!t.demo&&n<4)text(909,519,12,t.enabled()?dim:blue,t.enabled()?"A wheel can be asleep or unavailable.":"OPTION   /   Set up car readings");
+    if(!t.demo&&n<4)rowLabel(Mark::Info,519,12,t.enabled()?dim:blue,t.enabled()?"A wheel can be asleep or unavailable.":"OPTION   /   Set up car readings");
 }

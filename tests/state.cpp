@@ -1,6 +1,7 @@
 #include <cassert>
 #include <cstdio>
 #include "state.hpp"
+#include "motion.hpp"
 
 using namespace wayline;
 static State s;
@@ -47,10 +48,10 @@ static void controllerTests(){
         for(int plot=1;plot<State::PlotCount;plot++){
             t.go(Efficiency);
             for(int i=0;i<plot;i++)t.press();
-            assert(t.plot==plot);
-            t.tilt(1);
+            assert(t.plot==plot&&!t.speedAxis());
+            t.tilt(1);assert(t.speedAxis());
             if(audio)t.horizontal(-1);else t.back();
-            assert(t.page==Efficiency&&t.plot==State::Bars&&!t.swapAxes);
+            assert(t.page==Efficiency&&t.plot==State::Contours&&!t.swapAxes);
             t.back();assert(t.page==Vehicle);
         }
     }
@@ -87,6 +88,90 @@ static void autoViewTests(){
     t.persist();Cockpit cp;assert(cp.load(t.storage)&&!cp.autoViews);
     puts("PASS automatic Drive and Charging transitions, stops, manual override, missing data and menu protection");
 }
+static void curveTests(){
+    for(int j=0;j<500;j++){
+        double p=sin(j*.54)*43,a=sin(j*.45)*130,b=cos(j*.54)*130,n=cos(j*.33)*47;
+        TraceCurve::Span span(a,b,.15+(j%24)*.11,p,n,.24+(j%11)*.22,.83);
+        assert(span.value(0)==a&&span.value(1)==b);
+        double last=a;
+        for(int k=1;k<=120;k++){
+            const double v=span.value(k/120.);
+            assert(v>=std::min(a,b)&&v<=std::max(a,b));
+            assert((v-last)*(b-a)>=-1e-9);last=v;
+        }
+    }
+    assert(!TraceCurve::contiguous(3,.25,.33,false));
+    assert(!TraceCurve::contiguous(6,2,2,false));
+    assert(TraceCurve::contiguous(2,.25,2,false));
+    assert(!TraceCurve::contiguous(11,5,5,true));
+    assert(!std::isfinite(TraceCurve::Span(NAN,2,3,4,6,7,8).value(.5)));
+    Glide dial;dial.instrument=true;dial.target(-32,1000,true);
+    dial.target(14,1100,false,200);assert(dial.value(1200)==-9);
+    dial.target(-20,1200,false,200);
+    assert(dial.value(1200)==-9&&dial.value(1400)==-20);
+    dial.observe(NAN,1420,false,190);
+    dial.observe(41,1510,false,190);
+    assert(dial.value(1510)==41); // No made-up zero after a dropout.
+    dial.observe(50,1550,false,200);
+    double v=dial.value(1621),before=v-dial.value(1620);
+    dial.observe(56,1621,false,200);
+    assert(fabs(dial.value(1622)-v-before)<.002);
+    for(int j=0;j<300;++j){
+        uint64_t at=1900+j*19;
+        double start=dial.value(at),target=70.*sin(.1*j);
+        dial.observe(target,at,false,135);
+        for(int i=0;i<=135;++i){
+            double k=dial.value(at+i);
+            assert(k>=std::min(start,target)-.000001&&k<=std::max(start,target)+.000001);
+        }
+    }
+    // 25 s of deliberately uneven delivery, with a switch from the paired
+    // read to separate requests. Scroll forward, never infer a missing point.
+    TraceClock clock;
+    double lastEnd=0,interval=.25;
+    for(unsigned i=0;i<1500;i++){
+        unsigned now=5000+17*i;
+        if(i==650)interval=.333;
+        if(i==1100)interval=.25;
+        clock.follow(now,interval+.015*sin(i*.47),true,i==0);
+        double edge=clock.end();
+        assert(edge>lastEnd&&edge<=now*.001&&edge>=now*.001-.451);
+        if(i)assert(edge-lastEnd>.012&&edge-lastEnd<.022);
+        lastEnd=edge;
+    }
+    assert(TraceClock::fraction(1,2,3)==0&&TraceClock::fraction(2.5,2,3)==.5);
+    assert(TraceClock::fraction(4,2,3)==1&&TraceClock::fraction(2,2,2)==0);
+    clock.follow(50000,2,false,true);assert(clock.end()==50);
+    puts("PASS 60000 curve positions, 40800 interrupted gauge positions, 1500 monotonic scroll frames and recovery");
+}
+static void instrumentTests(){
+    s.demo=false;s.directory=s.controlsVisible=false;s.sessions.clear();s.prefs=Cockpit();
+    s.go(Drive);assert(s.panorama()&&!s.driveMap()&&s.driveView()==Cockpit::Horizon);
+    s.horizontal(1);assert(s.driveMap());
+    s.tilt(1);s.dial(2);s.horizontal(1);
+    assert(s.comparing()&&s.driveView()==Cockpit::Orbital&&!s.driveMap());s.back();
+    assert(s.driveMap()&&s.driveView()==Cockpit::Horizon);
+    s.back();assert(s.panorama());
+    for(int v=0;v<Cockpit::ViewCount;v++){
+        s.prefs.view=v;s.tilt(1);s.horizontal(1);s.press();
+        assert(s.driveMap()&&s.driveView()==v&&!s.comparing());
+        auto share=ReadingPlan::visible(s);
+        assert((share.feeds&ReadingPlan::Location)&&!share.rate);
+        Cockpit saved;
+        assert(saved.load(s.storage)&&saved.view==v&&saved.shared);
+        s.horizontal(-1);assert(!s.driveMap()&&s.page==Drive);
+        s.tilt(-1);assert(s.inShortcuts());s.back();assert(!s.inShortcuts());
+    }
+    s.prefs.view=Cockpit::Pulse;
+    auto p=ReadingPlan::visible(s);
+    assert(p.panels&ReadingPlan::Rotation);
+    assert(p.panels&ReadingPlan::Electronics);
+    assert(!(p.panels&ReadingPlan::Wheels));
+    s.horizontal(1);p=ReadingPlan::visible(s);assert(!(p.panels&ReadingPlan::Electronics));
+    s.menuButton();p=ReadingPlan::visible(s);
+    assert(!p.rate&&p.panels==ReadingPlan::ChargeLevel);
+    puts("PASS all 16 layouts, full and shared, preview, save, cancel, shortcuts and data demands");
+}
 static void radioTests(){
     Radio r;uint8_t buffer[512]={};
     auto status=[&](int block,int function,const char* name,bool on=true){
@@ -96,6 +181,16 @@ static void radioTests(){
         long n=nbt_most_wire_encode_message(NBT_MOST_WIRE_MESSAGE,&m,buffer,sizeof buffer);
         assert(n>0);r.packet(buffer,size_t(n),3000,on);
     };
+    status(0x05,0x221,"\x15\xe0",false);
+    assert(r.road.kph==87.5&&!r.road.usable(3000,88));
+    uint8_t speed[]={0x16,0x08};
+    r.road.receive(speed,2,3080);
+    assert(r.road.kph==88.125&&r.road.usable(3230,88));
+    assert(!r.road.usable(3530,88)&&!r.road.usable(3090,0)&&!r.road.usable(3090,NAN)&&
+           !r.road.usable(3090,56)&&!r.road.usable(3079,88));
+    status(5,0x221,"\xff\xff",false);assert(!r.road.at);
+    r.road.receive(speed,1,3100);assert(!r.road.at);
+    puts("PASS passive CarSpeed scale, confirmation, disagreement, missing CDS and expiry");
     status(0x40,0xc0f,"Local Radio",false);
     status(0xe5,0xc41,"pad",false);
     assert(!r.serviceAt&&!r.reports&&r.pad41==1);
@@ -232,7 +327,7 @@ int main(){
     s.remote.home=Controls::Nearby;s.press();assert(s.page==Chargers);
     assert(!s.parkedEntry());
     s.go(Drive);s.press();assert(s.tripView);s.back();assert(!s.tripView);
-    s.horizontal(1);assert(s.drivePack);
+    s.horizontal(1);assert(s.driveMap());s.horizontal(-1);assert(!s.driveMap());
     assert(!s.directory);s.menuButton();assert(s.directory);
     puts("PASS confirmation cancelled on speed change, navigation and Drive work on the move");
     uint8_t prior[12]={'W','L','C','1',1,4,1,37};
@@ -245,5 +340,5 @@ int main(){
     prior[4]=0;assert(storeFile(s.storage,"cockpit.bin",prior,sizeof prior));
     assert(!again.load(s.storage)&&again.sport);
     puts("PASS prior i3s preferences migrate to Clear, separate focus and key choices persist");
-    controllerTests();autoViewTests();radioTests();
+    controllerTests();autoViewTests();radioTests();curveTests();instrumentTests();
 }

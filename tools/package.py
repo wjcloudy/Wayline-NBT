@@ -41,7 +41,8 @@ licences = [(p, "licences/toolchain/" + p.relative_to(tool).as_posix())
             for p in sorted(tool.rglob("*")) if p.is_file()]
 if not licences:
     raise RuntimeError("Missing toolchain licences")
-assets = [Path("assets") / s for s in ("Lato.txt", "MPL-2.0.txt", "NBTFoundry-NOTICE.txt", "i3-NOTICE.txt")]
+assets = [Path("assets") / s for s in ("Lato.txt", "MPL-2.0.txt", "NBTFoundry-NOTICE.txt", "i3-NOTICE.txt",
+                                       "Tabler-LICENSE.txt", "Readings-NOTICE.txt")]
 guides, references, headers, projection, auto = reference_files()
 common = (local([record] + guides + auto + references + headers) + projection
           + [(p, "licences/" + p.name) for p in assets] + licences)
@@ -67,6 +68,8 @@ files = [Path(s) for s in (
     "Makefile", ".gitattributes", ".gitignore", "README.md", "Launch Wayline.cmd", "run.sh",
     "build/wayline", "build/resources/wayline.bin", "build/m40.wlmap", "build/icon.png",
     "assets/i3.wl3", "assets/i3s.wl3", "build/resources/i3.wl3", "build/resources/i3s.wl3",
+    "assets/english.wlvoice", "assets/instruments.wli", "build/resources/english.wlvoice",
+    "build/resources/Tabler-LICENSE.txt", "build/resources/Readings-NOTICE.txt",
     "build/resources/i3-NOTICE.txt", "tools/studio/README.md",
     "assets/cabin.wl3", "assets/cabins.wl3", "build/resources/cabin.wl3", "build/resources/cabins.wl3",
     "release/package.args", "assets/example.js", "assets/i3.png",

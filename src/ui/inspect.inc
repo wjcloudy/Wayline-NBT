@@ -29,31 +29,31 @@ void inspection(const State& t){
         title(Bolt,state);
         metric(measured?fabs(kw):NAN,"kW",1,10,kw>.15?mint:white);
         rule(308);
-        stat(355,t.shownSource(),t.shownLevel(),1,"%",t.unverified()?amber:blue);
-        stat(403,"Cell average",p.temp,1,"\177C");
-        stat(452,"Cell delta",p.delta(),0," mV");
-        text(910,509,1,dim,"8 modules   /   96 cells   /   Illustration");
+        stat(355,Mark::Charge,t.shownSource(),t.shownLevel(),1,"%",t.unverified()?amber:blue);
+        stat(403,Mark::Heat,"Cell average",p.temp,1,"\177C");
+        stat(452,Mark::Balance,"Cell delta",p.delta(),0," mV");
+        rowLabel(Mark::Layers,509,1,dim,"8 modules   /   96 cells   /   Illustration");
     }else if(wheel){
         int index=a.corner();
         const char* const labels[]={"Front left","Front right","Rear left","Rear right"};
         const auto& tyre=t.sample.tyres[index];
-        title(CarIcon,labels[index]);
+        title(Mark::Wheels,labels[index]);
         metric(t.psi?tyre.bar*14.5037738:tyre.bar,t.psi?"psi":"bar",t.psi?1:2,10);
         rule(310);
-        stat(363,"Tyre temperature",tyre.degrees,0,"\177C",blue);
-        stat(415,"Outside",t.air(),1,"\177C");
-        rule(447);
-        text(910,495,1,dim,std::isfinite(tyre.bar)||std::isfinite(tyre.degrees)?"Tyre pressure monitor":"No fresh data for this wheel");
+        stat(355,Mark::Heat,"Tyre temperature",tyre.degrees,0,"\177C",blue);
+        stat(403,Mark::Reference,"DSC reference",t.psi?tyre.setBar*14.5037738:tyre.setBar,t.psi?1:2,t.psi?" psi":" bar");
+        stat(451,Mark::Cell,"Sensor battery est.",tyre.months,0," mo");
+        rowLabel(Mark::Info,504,1,dim,"Reference is the saved pressure.");
     }else{
         title(CarIcon,t.prefs.carName());
-        text(909,199,3,dim,"120 Ah   /   Electric");
+        rowLabel(Mark::Charge,199,3,dim,"120 Ah   /   Electric");
         rule(233);
-        stat(286,t.shownSource(),t.shownLevel(),1,"%",t.unverified()?amber:blue);
-        stat(336,"Power",p.kw(),1," kW");
-        stat(386,"Cabin",t.demo?(std::isfinite(p.soc)?21.:NAN):t.car.value(Car::Cabin,t.now),1,"\177C");
-        if(t.roadSensors())statusLine(436,"Doors",t.doorsFresh()?t.car.inputs.summary():"No reading",
+        stat(286,Mark::Charge,t.shownSource(),t.shownLevel(),1,"%",t.unverified()?amber:blue);
+        stat(336,Mark::Power,"Power",p.kw(),1," kW");
+        stat(386,Mark::Climate,"Cabin",t.demo?(std::isfinite(p.soc)?21.:NAN):t.car.value(Car::Cabin,t.now),1,"\177C");
+        if(t.roadSensors())statusLine(436,Mark::Door,"Doors",t.doorsFresh()?t.car.inputs.summary():"No reading",
             t.doorsFresh()&&t.car.inputs.openCount()?amber:blue);
-        else stat(436,"Outside",t.air(),1,"\177C");
+        else stat(436,Mark::Outside,"Outside",t.air(),1,"\177C");
         rule(462);
         cue(910,506,Control::Press,"Reveal battery");
     }

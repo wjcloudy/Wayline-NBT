@@ -1,6 +1,6 @@
 # Building and testing Wayline
 
-**NBT 0.5.7 · Android 0.82**. Start in the repository root. Use a Linux workspace or WSL for native code. The Java build can also run from Windows with the SDK command-line tools. No BMW firmware is needed for these tests.
+**NBT 0.5.8 · Android 0.82**. Start in the repository root. Use a Linux workspace or WSL for native code. The Java build can also run from Windows with the SDK command-line tools. No BMW firmware is needed for these tests.
 
 ## Run the desktop simulator
 
@@ -33,6 +33,24 @@ With Node.js, Playwright and Chromium installed, run `node tests/gallery.cjs`. I
 
 For a silent video of the controller tour set FFMPEG to an executable supporting x11grab and run `xvfb-run -a -s "-screen 0 1440x600x24" python3 tools/cockpit_video.py`. The tour uses a simulated vehicle and the real desktop window.
 
+### Instrument and speech tests
+
+The native tests include 60-second rolling power peaks, history gaps, independent polling, cache expiry and stable track interpolation. `tests/service.py` exercises a combined SME reply, rejection with separate reads and a minimised learner. `tests/state.cpp` checks cubic bounds, interrupted motion and a forward-only display clock with simulated jitter. `tests/spoken.cpp` covers route eligibility, replay suppression, cue selection, corrupt data, resampling and stereo output. These tests use local files and private sockets, with no live car connection.
+
+Run `make test-cadence` separately for a 95-second timed comparison. It starts the real desktop window twice with Orbit displayed and synthetic inputs. It delays each reply by 10, 40 and 85 ms plus a repeatable pattern of jitter. The second run refuses the first combined request. It checks the sampler's recovery, independent tyre, temperature, motor and power clocks, and suppression of unrelated queries. These timings illustrate latency sensitivity. The delays do not come from a physical vehicle.
+
+To rebuild the layout comparison and the simulated instrument clip, set up the SDK, build the app, then use the same screenshots directory for Python and Node. Use Playwright Chromium or set `EDGE=1` for an installed Edge browser.
+
+```sh
+export WAYLINE_PREVIEWS="$PWD/build/cockpit/captures"
+mkdir -p "$WAYLINE_PREVIEWS" output/wayline-drive
+xvfb-run -a -s "-screen 0 1440x600x24" python3 tests/drive_views.py
+node tools/drive_review.cjs
+FFMPEG=ffmpeg xvfb-run -a -s "-screen 0 1440x600x24" python3 tools/drive_motion.py output/wayline-drive/Simulated-Drive.mp4
+```
+
+The gallery uses the same rotary input path at 1440 and 960 pixels wide. It covers 16 layouts, full instruments and map sharing. The video uses a second session with timed synthetic Manager packets. The 30 fps capture file is independent of display throughput on NBT hardware. The checked-in instrument paths and English sound pack are installed by `tools/assets.py`. See `tools/instruments.cjs` and `tools/voice_pack.py` for their formats.
+
 ### UK charger coverage
 
 Run `make test-uk-chargers` from the root with the December UK pack and road file in build/pack. The optional `WAYLINE_CHARGERS` and `WAYLINE_GRAPH` environment variables accept alternate local file paths. Use the same date for both. When running in WSL, a Linux filesystem is considerably faster for the many small graph reads.
@@ -60,7 +78,7 @@ bash tools/evo.sh
 
 This pins [Manager](https://github.com/NBTFoundry/manager/tree/107cb9595957fd72d36453b900face69227aedc1), checks out the required submodules, downloads the SDK's checksum-pinned 1.6.0 toolchain and builds the verifier and `build/wayline.so`. The [native module toolchain](https://github.com/NBTFoundry/sdk/blob/cc79fbdf0afd2ec16b7bcc3ea38d1556feef0e24/docs/native-apps.md) can build this payload without BMW firmware or a QNX installation.
 
-To verify the distributed builds, copy the original wayline-0.5.7.nbt file into `release/` alongside its public key. No private key is needed to verify them.
+To verify the distributed builds, copy the original wayline-0.5.8.nbt file into `release/` alongside its public key. No private key is needed to verify them.
 
 ```sh
 make verify
@@ -92,7 +110,7 @@ From the project root, verify the locally built live APK using the SDK's apksign
 python3 tools/package.py --parked
 ```
 
-This command uses the signed 0.5.7 file, matching build/wayline.so, build/resources, SDK notices and live Gradle APK. It checks Gradle metadata, rejects a replay APK, verifies Manager's manifest, checks SHA-256 against INSTALL.txt and results.txt, then reads back every ZIP member and link. It does not require a second test APK or an AAB. A new build signed by a different owner must use its own audited fingerprints. The optional private proof generator runs as `node tools/proofs.cjs contact` or `node tools/proofs.cjs auto` after the native captures and Android tests are available in their specified directories. Historical desktop galleries and the old replay package are separate developer resources.
+This command uses the signed 0.5.8 file, matching build/wayline.so, build/resources, SDK notices and live Gradle APK. It checks Gradle metadata, rejects a replay APK, verifies Manager's manifest, checks SHA-256 against INSTALL.txt and results.txt, then reads back every ZIP member and link. It does not require a second test APK or an AAB. A new build signed by a different owner must use its own audited fingerprints. The optional private proof generator runs as `node tools/proofs.cjs contact` or `node tools/proofs.cjs auto` after the native captures and Android tests are available in their specified directories. Historical desktop galleries and the old replay package are separate developer resources.
 
 ### Test the phone reader through Manager
 
@@ -130,7 +148,7 @@ export WAYLINE_ARM_EXEC="qemu-arm -L /path/to/armhf -E LD_LIBRARY_PATH=/path/to/
 make test-arm
 ```
 
-The tests use the SDK's fake GL and audio modes. This tests module loading, ABI, file and controller access, graphics calls and the service. It cannot validate the car's GPU, real processor timing, diagnostic gateway or BMW window manager. The separate [simulator](https://github.com/NBTFoundry/simulator) host tests exercise its own SDL window and event translation. Those tests are independent of Wayline's desktop executable.
+The tests use the SDK's fake GL and audio modes. This tests module loading, ABI, file and controller access, graphics calls and the service. It cannot validate the car's GPU, real processor timing, diagnostic gateway or BMW window manager. The separate [simulator](https://github.com/NBTFoundry/simulator) host tests exercise its own SDL window and event translation. Those tests are independent of Wayline's desktop executable. The fake audio sink checks a non-silent stereo stream for the example prompt. Physical speaker output and interactions with BMW sources still require a parked head-unit check.
 
 ## Matching firmware for a full EVO simulation
 

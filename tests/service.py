@@ -18,6 +18,8 @@ with tempfile.TemporaryDirectory() as d:
     packets=[]
     scans=[]
     power_times=[]
+    combined=[]
+    reject_pair=False
     outside=8
     inject=[];transient=[]
     problems=[]
@@ -54,6 +56,10 @@ with tempfile.TemporaryDirectory() as d:
     def response(did):
         q={0xddbc:struct.pack('>HHH',673,965,80),0xdd68:struct.pack('>H',36924),
            0xdd69:struct.pack('>i',11125 if charging else drive_current if drive_current is not None else -4095),
+           0xdea7:struct.pack('>HhhB',18620,95,96,5),0xdea6:struct.pack('>hh',3200,3300),
+           0xde8c:struct.pack('>hhhhh20x',2350,2450,2400,2500,2100),
+           0xde86:struct.pack('>HHHBBHH',231,42,3710,137,0,0,0),
+           0x6335:bytes([0,0,0,94]),
            0xd10d:struct.pack('>II',48123,48123),
            0xd111:struct.pack('>6H',1560,2170,0,65535,16700,96),
            0xdcdd:bytes([int(open_doors),0,0,0,0,int(open_doors),2,1,0,0,0,0]),
@@ -61,7 +67,7 @@ with tempfile.TemporaryDirectory() as d:
         if did in q:return q[did]
         wheel=did-0xdc98
         assert 0<=wheel<=3
-        return struct.pack('<4xBHb21x',wheel,2250+wheel*120,14+wheel)
+        return struct.pack('<4xBHbH5xH12x',wheel,2250+wheel*120,14+wheel,2400,45+wheel)
     def emulate():
         bus.settimeout(.25)
         try:
@@ -75,9 +81,21 @@ with tempfile.TemporaryDirectory() as d:
                     result={0x07:'59 02 ff e0 ab 01 08 e0 ab 02 05',0x15:'7f 19 31'}.get(ecu,'59 02 ff')
                     bus.send(struct.pack('<BBHBB',0x81,ecu,seq,0,1)+bytes.fromhex(result))
                     continue
+                if q[6:]==bytes.fromhex('22 DD 68 DD 69'):
+                    assert op==1 and timeout==800 and ecu==7
+                    combined.append(time.monotonic())
+                    if reject_pair:
+                        bus.send(struct.pack('<BBHBB',0x81,ecu,seq,0,1)+b'\x7f\x22\x31')
+                    else:
+                        power_times.append(combined[-1])
+                        answer=b'\x62\xdd\x68'+response(0xdd68)+b'\xdd\x69'+response(0xdd69)
+                        bus.send(struct.pack('<BBHBB',0x81,ecu,seq,0,1)+answer)
+                    continue
                 assert op==1 and timeout==800 and len(q)==9 and q[6]==0x22
                 did=int.from_bytes(q[7:9],'big')
-                assert ecu==(0x56 if did==0xdcdd else 0x60 if did in (0xd10d,0xd111) else 0x29 if did<0xdd00 else 0x07)
+                assert ecu==(0x56 if did==0xdcdd else 0x60 if did in (0xd10d,0xd111)
+                             else 0x1a if did in (0xdea7,0xdea6,0xde8c) else 0x15 if did==0xde86
+                             else 0x29 if 0xdc98<=did<=0xdc9b else 0x07)
                 answer=response(did)
                 packets.append(did)
                 if did==0xdd69:power_times.append(time.monotonic())
@@ -96,7 +114,7 @@ with tempfile.TemporaryDirectory() as d:
         while not stop.is_set():
             seq+=1
             for name,value in [('sensors.temperatureExterior',outside),('driving.speedActual',88 if moving else 0),
-                               ('driving.displayRangeElectricVehicle',156),('sensors.temperatureInterior',20),
+                               ('driving.acceleration','{"lateral":1.22,"longitudinal":-0.81}'),('sensors.temperatureInterior',20),
                                ('driving.acceleratorPedal','{"position":%d,"ecoPosition":0}'%(23 if moving and not brake else 0)),
                                ('driving.brakeContact',int(brake)),
                                ('climate.seatHeatDriver',2),
@@ -163,12 +181,14 @@ with tempfile.TemporaryDirectory() as d:
         for _ in range(9):key('Right')
         time.sleep(.3)
         moving=True
-        wait_for(lambda:len(set(packets))>=11)
+        wait_for(lambda:{0xddbc,0xdd68,0xdd69,0xddc0,0xd111}.issubset(packets))
+        assert not set(packets)&{0xdea7,0xdea6,0xde8c,0xde86,0x6335}
         wait_for(lambda:packets.count(0xdd69)>=2)
         time.sleep(1)
         capture('monitor')
         key('o')
         time.sleep(.3)
+        wait_for(lambda:{0xd10d,0xdcdd}.issubset(packets))
         capture('vehicle-bridge')
         wait_for(lambda:(store/'climate.bin').is_file(),10)
         def moving_distance():
@@ -244,8 +264,16 @@ with tempfile.TemporaryDirectory() as d:
                 for k in ('o','Left','Left','Left','Left','Left','Return','Right','Return','o'):key(k)
                 time.sleep(.9)
                 cadence=measure(name,6)
-                assert (.9<=cadence<1.55 if not index else .45<=cadence<.94),cadence
+                assert (.9<=cadence<1.55 if not index else .24<=cadence<.54),cadence
                 capture('power-'+name.lower())
+            assert len(combined)>=6
+            reject_pair=True
+            count=len(combined)
+            wait_for(lambda:len(combined)>count)
+            count=len(combined)
+            assert .32<=measure('Live fallback',6)<.58
+            assert len(combined)==count
+            print('PASS accepted combined reads, rejected combination falls back once to paired DIDs')
             key('d');time.sleep(.7)
             capture('power-pack')
             key('BackSpace')
@@ -264,9 +292,16 @@ with tempfile.TemporaryDirectory() as d:
             time.sleep(1.6)
             brakeFrame=capture('braking-bridge')
             assert brakeFrame.getpixel((385,67))==(105,214,255)
+            assert not set(packets)&{0xdea7,0xdea6,0xde8c}
+            # Panorama -> Pulse. Motor and inverter reads belong to the
+            # visible panel. They must not slow down the continuous pairs.
+            for k in ('Down','Right','Right','Right','Right','Return'):key(k)
+            wait_for(lambda:{0xdea7,0xdea6,0xde8c}.issubset(packets))
+            assert .32<=measure('Pulse',7)<.66
+            capture('motor-bridge')
             # Exercise real worker timing, including the Live rate, not just
             # the sample parser. A single fault must not sleep a whole minute.
-            for identifier,failure in ((0xdd69,1),(0xdd68,5),(0xdcdd,5),(0xdd68,0x78),(0xdd69,3)):
+            for identifier,failure in ((0xdd69,1),(0xdd68,5),(0xdea7,5),(0xdd68,0x78),(0xdd69,3)):
                 inject.append((identifier,failure))
                 wait_for(lambda:not inject,9)
                 _,_,at,initial=transient[-1]
@@ -277,6 +312,12 @@ with tempfile.TemporaryDirectory() as d:
                 print('PASS recovered after %04x status %d in %.2f s'%(identifier,failure,elapsed))
             # Retain the last failure even when the current feed is healthy.
             key('o');time.sleep(.6);capture('power-health');key('o')
+            key('d');time.sleep(1.25)
+            capture('pulse-map-bridge')
+            for k in ('a','Down','Left','Left','Left','Left','Return'):key(k)
+            time.sleep(.85);start=len(packets);time.sleep(2.4)
+            assert not set(packets[start:])&{0xdea7,0xdea6,0xde8c}
+            print('PASS motor request lease followed the selected Drive layout')
             drive_current=-4095
             brake=False
             moving=False;charging=False
@@ -286,6 +327,8 @@ with tempfile.TemporaryDirectory() as d:
             time.sleep(6)
             assert capture('drive-before-charge').getpixel((385,67))==(105,214,255)
             time.sleep(11.5)
+            wait_for(lambda:0xde86 in packets)
+            assert 0x6335 not in packets  # Health is on the summary, not the live curve.
             assert capture('auto-charging').getpixel((647,67))==(105,214,255)
             charging=False;moving=True
             time.sleep(3.9)
@@ -321,6 +364,7 @@ with tempfile.TemporaryDirectory() as d:
             open_doors=False
             moving=True
         key('Return')
+        wait_for(lambda:{0xdc98,0xdc99,0xdc9a,0xdc9b}.issubset(packets))
         capture('wheels-bridge')
         close(app)
         before=len(packets)
@@ -329,6 +373,8 @@ with tempfile.TemporaryDirectory() as d:
         outside=22
         time.sleep(10)
         assert server.poll() is None and len(packets)>before+3
+        extra=packets[before+1:]
+        assert set(extra)<={0xdd68,0xdd69,0xddc0,0xd111},extra
         assert not (store/'readings.wlb').exists()
         print('PASS background reads while the display process is absent, no snapshot churn')
         moving=False
@@ -377,7 +423,15 @@ with tempfile.TemporaryDirectory() as d:
         key('o')
         assert (store/'session.wlb').stat().st_size>32
         for k in ('u','d','d','Down','Return'):key(k)  # All pages > Energy > Charging
+        wait_for(lambda:0xde86 in packets)
+        assert 0x6335 not in packets
         charge=capture('session-bridge')
+        key('Return')
+        wait_for(lambda:0x6335 in packets)
+        time.sleep(.6);capture('summary-bridge')
+        key('Return')
+        time.sleep(.3)
+        print("PASS charger supply only on Charging and battery health on the session summary")
         key('o')
         key('Left');key('Left')  # Charging opens on Target, two detents to Diagnostics
         time.sleep(.4)
@@ -485,9 +539,12 @@ with tempfile.TemporaryDirectory() as d:
         assert server.poll() is None and len(packets)==n and 'Wayline EV1' not in latest()
         print("PASS saved Off and damaged preference both prevent background reads")
         assert not problems,problems
-        assert set(packets)=={0xd111,0xd10d,0xdcdd,0xddbc,0xdd68,0xdd69,0xddc0,0xddbf,0xdc98,0xdc99,0xdc9a,0xdc9b}
+        expected={0xd111,0xd10d,0xdcdd,0xddbc,0xdd68,0xdd69,0xddc0,0xddbf,0xdc98,0xdc99,0xdc9a,0xdc9b}
+        expected.update([0xde86,0x6335])
+        if not arm:expected.update([0xdea7,0xdea6,0xde8c])
+        assert set(packets)==expected,(set(packets)-expected,expected-set(packets))
         if arm:print("PASS ARM service and x86 desktop viewer")
-        print("PASS 12 read-only identifiers, manual diagnostic scans only, no writes")
+        print("PASS %d read-only identifiers, manual diagnostic scans only, no writes"%len(expected))
     finally:
         stop.set()
         for p in (app,server):

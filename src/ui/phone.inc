@@ -115,36 +115,36 @@ void enterPlace(const State& t){
     text(449,505,1,blue,c.digits?"Delete before 0":"Delete before A");
     title(Pin,c.postal?"Postcode matches":"Phone search");
     if(c.suggestions.count){
-        text(912,197,1,mint,t.demo?"Offline sample":"Offline   /   Great Britain");
+        rowLabel(Mark::Files,197,1,mint,t.demo?"Offline sample":"Offline   /   Great Britain");
         for(unsigned i=0;i<c.suggestions.count;i++){
             char code[10];
             Controls::displayCode(code,sizeof code,c.suggestions.first[i].code);
             int y=251+50*i;
-            text(915,y,5,white,"%s",code);
+            rowLabel(Mark::Location,y,5,white,"%s",code);
             if(i+1<c.suggestions.count)rect(915,y+14,406,1,0x29455f);
         }
-        text(912,508,1,blue,c.suggestions.more?"Keep typing to narrow the list":"Tilt right to choose");
+        rowLabel(Mark::Knob,508,1,blue,c.suggestions.more?"Keep typing to narrow the list":"Tilt right to choose");
     }else{
         if(t.choosingPin){
-            text(911,212,2,mint,"Offline   /   Great Britain");rule(251);
-            text(911,309,3,white,c.query[0]?"No matches yet":"Enter a postcode");
+            rowLabel(Mark::Map,212,2,mint,"Offline   /   Great Britain");rule(251);
+            rowLabel(Mark::Search,309,3,white,c.query[0]?"No matches yet":"Enter a postcode");
             text(911,363,2,dim,"Choose a match to see chargers");
             text(911,397,2,dim,"near that postcode.");
-            text(911,468,1,blue,"BACK to chargers");return;
+            rowLabel(Mark::Station,468,1,blue,"BACK to chargers");return;
         }
         linkStatus(t,213,false);rule(251);
         if(c.postal&&t.postcodes.count&&strlen(c.query)<2){
-            text(911,306,3,white,"Matches as you type");
-            text(911,353,2,dim,t.demo?"Sample areas   OX, SW1, W1, HP1":"England, Scotland and Wales");
-            text(911,422,2,dim,"For Northern Ireland, enter a");
-            text(911,457,2,dim,"postcode and search on the phone.");
+            rowLabel(Mark::Search,306,3,white,"Matches as you type");
+            rowLabel(Mark::Map,353,2,dim,t.demo?"Sample areas   OX, SW1, W1, HP1":"England, Scotland and Wales");
+            rowLabel(Mark::Phone,422,2,dim,"For Northern Ireland, enter a");
+            text(948,457,2,dim,"postcode and search on the phone.");
         }else{
-            text(911,307,3,white,c.postal?(t.postcodes.count?"No local match":"Postcodes not installed"):"Find a town, street or business");
+            rowLabel(Mark::Search,307,3,white,c.postal?(t.postcodes.count?"No local match":"Postcodes not installed"):"Find a town, street or business");
             bool ready=strlen(c.query)>=2;
             text(911,355,2,dim,ready?"Try searching on your phone.":"Type two or more characters.");
             if(ready||(!c.postal&&!t.controlsReady()&&!t.demo))
                 cue(911,406,Control::Right,t.controlsReady()?"Ask Wayline Auto":"Phone setup",2);
-            text(911,462,1,blue,"Open Wayline Auto on your phone.");
+            rowLabel(Mark::Phone,462,1,blue,"Open Wayline Auto on your phone.");
         }
     }
 }
@@ -154,28 +154,28 @@ void destinationDetail(const State& t){
     if(unsigned(c.row)>=c.hits.count)return;
     const Pick& p=c.hits.items[c.row];
     if(t.placeNeedsLink()&&c.local&&!t.demo){
-        screen.disc(922,199,6,mint);text(947,207,3,mint,"Offline postcode");
+        rowLabel(Mark::Map,207,3,mint,"Offline postcode");
     }else linkStatus(t,207,false);
-    fit(910,274,5,white,422,p.label);
-    text(910,319,2,dim,"%.5f, %.5f",p.p.lat/1e6,p.p.lon/1e6);
+    legend(274,Mark::Goal,p.label,390,5,white);
+    rowLabel(Mark::Location,319,2,dim,"%.5f, %.5f",p.p.lat/1e6,p.p.lon/1e6);
     rule(355);
     if(t.routing()){
-        text(910,408,2,white,t.localSearch()?"Using the UK road network":"Requesting a route preview");
+        rowLabel(Mark::Route,408,2,white,t.localSearch()?"Using the UK road network":"Requesting a route preview");
         text(910,451,2,blue,"BACK to cancel the preview");
     }else if(t.choosingPin){
         cue(910,414,Control::Press,"Find chargers here",2);
         text(910,466,1,dim,c.mode==Controls::Preview?"BACK to matches":"Tilt right to preview on map");
     }else if(t.placeNeedsLink()){
-        text(910,405,2,white,t.manager.source==State::Manager::Phone?"Routes need Wayline Auto":"Use the phone or add uk.wlg");
+        rowLabel(Mark::Phone,405,2,white,t.manager.source==State::Manager::Phone?"Routes need Wayline Auto":"Use the phone or add uk.wlg");
         text(910,448,2,blue,"Press for phone setup");
         if(c.mode==Controls::Preview&&c.local&&t.sites.count)cue(911,499,Control::Right,"Chargers near here");
         else text(910,499,1,dim,c.mode==Controls::Preview?"BACK to matches":"Tilt right to see the map");
     }else{
         if(c.mode==Controls::Preview&&c.local&&t.sites.count)cue(911,408,Control::Right,"Chargers near here");
         else text(910,408,2,white,c.mode==Controls::Preview?"BACK to matches":"Tilt right to see the map");
-        text(910,451,2,blue,t.canRequestRoute(p.p)?"Press to calculate route":
+        rowLabel(Mark::RouteOn,451,2,blue,t.canRequestRoute(p.p)?"Press to calculate route":
              t.reviewOnly()?"Press to review on your phone":replyText(t.routeRequirement(p.p)));
-        if(c.local)text(910,499,12,dim,"Check the exact entrance before routing.");
+        if(c.local)rowLabel(Mark::Info,499,12,dim,"Check the exact entrance before routing.");
     }
 }
 void places(State& t){
@@ -183,13 +183,13 @@ void places(State& t){
     if(c.mode==Controls::Offer){
         road::draw(t);
         title(RouteIcon,t.localOffer?"Offline preview":"Route preview");
-        fit(908,211,6,white,427,t.offer.name);
-        text(908,272,7,blue,"%.1f mi    /    %u min",t.offer.length*kMiles,(t.offer.seconds+59)/60);
+        legend(211,Mark::Goal,t.offer.name,390,6,white);
+        rowLabel(Mark::Road,272,7,blue,"%.1f mi    /    %u min",t.offer.length*kMiles,(t.offer.seconds+59)/60);
         rule(306);
-        text(909,353,2,dim,"%.2f kWh   /   %.2f mi/kWh",t.offer.capacity,t.offer.efficiency);
+        rowLabel(Mark::Energy,353,2,dim,"%.2f kWh   /   %.2f mi/kWh",t.offer.capacity,t.offer.efficiency);
         if(t.localOffer&&t.planner.info.to>=25)
-            text(909,391,2,amber,"Road ends %.0f m from pin",t.planner.info.to);
-        else text(909,391,2,dim,t.localOffer?"Test route   /   No traffic or stops":t.remote.incidents(t.book.utc)?"Traffic checked after you start":"No live updates or planned stops.");
+            rowLabel(Mark::Warning,391,2,amber,"Road ends %.0f m from pin",t.planner.info.to);
+        else rowLabel(Mark::Traffic,391,2,dim,t.localOffer?"Test route   /   No traffic or stops":t.remote.incidents(t.book.utc)?"Traffic checked after you start":"No live updates or planned stops.");
         cue(910,453,Control::Press,"Use this route",3);
         text(910,506,1,dim,"BACK to cancel");
         return;
@@ -229,58 +229,58 @@ void places(State& t){
     if(results){destinationDetail(t);return;}
     if(!saved&&c.home==Controls::End&&t.canEnd()){
         title(Flag,"End guidance");
-        fit(910,228,5,white,422,t.book.active()->name);
-        text(910,288,2,dim,"Return to the 3D map.");
-        text(910,327,2,dim,"Your saved routes stay here.");
+        legend(228,Mark::Goal,t.book.active()->name,390,5,white);
+        rowLabel(Mark::Map,288,2,dim,"Return to the 3D map.");
+        rowLabel(Mark::Files,327,2,dim,"Your saved routes stay here.");
         rule(367);
         cue(910,421,Control::Press,"End on iDrive",3);
-        text(910,475,1,dim,"Phone guidance is separate.");
+        rowLabel(Mark::Phone,475,1,dim,"Phone guidance is separate.");
         return;
     }
     title(Pin,c.home==Controls::Postcode?"Postcode search":c.home==Controls::FromBMW?"BMW Navigation":
           c.home==Controls::Recent?"Route history":c.home==Controls::Nearby?"Charging stops":"Wayline Auto");
     linkStatus(t,206,false);
     if(c.home==Controls::Postcode){
-        text(910,275,4,white,t.demo?"Offline sample":t.postcodes.count?"Offline in Great Britain":"Search on the phone");
-        if(t.postcodes.count)text(910,320,2,dim,"%u postcode locations",t.postcodes.count);
-        else text(910,320,2,dim,"Install gb.wlx for offline matches.");
+        rowLabel(Mark::Search,275,4,white,t.demo?"Offline sample":t.postcodes.count?"Offline in Great Britain":"Search on the phone");
+        if(t.postcodes.count)rowLabel(Mark::Location,320,2,dim,"%u postcode locations",t.postcodes.count);
+        else rowLabel(Mark::Files,320,2,dim,"Install gb.wlx for offline matches.");
         rule(365);
-        text(910,417,2,white,t.postcodes.count?"Preview offline with the dial.":"Search in Wayline Auto.");
-        text(910,457,2,dim,t.localRoute()?"Routes use UK roads on iDrive.":t.manager.source==State::Manager::Offline?"Add uk.wlg in Manager.":t.manager.source==State::Manager::Phone?"Routes need Wayline Auto.":"Routes use the phone or uk.wlg.");
+        rowLabel(Mark::Knob,417,2,white,t.postcodes.count?"Preview offline with the dial.":"Search in Wayline Auto.");
+        rowLabel(Mark::Road,457,2,dim,t.localRoute()?"Routes use UK roads on iDrive.":t.manager.source==State::Manager::Offline?"Add uk.wlg in Manager.":t.manager.source==State::Manager::Phone?"Routes need Wayline Auto.":"Routes use the phone or uk.wlg.");
     }else if(c.home==Controls::FromBMW){
-        text(910,275,4,white,"From BMW Navigation");
+        rowLabel(Mark::Navigation,275,4,white,"From BMW Navigation");
         if(t.car.hasDestination(t.now))
-            text(910,325,2,blue,"%.5f, %.5f",t.car.destination.lat,t.car.destination.lon);
-        else text(910,325,2,dim,"No reported destination");
-        rule(367);text(910,420,2,dim,!t.car.hasDestination(t.now)?"Set a BMW destination first.":
+            rowLabel(Mark::Location,325,2,blue,"%.5f, %.5f",t.car.destination.lat,t.car.destination.lon);
+        else rowLabel(Mark::Location,325,2,dim,"No reported destination");
+        rule(367);rowLabel(Mark::Route,420,2,dim,!t.car.hasDestination(t.now)?"Set a BMW destination first.":
             t.placeNeedsLink()?"Press for phone setup.":t.canRequestRoute(Geo::degrees(t.car.destination.lon,t.car.destination.lat))?
             t.localRoute()?"Press for an offline route.":"Press to calculate route.":
             t.reviewOnly()?"Check the pin on your phone.":replyText(t.routeRequirement(Geo::degrees(t.car.destination.lon,t.car.destination.lat))));
-        text(910,462,2,dim,"A saved BMW pin may be old.");
+        rowLabel(Mark::Info,462,2,dim,"A saved BMW pin may be old.");
     }else if(c.home==Controls::Recent){
-        if(saved)fit(910,275,5,white,422,t.book.entries[c.row].valid?t.book.entries[c.row].name:"No saved route");
-        else text(910,275,5,white,"Recent destinations");
+        if(saved)rowLabel(Mark::Route,275,5,white,"%s",t.book.entries[c.row].valid?t.book.entries[c.row].name:"No saved route");
+        else rowLabel(Mark::History,275,5,white,"Recent destinations");
         if(saved&&!t.book.entries[c.row].valid){
-            text(910,327,2,dim,"Save a trip in Wayline Auto.");
+            rowLabel(Mark::Phone,327,2,dim,"Save a trip in Wayline Auto.");
             rule(365);
             text(910,421,2,white,"Press for phone setup.");
             text(910,470,1,blue,"BACK keeps your selection");return;
         }
-        text(910,324,2,dim,"Three route slots are available.");
-        rule(365);text(910,415,2,dim,"Use Settings / Stored routes");
-        text(910,455,2,dim,"to follow the latest phone trip.");
+        rowLabel(Mark::Files,324,2,dim,"Three route slots are available.");
+        rule(365);rowLabel(Mark::Settings,415,2,dim,"Use Settings / Stored routes");
+        text(948,455,2,dim,"to follow the latest phone trip.");
     }else if(c.home==Controls::Nearby){
-        text(910,275,5,white,"%u locations",t.sites.count);
-        text(910,324,2,dim,"Offline UK charger directory");
-        rule(365);text(910,415,2,dim,"Distances are straight line.");
-        text(910,455,2,dim,"Check availability on the phone.");
+        rowLabel(Mark::Location,275,5,white,"%u locations",t.sites.count);
+        rowLabel(Mark::Station,324,2,dim,"Offline UK charger directory");
+        rule(365);rowLabel(Mark::Road,415,2,dim,"Distances are straight line.");
+        rowLabel(Mark::Wireless,455,2,dim,"Check availability on the phone.");
     }else{
-        text(910,271,3,white,"On your phone");
-        text(910,317,2,dim,"Open BMW iDrive and allow");
-        text(910,350,2,dim,"search and music controls.");
+        rowLabel(Mark::Phone,271,3,white,"On your phone");
+        text(948,317,2,dim,"Open BMW iDrive and allow");
+        text(948,350,2,dim,"search and music controls.");
         rule(384);
-        text(910,430,2,white,"Or share from Maps and review");
-        text(910,464,2,white,"the destination in Wayline.");
+        rowLabel(Mark::Send,430,2,white,"Or share from Maps and review");
+        text(948,464,2,white,"the destination in Wayline.");
     }
 }
 void ring(int cx,int cy,int r,double amount,unsigned col){
@@ -320,37 +320,37 @@ void cabin(const State& t){
         cue(320,509,Control::Press,t.doorView?"Climate":"Doors");
         cue(635,509,Control::Right,"Drive");
         if(t.doorView){
-            title(CarIcon,"Doors and boot");
+            title(Mark::Door,"Doors and boot");
             const char* const name[]={"Driver","Passenger","Rear driver side","Rear pass. side","Boot","Bonnet"};
             for(int i=0;i<6;i++){
                 double d=doors?doors[i]:NAN;
                 if(i==4)rule(376);
-                statusLine(192+i*50+(i>=4?8:0),name[i],d==0?"Closed":d==1?"Open":"--",
+                statusLine(192+i*50+(i>=4?8:0),Mark::Door,name[i],d==0?"Closed":d==1?"Open":"--",
                            d==1?amber:d==0?mint:dim);
             }
-            if(!liveDemo&&!t.enabled())text(910,512,1,blue,"OPTION   /   Car readings");
+            if(!liveDemo&&!t.enabled())rowLabel(Mark::Settings,512,1,blue,"OPTION   /   Car readings");
             else cue(910,512,Control::Press,"Back to climate");
         }else{
-            title(Thermo,"Cabin air");
+            title(Mark::Climate,"Cabin air");
             metric(inner,"\177C",1,10);
             rule(303);
-            stat(346,"Set temperature",target,1,"\177C",blue);
-            stat(395,"Outside",t.air(),1,"\177C");
-            text(910,448,2,dim,"Driver seat heat");
+            stat(346,Mark::Adjust,"Set temperature",target,1,"\177C",blue);
+            stat(395,Mark::Outside,"Outside",t.air(),1,"\177C");
+            rowLabel(Mark::Warm,448,2,dim,"Driver seat heat");
             const unsigned warm=0xffab51;
             for(int i=0;i<3;i++){
-                int x=1114+i*43;
+                int x=1127+i*40;
                 if(seat>i)activeLine(x,441,30,warm);
-                else rect(x,440,30,3,0x3b566d);
+                else rect(x,440,28,3,0x3b566d);
             }
             if(std::isfinite(seat))text(-1335,448,2,seat?warm:white,seat?"Lv %.0f":"Off",seat);
             else text(-1335,448,2,dim,"--");
             if(open){
-                text(910,507,2,amber,"%s",t.car.inputs.summary());
+                rowLabel(Mark::Door,507,2,amber,"%s",t.car.inputs.summary());
                 cue(1198,507,Control::Press,"Doors");
             }else if(std::isfinite(t.sample.aux))
-                stat(507,"Auxiliary load",t.sample.aux,2," kW",blue);
-            else text(910,507,1,dim,"Use the BMW climate controls");
+                stat(507,Mark::Aux,"Auxiliary load",t.sample.aux,2," kW",blue);
+            else rowLabel(Mark::Climate,507,1,dim,"Use the BMW climate controls");
         }
     }else{
         const Moving m=t.tripTotals();
@@ -373,12 +373,12 @@ void cabin(const State& t){
             }
         }
         text(56,453,12,dim,"Since monitoring started   /   Moving intervals with fresh readings");
-        title(Graph,"Trip efficiency");
+        title(Mark::Efficiency,"Trip efficiency");
         value(908,250,15,white,m.efficiency(),2);
         text(910,300,5,dim,"mi/kWh");
         rule(347);
-        stat(403,"Distance",m.hours?m.miles:NAN,1," mi");
-        stat(467,"Net energy",m.hours?m.used-m.recovered:NAN,2," kWh",blue);
+        stat(403,Mark::Road,"Distance",m.hours?m.miles:NAN,1," mi");
+        stat(467,Mark::Energy,"Net energy",m.hours?m.used-m.recovered:NAN,2," kWh",blue);
         hint(t);
     }
     if(t.tripView){

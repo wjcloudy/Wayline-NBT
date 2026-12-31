@@ -36,10 +36,13 @@ struct Actions {
         case Vehicle:push="Tyre readings";right="3D view";down=t.side?"Front view":"Side view";break;
         case Tyres:push="Vehicle";right="3D wheels";down=t.psi?"Use bar":"Use psi";break;
         case Drive:
+            if(t.comparing()){
+                turn="Preview layouts";push="Save layout";right=t.driveMap()?"Full screen":"Share with map";left=down="Cancel";break;
+            }
             if(!t.tripView)turn="Graph duration";
             push=t.tripView?"Live power":"Trip figures";
-            right=t.tripView?"Efficiency":t.drivePack?"Show body":"Energy flow";
-            down=t.tripView?"Cabin":push;break;
+            right=t.tripView?"Efficiency":!t.fullDrive()?"Charging":t.driveMap()?"Full screen":"Share with map";
+            down=t.tripView?"Cabin":"Drive layouts";break;
         case Cabin:
             turn="Tilt cabin";push=t.doorView?"Climate":"Doors and boot";
             right="Drive";down=t.cabinView<12?"Top view":"Side view";break;
@@ -54,7 +57,7 @@ struct Actions {
             right=!t.book.active()&&!t.mapZoomable()?"Chargers":"Places";break;
         case Efficiency:
             turn=t.speedAxis()?"Speed band":"Outside air";push=right="Next chart";
-            if(t.plot!=State::Bars)left="Back to bars";
+            if(t.plot!=State::Contours)left="Contours";
             down=t.speedAxis()?"Dial outside air":"Dial speed";
             break;
         case Plan:push="Chargers";right="Overview";down="Edit reserve";break;
@@ -122,6 +125,7 @@ struct Actions {
                 m==VerifyCDS?t.roadSensors()?"Car readings":"Verify level":
                 m==ShareEV?t.sharing()?"Stop sharing":"Share EV data":
                 m==PhoneBattery?t.fromPhone()?"Stop receiving":"Allow phone":
+                m==SpokenTurns?t.prefs.speech?"Mute turns":"Spoken turns":
                 m==MusicSetting?t.musicShown()?"Hide music":"Show music":
                 m==AutoViews?t.autoViews()?"Keep view":"Auto switch":
                 m==Learn?t.learning().enabled?"Pause learning":"Learn and save":m==Forget?"Review reset":"Reload";

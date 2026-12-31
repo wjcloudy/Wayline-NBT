@@ -49,7 +49,7 @@ def tour(d):
     turn(2, .86)
     press(wait=1.52)
     press(wait=1.98)
-    press(4, .95)               # Back to bars
+    press(4, .95)               # Back to contours
     press(128, 2.1)             # MAP
 
 

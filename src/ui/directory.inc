@@ -142,12 +142,12 @@ void linkPage(const State& t){
         if(i<2)rect(127,y+67,659,1,0x263e58);
     }
     text(56,509,1,blue,t.localRoute()?"Offline routing ready. Use the phone for address search.":"NBT Manager installs apps and map files. Wayline Auto plans routes.");
-    title(Nav,"Connection");
-    statusLine(221,"Diagnostics",t.demo?"Demo":t.diagText());
-    statusLine(274,"Dial controls",mode>=5?"Nav + traffic":mode>=3?"Navigation":mode==2?t.musicShown()?"Search + music":"Search":mode==1&&t.musicShown()?"Music only":"No session",ready?mint:dim);
-    statusLine(327,"Send car data",t.sharing()?"Sharing":"Off",t.sharing()?mint:dim);
+    title(Mark::Link,"Connection");
+    statusLine(221,Mark::Diagnostics,"Diagnostics",t.demo?"Demo":t.diagText());
+    statusLine(274,Mark::Knob,"Dial controls",mode>=5?"Nav + traffic":mode>=3?"Navigation":mode==2?t.musicShown()?"Search + music":"Search":mode==1&&t.musicShown()?"Music only":"No session",ready?mint:dim);
+    statusLine(327,Mark::Send,"Send car data",t.sharing()?"Sharing":"Off",t.sharing()?mint:dim);
     rule(354);
-    text(910,398,1,dim,"Local readings work without a phone.");
-    text(910,428,1,dim,"EV sharing is a separate setting.");
+    rowLabel(Mark::Car,398,1,dim,"Local readings work without a phone.");
+    rowLabel(Mark::Send,428,1,dim,"EV sharing is a separate setting.");
     cue(909,490,Control::Press,t.linkReturn>=0?"Return":t.demo?"Help":"EV sharing settings",3);
 }

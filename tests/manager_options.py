@@ -17,7 +17,7 @@ with tempfile.TemporaryDirectory() as tmp:
         d.push(32)
         assert d.shot('manager-start').getpixel((417,67))==BLUE
         d.push(8)
-        d.turn(9)
+        d.turn(10)  # Car readings to Music
         d.push()
         assert d.shot('manager-music').getpixel((906,67))==BLUE
         d.push(4)

@@ -27,20 +27,27 @@ static void peakTests(){
     h.step(2000,-120,72,2050); // same sample cannot raise the opposite peak
     h.step(5000,-42,58,5050);
     h.step(8000,18,20,8000);
-    auto a=h.read(10999);
-    assert(a.power.held(10999)==85&&a.regen.held(10999)==31);
-    assert(std::isnan(a.power.held(11000))&&h.read(11000).power.kw==42);
-    assert(h.read(11999).regen.kw==31&&h.read(12000).regen.kw==18);
-    h.step(12500,48,0,12500); // stationary charging can't count as recovery
-    h.step(12500,48,32,12505);assert(h.read(12505).regen.kw==18);
-    h.step(13000,-72,NAN,13000);h.step(13000,-72,36,13000);
-    assert(!h.read(13000).power.at&&!h.read(13000).regen.at);
-    h.step(14500,-72,87,14500);assert(h.read(14500).power.kw==72);
-    assert(!h.read(20500).power.at); // 6 seconds without a sample
-    h.step(21400,21,40,21400);
-    assert(h.read(21400).regen.kw==21&&!h.read(21400).power.at);
-    h.step(24000,40,35,23000);assert(!h.read(24000).regen.at);
-    puts("PASS independent 10 s draw and regen peaks, duplicate samples, stationary charge and lost speed");
+    for(unsigned at=8500;at<=60500;at+=500)h.step(at,-6,70,at);
+    auto a=h.read(60999);
+    assert(a.power.held(60999)==85&&a.regen.held(60999)==31);
+    assert(std::isnan(a.power.held(61000))&&h.read(61000).power.kw==42);
+    assert(h.read(61999).regen.kw==31&&h.read(62000).regen.kw==18);
+    h.step(62500,48,0,62500); // stationary charging can't count as recovery
+    h.step(62500,48,32,62505);assert(h.read(62505).regen.kw==18);
+    h.step(63000,-72,NAN,63000);h.step(63000,-72,36,63000);
+    assert(!h.read(63000).power.at&&!h.read(63000).regen.at);
+    h.step(64500,-72,87,64500);assert(h.read(64500).power.kw==72);
+    assert(!h.read(70500).power.at); // 6 seconds without a sample
+    h.step(71400,21,40,71400);
+    assert(h.read(71400).regen.kw==21&&!h.read(71400).power.at);
+    h.step(74000,40,35,73000);assert(!h.read(74000).regen.at);
+    // Wrap the ring several times, check a repeated maximum resets its
+    // own clock and the strongest remaining value is selected on expiry.
+    for(unsigned at=75000;at<400000;at+=500)
+        h.step(at,at==332000||at==340000?-100:at==395000?-80:12,40,at);
+    assert(h.read(399999).power.held(399999)==100);
+    assert(h.read(400000).power.held(400000)==80&&h.read(400000).regen.held(400000)==12);
+    puts("PASS independent 60 s draw and regen peaks, ring wrap, duplicate samples, stationary charge and lost speed");
 }
 static void thermalTests(){
     Climate h;
@@ -96,6 +103,37 @@ static void thermalTests(){
     assert(restored.total()==miles);
     puts("PASS air/cell matched comparisons, confidence, auxiliary energy, old profiles and corruption");
 }
+static void accelerationTests(){
+    const char* first=R"({"acceleration":{"lateral":-1.96,"longitudinal":0.98}})";
+    const char* absent=R"({"acceleration":{"longitudinal":65535.00,"lateral":-0.19}})";
+    Force g=Dynamics::decode(first);
+    assert(g.both()&&!g.inferred&&fabs(g.lateral+.2)<.001&&fabs(g.along-.1)<.001);
+    g=Dynamics::decode(absent);
+    assert(!g.both()&&std::isfinite(g.lateral)&&std::isnan(g.along));
+    for(const char* json:{R"({"acceleration":{"longitudinal":0,"longitudinal":2}})",
+        R"({"acceleration":{"lateral":-65,"longitudinal":65535}})",R"({"error":400})",
+        R"({"acceleration":{"lateral":1,"longitudinal":0}}X)",R"({"acceleration":{"lateral":1}})",
+        R"({"acceleration":{"lateral":null,"longitudinal":2}})"}){
+        g=Dynamics::decode(json);assert(std::isnan(g.lateral)&&std::isnan(g.along));
+    }
+    Dynamics d;Reading speed;
+    speed.at=1000;speed.value=72;d.observe(speed);d.receive(first,1,1000);
+    assert(d.view(2200).both());d.receive(first,1,2300);
+    assert(!d.view(2350).both()&&std::isnan(d.view(2350).along)); // cached seq
+    speed.at=2500;speed.value=66.6;d.observe(speed);d.receive(absent,2,2500);
+    g=d.view(2501);
+    assert(g.both()&&g.inferred&&fabs(g.along+1/9.80665)<.0001);
+    assert(!d.view(3850).both()&&d.view(3850).inferred);
+    assert(std::isnan(d.view(4700).along)&&!d.view(4700).inferred);
+    speed.at=5300;speed.value=180;d.observe(speed); // large gap
+    assert(std::isnan(d.view(5300).along));
+    speed.at=6300;speed.value=180;d.observe(speed);
+    assert(d.view(6300).along==0&&d.view(6300).inferred);
+    d.receive(first,3,6400);assert(!d.view(6401).inferred&&d.view(6401).both());
+    d.receive(nullptr,0,6500);assert(!d.view(6500).both());
+    speed.value=NAN;d.observe(speed);assert(std::isnan(d.view(6600).along));
+    puts("PASS CDS lateral and longitudinal g, signed axes, independent sentinel, cached sequence and speed estimate expiry");
+}
 static void bodyTests(){
     using B=BusReadings;
     B bus;
@@ -125,7 +163,7 @@ static void bodyTests(){
     puts("PASS body door states, independent timeouts, duplicate odometer, auxiliary load and pedal fields");
 }
 int main(int argc,char** argv){
-    powerHealthTests();peakTests();thermalTests();bodyTests();
+    powerHealthTests();peakTests();thermalTests();bodyTests();accelerationTests();
     {
         Car car;Sample sample;
         car.fields[Car::Reported].receive("{\"SOCBatteryHybrid\":44.2}","sensors.SOCBatteryHybrid",0,100,1,7000);
@@ -136,12 +174,13 @@ int main(int argc,char** argv){
         assert(out.update(8000,1800000000,car,sample));
         assert(strstr(out.energy,"Wayline EV1 1800000000 C 442 1 -9999 -35 "));
         assert(!out.update(9000,1800000001,car,sample));
+        sample.auxAt=10000;sample.rangeKm=156.2;
         sample.levelAt=sample.powerAt=10000;
         sample.pack.soc=0;sample.pack.volts=404.18;sample.pack.amps=-8.7;
         assert(out.update(10500,1800000002,car,sample));
-        assert(strstr(out.energy," S 0 0 -9999 -35 40418 -87 0 10000 "));
+        assert(strstr(out.energy," S 0 0 1562 -35 40418 -87 0 10000 "));
         assert(out.update(16000,1800000008,car,sample));
-        assert(strstr(out.energy," S 0 6 -9999 -35 -9999 -9999 -1 0 "));
+        assert(strstr(out.energy," S 0 6 1562 -35 -9999 -9999 -1 0 "));
         assert(out.update(68000,1800000060,car,sample));
         assert(strstr(out.energy," X -9999 -1 -9999 -9999 "));
         assert(out.update(7208000,1800007200,car,sample));
@@ -155,10 +194,43 @@ int main(int argc,char** argv){
     }
     using R=BusReadings;
     R r;
+    {
+        const uint8_t combined[]={0x62,0xdd,0x68,0x90,0x3c,0xdd,0x69,0xff,0xff,0xf0,0x01};
+        assert(r.acceptPair(combined,sizeof combined,990));
+        auto p=r.view(1000);
+        assert(p.powerAt==990&&fabs(p.pack.volts-369.24)<.001&&fabs(p.pack.amps+40.95)<.001);
+        assert(!r.acceptPair(combined,10,1100)&&r.view(1110).powerAt==990);
+        uint8_t damaged[11];memcpy(damaged,combined,11);damaged[6]=0x68;
+        assert(!r.acceptPair(damaged,11,1200));
+        damaged[6]=0x69;damaged[7]=0x7f;
+        assert(!r.acceptPair(damaged,11,1200)&&r.view(1300).powerAt==990);
+        assert(!r.stamp[R::Voltage]);
+        const uint8_t shaft[]={0x62,0xde,0xa7,0x2c,0xa9,0xff,0x6d,0xff,0x71,5};
+        assert(r.accept(R::Shaft,shaft,sizeof shaft,3000));
+        assert(r.view(6499).drive.rpm==716.5&&r.view(3001).drive.torque==-73.5);
+        assert(std::isnan(r.view(2999).drive.rpm)&&std::isnan(r.view(6500).drive.torque));
+        assert(!r.accept(R::Shaft,shaft,sizeof shaft-1,3100)&&!r.view(3101).drive.shaftAt);
+        for(int i=R::Access;i<R::Count;i++){
+            assert(!R::wanted(i,0)&&R::wanted(i,1u<<(i-R::Access)));
+            assert(!r.accept(i,shaft,3,3100));
+        }
+        assert(!R::wanted(R::Temperature,0)&&R::wanted(R::Current,0)&&!R::wanted(R::RearR,0));
+        unsigned train=R::ongoing(true,false,false),share=R::ongoing(false,false,true);
+        for(int j=0;j<R::Count;j++){
+            assert(R::wanted(j,train)==(j==R::Voltage||j==R::Current||j==R::Temperature||j==R::Auxiliary));
+            assert(R::wanted(j,share)==(j<R::Mileage));
+        }
+        assert(R::ecu(R::Shaft)==0x1a&&R::ecu(R::Inverter)==0x1a&&R::ecu(R::Supply)==0x15&&R::ecu(R::Health)==7);
+        r=R();
+    }
     if(argc==2){
         FILE* f=fopen(argv[1],"r");assert(f);
         int index; char hex[194]; double a,b; unsigned total=0,bad=0;
-        while(fscanf(f,"%d %192s %lf %lf",&index,hex,&a,&b)==4){
+        char line[512];
+        while(fgets(line,sizeof line,f)){
+            double c=NAN,d=NAN;
+            int fields=sscanf(line,"%d %192s %lf %lf %lf %lf",&index,hex,&a,&b,&c,&d);
+            assert((fields==4||fields==6)&&index>=0&&index<R::Count);
             uint8_t data[96];size_t n=strlen(hex)/2;
             for(unsigned i=0;i<n;i++){
                 unsigned v;assert(sscanf(hex+2*i,"%2x",&v)==1);data[i]=v;
@@ -168,12 +240,26 @@ int main(int argc,char** argv){
             }
             bool ok=r.accept(index,data,n,1050);
             Sample s=r.view(1060);
-            if(index>=R::FrontL){
+            assert(s.drive.valid(1060));
+            if(index>=R::FrontL&&index<=R::RearR){
                 Tyre t=s.tyres[index-R::FrontL];
                 if(a>=6.3||b==127){assert(!ok&&std::isnan(t.bar)&&std::isnan(t.degrees));bad++;}
-                else assert(ok&&fabs(t.bar-a)<.001&&t.degrees==b);
+                else {
+                    assert(ok&&fabs(t.bar-a)<.001&&t.degrees==b&&t.readAt==1050);
+                    if(fields==6)assert(fabs(t.setBar-c)<.001&&t.months==d);
+                    assert(t.fresh(91049)&&!t.fresh(91050)&&!t.fresh(1049));
+                    assert(!r.view(91050).tyres[index-R::FrontL].readAt);
+                }
             }else{
                 assert(ok);
+                const auto& m=s.drive;
+                if(index==R::Auxiliary)assert(fabs(s.rangeKm-a)<.001&&fabs(s.aux-b)<.001);
+                if(index==R::Shaft)assert(m.rpm==a&&m.torque==b&&m.request==c);
+                if(index==R::Motor)assert(fabs(m.motor[0]-a)<.001&&fabs(m.motor[1]-b)<.001);
+                if(index==R::Inverter)assert(fabs(m.phases[0]-a)<.001&&fabs(m.phases[1]-b)<.001&&
+                                            fabs(m.phases[2]-c)<.001&&fabs(m.converter-d)<.001);
+                if(index==R::Supply)assert(fabs(m.supply-a)<.001&&m.ac[0]==b&&m.ac[1]==c&&m.ac[2]==d);
+                if(index==R::Health)assert(m.soh==a);
                 if(index==R::Level)assert(fabs(s.pack.soc-a)<.001);
                 if(index==R::Voltage)assert(fabs(r.volts-a)<.001);
                 if(index==R::Current)assert(fabs(s.pack.amps-a)<.001);
@@ -231,6 +317,23 @@ int main(int argc,char** argv){
             return false;
         }
     } feed;
+    struct Counts {
+        int speed=0,outside=0,cabin=0,location=0,other=0;
+        bool read(const char* key,char*,size_t,uint64_t*){
+            if(!strcmp(key,"driving.speedActual"))++speed;
+            else if(!strcmp(key,"sensors.temperatureExterior"))++outside;
+            else if(!strcmp(key,"sensors.temperatureInterior"))++cabin;
+            else if(!strcmp(key,"navigation.GPSPosition"))++location;
+            else ++other;
+            return false;
+        }
+    } counts;
+    Car selected;selected.inputs.enabled=true;
+    for(unsigned k=0;k<100;++k)selected.poll(counts,2000+k*100,false,false,ReadingPlan::Location);
+    assert(counts.speed==100&&counts.outside==2&&counts.cabin==0&&counts.location==34&&!counts.other);
+    for(unsigned k=0;k<100;++k)selected.poll(counts,12000+k*100,false,false,ReadingPlan::Interior);
+    assert(counts.speed==200&&counts.outside==4&&counts.cabin==2&&counts.location==34&&!counts.other);
+    puts("PASS missing speed cannot cause high-rate temperature reads, GPS and cabin follow the screen");
     Car car;
     for(int i=1;i<=3600;i++){
         feed.seconds=i;

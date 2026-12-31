@@ -39,7 +39,8 @@ def build():
     entries = [(p, "licences/toolchain/" + p.relative_to(licences).as_posix())
                for p in sorted(licences.rglob("*")) if p.is_file()]
     require(entries, "Toolchain notices are missing")
-    for name in ("i3-NOTICE.txt", "NBTFoundry-NOTICE.txt", "Lato.txt", "MPL-2.0.txt"):
+    for name in ("i3-NOTICE.txt", "NBTFoundry-NOTICE.txt", "Lato.txt", "MPL-2.0.txt",
+                 "Tabler-LICENSE.txt", "Readings-NOTICE.txt"):
         entries.append((Path("assets") / name, "licences/" + name))
     entries.extend([
         (public, public.name), (binary, binary.name), (staged, PHONE_DRIVE),

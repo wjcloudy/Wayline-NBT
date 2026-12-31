@@ -1,14 +1,22 @@
 # Wayline for BMW i3 · NBT EVO
 
-**NBT 0.5.7 · Android 0.82 · UK i3 120 Ah · parked developer test**
+**NBT 0.5.8 · Android 0.82 · UK i3 120 Ah · parked developer test**
 
-[Install both from one ZIP](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.7/Wayline-i3-0.5.7-Auto-0.82-Parked.zip) · [Car only](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.7/wayline-0.5.7.nbt) · [Phone APK](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.7/Wayline-Auto-0.82.apk) · [All release files](https://github.com/wjcloudy/Wayline-NBT/releases/tag/v0.5.7)
+[Install both from one ZIP](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.8/Wayline-i3-0.5.8-Auto-0.82-Parked.zip) · [Car only](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.8/wayline-0.5.8.nbt) · [Phone APK](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.8/Wayline-Auto-0.82.apk) · [All release files](https://github.com/wjcloudy/Wayline-NBT/releases/tag/v0.5.8)
 
-[Controls](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.7/iDrive-controls.png) · [42 native screens](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.7/Wayline-NBT.png) · [Widget gauges](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.7/Widget-gauges.png) · [Motion preview](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.7/wayline-motion.mp4)
+[Controls](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.8/iDrive-controls.png) · [48 native screens](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.8/Wayline-NBT.png) · [Widget gauges](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.8/Widget-gauges.png) · [Motion preview](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.8/wayline-motion.mp4)
+
+[Compare all Drive layouts](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.8/Wayline-Drive.html) · [Full width](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.8/Drive-wide.png) · [BMW split screen](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.8/Drive-split.png) · [Simulated instruments in motion](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.8/Simulated-Drive.mp4)
 
 ## Already have Foundry?
 
-Install **wayline-0.5.7.nbt** in NBT Manager. Bridge 1.26 is required. Read [setup, data flow and controls](docs/Drive.md) before the first parked check.
+Install **wayline-0.5.8.nbt** in NBT Manager. Bridge 1.26 is required. Read [setup, data flow and controls](docs/Drive.md) before the first parked check.
+
+Open **Drive**. Jog **Down**, turn through the 16 instrument layouts and press to save. **Right** switches the map on or off. Try Orbit with tyres and motor output or Vector with G-force. The separate power and regeneration peaks cover 60 seconds. **Efficiency** opens at Contours. The bar chart has been retired.
+
+For faster readings choose **Drive → OPTION → Power graph → Live** and check the measured Hz. The app tries a single request for voltage and current and automatically falls back to separate reads. Grant optional receive-only MOST for a second speed source. Diagnostics now provides BMW range. See [sources, refresh targets and limits](docs/Compatibility.md#refresh-and-speed-sources). The higher speeds have been measured with a simulated gateway. Real rates depend on the car.
+
+**Settings → Spoken turns** adds optional English cues for accepted native routes, including offline routing, while the screen is open. Check audio while parked. The 0.82 APK and UK map files are unchanged.
 
 - **Car readings are on by default.** Grant Car data and Diagnostics. Local BMW polling starts after a fresh speed signal. A saved Off survives app restarts and upgrades. Check **OPTION → Car readings** and **OPTION → Data status**. Leave Phone battery off. No dongle is needed.
 - **Background collection** uses the same package. Grant Service, enable **Start with the car** and leave **Background car readings** on. Fresh speed, pack power and outside temperature can train the saved profile while another app owns the screen. A stale heartbeat pauses readings until speed is fresh again.
@@ -36,4 +44,4 @@ After setting up the Linux SDK, try the desktop simulator with `bash run.sh`, `b
 
 ## Credits
 
-© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. OS Code-Point Open supplies GB postcodes. See [map credits](docs/Maps.md), [vehicle geometry credit](assets/i3-NOTICE.txt), [Lato](assets/Lato.txt) and [NBTFoundry](assets/NBTFoundry-NOTICE.txt). BMW and iDrive are trademarks of BMW AG. This is an independent private project.
+© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. OS Code-Point Open supplies GB postcodes. See [map credits](docs/Maps.md), [vehicle geometry credit](assets/i3-NOTICE.txt), [Tabler icons](assets/Tabler-LICENSE.txt), [OBDb signal credits](assets/Readings-NOTICE.txt), [Lato](assets/Lato.txt) and [NBTFoundry](assets/NBTFoundry-NOTICE.txt). BMW and iDrive are trademarks of BMW AG. This is an independent private project.

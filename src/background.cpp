@@ -29,7 +29,7 @@ struct Catchup {
     uint32_t generation,count,recent,reserved;
     // A charge trace followed by up to two minutes of signed battery power.
     // Only sent once on return. Background data stays in service RAM.
-    ReadingPoint points[16000+320];
+    ReadingPoint points[16000+Sessions::RecentCapacity];
 };
 constexpr size_t header=offsetof(Catchup,points);
 bool writeTrace(const char* dir,const Reply& r,const Sessions& log){
@@ -55,7 +55,7 @@ void readTrace(const char* dir,const Reply& r,Sessions& log){
     auto* p=reinterpret_cast<Catchup*>(buffer+8);
     if(n>header+8&&!memcmp(buffer,"WLC3",4)&&le32(buffer+4)==crc(buffer+8,n-8)&&
        p->instance==r.instance&&p->viewer==r.viewer&&p->generation==r.history&&p->count<=16000&&
-       p->recent<=320&&n==8+header+(p->count+p->recent)*sizeof(ReadingPoint)&&
+       p->recent<=Sessions::RecentCapacity&&n==8+header+(p->count+p->recent)*sizeof(ReadingPoint)&&
        pointsOK(p->points,p->count,r.when)&&pointsOK(p->points+p->count,p->recent,r.when,true)){
         log.recent.clear();
         for(unsigned i=0;i<p->recent;i++){
@@ -70,7 +70,7 @@ void readTrace(const char* dir,const Reply& r,Sessions& log){
     free(buffer);
 }
 bool valid(const Reply& r){
-    if(!r.powerHealth.valid(r.when))return false;
+    if(!r.powerHealth.valid(r.when)||r.nPower>8||!pointsOK(r.powerTail,r.nPower,r.when,true))return false;
     if(!r.learning.valid()||r.automatic>1||r.consentError>1||(r.phoneMode==2&&r.automatic))return false;
     if(!r.peaks.power.valid(r.when)||!r.peaks.regen.valid(r.when))return false;
     if(!r.track.valid()||!r.codes.valid()||r.codes.at>r.when)return false;
@@ -84,9 +84,13 @@ bool valid(const Reply& r){
         if(!Climate::validRow(r.paired[i][j],r.climate[i][j].miles))return false;
     const Sample& s=r.sample;
     auto check=[](double v,double lo,double hi){return std::isnan(v)||(std::isfinite(v)&&v>=lo&&v<=hi);};
-    for(auto& t:s.tyres)if(!check(t.bar,0,6.3)||!check(t.degrees,-50,120))return false;
+    for(auto& t:s.tyres){
+        if(!check(t.setBar,.5,6.2991)||!check(t.months,0,180))return false;
+        if(!check(t.bar,0,6.3)||t.bar>=6.3||!check(t.degrees,-50,120)||t.readAt>r.when)return false;
+        if(!t.readAt&&(std::isfinite(t.bar)||std::isfinite(t.degrees)||std::isfinite(t.months)||std::isfinite(t.setBar)))return false;
+    }
     for(double d:s.doors)if(!std::isnan(d)&&d!=0&&d!=1)return false;
-    if(s.accessAt>r.when||s.auxAt>r.when||s.odoAt>r.when||!check(s.aux,0,30)||
+    if(!s.drive.valid(r.when)||s.accessAt>r.when||s.auxAt>r.when||s.odoAt>r.when||!check(s.aux,0,30)||
         !check(s.rangeKm,0,1000)||!check(s.odoKm,1,2000000))return false;
     return s.tempAt<=r.when&&s.cellAt<=r.when&&s.powerAt<=r.when&&s.levelAt<=r.when&&
         check(s.pack.soc,0,100)&&check(s.pack.volts,200,450)&&check(s.pack.amps,-600,600)&&
@@ -95,6 +99,8 @@ bool valid(const Reply& r){
 }
 Sample visible(const Sample& s,uint64_t now){
     Sample out=s;
+    out.drive.expire(now);
+    for(auto& t:out.tyres)if(!t.fresh(now))t=Tyre();
     if(!s.accessAt||now-s.accessAt>=5500){
         out.accessAt=0;for(double& d:out.doors)d=NAN;
     }
@@ -207,9 +213,9 @@ void Client::init(const char* path){
 bool Client::send(Action action,const Request* msg,unsigned ticket,unsigned unit){
     uint64_t now=monotonic_ms();
     if(!attached||awaiting||(!instance&&action!=Connect))return false;
-    Command c={instance,viewer,now,uint32_t(action),++seq,utcNow(),msg?*msg:Request(),ticket,unit,rate,unsigned(body),unsigned(music)};
+    Command c={instance,viewer,now,uint32_t(action),++seq,utcNow(),msg?*msg:Request(),ticket,unit,rate,panels,unsigned(music)};
     if(!write(dir,request,c)){fault=true;return false;}
-    nextPing=now+(action==Connect?1800:(rate||body)?1500:15000);
+    nextPing=now+(action==Connect?1800:(rate||panels)?1500:15000);
     if(action!=Connect&&action!=Present&&action!=Disconnect)awaiting=c.sequence;
     nextRead=0;return true;
 }
@@ -230,7 +236,7 @@ void Client::close(){
 }
 void Client::tick(uint64_t now,RouteBook& book,Sample& s,Sessions& log,Climate& profile){
     if(now>=nextRead){
-        nextRead=now+(rate?105:240);
+        nextRead=now+(rate==2?65:rate?100:240);
         Reply r{};
         if(read(dir,snapshot,r)&&r.viewer==viewer&&r.when!=lastReply&&fresh(now,r.when,r.wall)&&valid(r)){
             bool newService=instance!=r.instance;
@@ -245,8 +251,11 @@ void Client::tick(uint64_t now,RouteBook& book,Sample& s,Sessions& log,Climate& 
             for(unsigned i=0;i<r.nTail;i++){
                 const auto& v=r.tail[i];log.trace.add(v.time,v.kw,v.deg);
             }
-            if(r.sample.powerAt&&std::isfinite(r.sample.pack.kw()))
-                log.recent.add(r.sample.powerAt,r.sample.pack.kw(),r.sample.pack.temp);
+            // Catch every measured pair even if the renderer skipped a
+            // snapshot during a transition. Series::add deduplicates by time.
+            for(unsigned i=0;i<r.nPower;i++){
+                const auto& v=r.powerTail[i];log.recent.add(v.time,v.kw,v.deg);
+            }
             log.kwh=r.kwh;log.start=r.start;log.lastPositive=r.lastPositive;log.confirmed=r.confirmed;
             if(revision!=r.learning.revision){
                 if(profile.load(dir))revision=r.learning.revision;
@@ -322,8 +331,8 @@ int serve(Lifecycle& life){
                 // automatically. Higher rates can never start diagnostics.
                 unsigned requested=c.action!=Disconnect&&c.graphRate<=2?c.graphRate:0;
                 fastUntil=requested?c.when+3300:0;
-                bool showBody=c.action!=Disconnect&&c.bodyView==1;
-                monitor.foregroundRate(requested,showBody?c.when+3300:fastUntil,showBody);
+                unsigned panels=c.action!=Disconnect&&c.panels<=BusReadings::Mask?c.panels:0;
+                monitor.foregroundRate(requested,panels?c.when+3300:fastUntil,panels);
                 // Revalidate the slow or consented actions at the point of use.
                 // A speed change can arrive between a foreground press and this poll.
                 auto atRest=[&](){
@@ -426,8 +435,9 @@ int serve(Lifecycle& life){
         bool fromPhone=relay.active(now);
         reply.phoneMode=fromPhone?2:phone.available()?1:0;
         bool exporting=board.share.active(now);
+        monitor.backgroundReads(reply.learning.enabled,log.firstPositive||log.charging(now),exporting);
         if(collect&&(reply.automatic||monitor.active()||fromPhone||exporting)&&car.connected&&now>=nextCDS){
-            car.poll(cds,now,true,exporting);nextCDS=now+500;
+            car.poll(cds,now,true,exporting);nextCDS=now+(now<fastUntil?100:450);
             if(std::isfinite(car.speed(now)))lastRoadSignal=now;
             if(reply.automatic&&now>=retryStart&&!monitor.active()&&!fromPhone&&car.heartbeat==now){
                 reply.failed=!monitor.start();retryStart=reply.failed?now+5000:0;pending=true;
@@ -462,10 +472,16 @@ int serve(Lifecycle& life){
         if(showing){
             bool changed=shownPower!=sample.powerAt||shownLevel!=sample.levelAt||
                 shownTemp!=sample.tempAt||shownCell!=sample.cellAt||
-                shownAux!=sample.auxAt||shownOdo!=sample.odoAt||shownAccess!=sample.accessAt;
-            if(pending||now>=nextPublish||(changed&&now>=reply.when+(now<fastUntil?150:500))){
+                shownAux!=sample.auxAt||shownOdo!=sample.odoAt||shownAccess!=sample.accessAt||
+                reply.sample.drive.shaftAt!=sample.drive.shaftAt||reply.sample.drive.motorAt!=sample.drive.motorAt||
+                reply.sample.drive.inverterAt!=sample.drive.inverterAt||reply.sample.drive.chargerAt!=sample.drive.chargerAt||
+                reply.sample.drive.healthAt!=sample.drive.healthAt;
+            for(int i=0;i<4;i++)changed=changed||reply.sample.tyres[i].readAt!=sample.tyres[i].readAt;
+            if(pending||now>=nextPublish||(changed&&now>=reply.when+(now<fastUntil?95:500))){
                 reply.when=now;reply.wall=utcNow();
                 reply.peaks=sample.powerAt?log.peaks.read(now):PeakPair();
+                reply.nPower=unsigned(std::min(8,log.recent.count));
+                for(unsigned i=0;i<reply.nPower;i++)reply.powerTail[i]=log.recent[log.recent.count-reply.nPower+i];
                 reply.sample=sample;reply.enabled=monitor.active();reply.status=status;
                 reply.start=log.start;reply.lastPositive=log.lastPositive;
                 reply.confirmed=log.confirmed;reply.kwh=log.kwh;
@@ -484,7 +500,7 @@ int serve(Lifecycle& life){
             clear(dir,snapshot);clear(dir,trace);
             seen=0;reply.viewer=0;reply.track=NowPlaying();
         }
-        poll(nullptr,0,now<fastUntil?85:seen?180:450);
+        poll(nullptr,0,now<fastUntil?55:seen?160:450);
     }
     if(board.share.began)board.revoke(phone);
     monitor.stop();reply.learning.checkpoint(dir,profile);

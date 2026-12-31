@@ -1,4 +1,4 @@
-Wayline 0.5.7   /   BMW i3 NBT EVO   /   Android 0.82
+Wayline 0.5.8   /   BMW i3 NBT EVO   /   Android 0.82
 Private parked test. No firmware is included.
 
 If NBT Manager is installed
@@ -6,9 +6,9 @@ If NBT Manager is installed
    accepts bridge 1.26. Version 0.57.4 accepted the package in local tests.
    Version 0.43.0 cannot grant it. Never override a refusal.
 2. Use the paired NBT Manager phone app. More > Downloads > Add file,
-   select wayline-0.5.7.nbt, check version and permissions and install.
+   select wayline-0.5.8.nbt, check version and permissions and install.
    This is one signed package including the optional background service.
-   The version sequence is 18. The private signing key stays off the phone.
+   The version sequence is 19. The private signing key stays off the phone.
 3. A new developer key, if needed, is added under Car > Developer keys.
    Only import wayline-public.pem. Compare both devices with the expected
    fingerprint aac9 9184 8083 eb97. Stop on a mismatch.
@@ -16,7 +16,9 @@ If NBT Manager is installed
    diagnostic tools first. Service allows background operation. Enable
    Start with the car in Manager for automatic startup on later trips.
    Files allows route and map transfer. Companion enables the phone link.
-   MOST receive is optional for available radio information.
+   MOST receive is optional for the extra speed feed and radio text.
+   This edition gets BMW range from the instrument cluster using Diagnostics.
+   Read permissions include the motor and charger where supported.
 5. OPTION > Car readings defaults to On. A saved Off is remembered.
    Wait for a fresh BMW speed signal. Keep Phone battery off. Compare
    battery and tyre data with BMW while parked. OPTION > Data status
@@ -31,6 +33,19 @@ If NBT Manager is installed
    background while Manager allows the service to run. To stop learning
    choose Efficiency > OPTION > Learn and save. To stop local monitoring
    turn Car readings off. The service can stop on vehicle sleep.
+
+Drive and audio
+Open Drive, jog Down, turn to preview, Right for map and press to save.
+Left or BACK cancels a preview. Jog Right on Drive to switch map modes.
+Start with Orbit or Vector. Draw and regeneration peaks cover 60 seconds.
+Drive > OPTION > Power graph > Live tries a 4 Hz combined pack read or
+3 Hz with separate reads. Check measured Hz, Paired or Separate, speed
+source and gaps. Expect lower rates on a busy car. Normal remains the
+default. Other pages release high-rate requests and unneeded sensors.
+
+Spoken turns starts off. Enable in Settings to hear a test while parked.
+Accepted native routes use English cues while Wayline is in front. Test
+volume and the radio or Bluetooth mix before use. No phone update needed.
 
 Optional phone and navigation
 Install phone/Wayline-Auto-0.82.apk on Android. Use Settings > BMW iDrive.
@@ -50,6 +65,7 @@ a trusted installation. See https://developer.android.com/training/cars/testing
 
 UK data files
 Use Manager Files or BMW iDrive > Send UK files to iDrive on Android.
+Keep the transfer page open while parked. Android Auto files are separate.
 Keep the existing Wayline-UK-20261227.zip intact. It is the map, charger
 and GB postcode pack. Add uk.wlg separately to calculate offline routes.
 Leave filenames unchanged. Check OPTION > Map files for Offline roads.
@@ -65,7 +81,7 @@ navigation. If Manager declines the package, check bridge 1.26 and
 permissions. Do not change the car firmware for a phone or desktop test.
 
 SHA-256
-21c4d54deb39b6c0fd859951e9dbcba05ababc26a10235a0082d4b662174e768  wayline-0.5.7.nbt
+4680107d1deac96b6a759bf11c2648da783be3866cc4095dd7c866f6b1b267af  wayline-0.5.8.nbt
 8993c4e734a8a7666384d66407ac5b631077b7addd59a9501bb153e718012921  phone/Wayline-Auto-0.82.apk
 aac991848083eb978e957c8964a44aea0a13569039e07f48cea303796c622595  NBT public key DER
 54565e4171bea0d565a6395970ce6091d4d59f00dcd5174b0ebfb29fa4305f63  wayline-public.pem

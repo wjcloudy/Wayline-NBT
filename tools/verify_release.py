@@ -63,7 +63,8 @@ def relative_links(archive, member, names):
         require(target in names, f"{archive.filename} has a broken link from {member} to {target}")
 
 
-STUDIO = ("i3-NOTICE.txt", "i3.wl3", "i3s.wl3", "cabin.wl3", "cabins.wl3")
+STUDIO = ("i3-NOTICE.txt", "i3.wl3", "i3s.wl3", "cabin.wl3", "cabins.wl3", "english.wlvoice",
+          "Tabler-LICENSE.txt", "Readings-NOTICE.txt")
 
 
 def native_assets_digest():

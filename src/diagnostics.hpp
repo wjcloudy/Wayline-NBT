@@ -1,5 +1,6 @@
 #pragma once
 #include "model.hpp"
+#include "reading_plan.hpp"
 #include "wire.hpp"
 #include "nbt/app/diag.hpp"
 #include "faults.hpp"
@@ -7,7 +8,10 @@
 
 namespace wayline {
 struct Tyre {
-    double bar=NAN, degrees=NAN;
+    static constexpr unsigned Lifetime=90000;
+    double bar=NAN, degrees=NAN, setBar=NAN, months=NAN;
+    uint64_t readAt=0; // When DSC replied, not when the TPMS radio last transmitted.
+    bool fresh(uint64_t now)const{return readAt&&now>=readAt&&now-readAt<Lifetime;}
     bool decode(const uint8_t* p,size_t n,unsigned wheel){
         *this=Tyre();
         if(!p || wheel>3 || n!=32 || p[0]!=0x62||p[1]!=0xdc||p[2]!=0x98+wheel)return false;
@@ -18,6 +22,11 @@ struct Tyre {
         int mb=le16(d+5), t=d[7]<128?d[7]:int(d[7])-256;
         if(mb>=0 && mb<6300 && (mb||t!=0))bar=mb*.001;
         if(t>=-50&&t<=120 && (mb||t!=0))degrees=t;
+        // DSC's saved reference and sensor estimate are informational.
+        // They are not recommended pressures or a low-pressure test.
+        unsigned saved=le16(d+8),battery=le16(d+15);
+        if(saved>=500&&saved<6300)setBar=.001*saved;
+        if(battery<=180)months=battery;
         return std::isfinite(bar)||std::isfinite(degrees);
     }
 };
@@ -25,29 +34,118 @@ struct Tyre {
 struct Sample {
     Pack pack;
     Tyre tyres[4];
+    // Foreground-only fields. Never exported in EV1 or learned as traction power.
+    struct DriveSensors {
+        uint64_t shaftAt=0,motorAt=0,inverterAt=0,chargerAt=0,healthAt=0;
+        double rpm=NAN,torque=NAN,request=NAN;
+        double motor[2]={NAN,NAN},phases[3]={NAN,NAN,NAN},converter=NAN;
+        double supply=NAN,ac[3]={NAN,NAN,NAN},soh=NAN;
+        static double hottest(const double* a,int n){
+            double h=NAN;
+            for(int i=0;i<n;i++)if(std::isfinite(a[i])&&(!std::isfinite(h)||a[i]>h))h=a[i];
+            return h;
+        }
+        double hotMotor()const{return hottest(motor,2);}
+        double hotInverter()const{return hottest(phases,3);}
+        bool valid(uint64_t now)const{
+            auto validAt=[now](uint64_t at,double v,double low,double high){
+                return at<=now&&(std::isnan(v)||(at&&std::isfinite(v)&&v>=low&&v<=high));
+            };
+            for(double v:motor)if(!validAt(motorAt,v,-60,225))return false;
+            for(double v:phases)if(!validAt(inverterAt,v,-60,225))return false;
+            for(double v:ac)if(!validAt(chargerAt,v,0,300))return false;
+            return validAt(shaftAt,rpm,-5000,16000)&&validAt(shaftAt,torque,-450,450)&&
+                   validAt(shaftAt,request,-450,450)&&validAt(inverterAt,converter,-60,225)&&
+                   validAt(chargerAt,supply,5,20)&&validAt(healthAt,soh,1,100);
+        }
+        void expire(uint64_t now){
+            auto stale=[now](uint64_t& at,unsigned limit){
+                if(at&&at<=now&&now-at<limit)return false;
+                at=0;return true;
+            };
+            if(stale(shaftAt,3500))rpm=torque=request=NAN;
+            if(stale(motorAt,25000))motor[0]=motor[1]=NAN;
+            if(stale(inverterAt,30000))phases[0]=phases[1]=phases[2]=converter=NAN;
+            if(stale(chargerAt,20000))supply=ac[0]=ac[1]=ac[2]=NAN;
+            if(stale(healthAt,180000))soh=NAN;
+        }
+    } drive;
     uint64_t powerAt=0,tempAt=0,levelAt=0,cellAt=0;
     bool any=false;
-    // KOMBI electric range, auxiliary load and mileage. None of these
-    // values, or the body switch states, are included in the phone feed.
+    // KOMBI electric range is eligible for the existing opt-in EV1 range field.
+    // Auxiliary load, mileage and body switches stay on the head unit.
     uint64_t auxAt=0,odoAt=0,accessAt=0;
     double aux=NAN,rangeKm=NAN,odoKm=NAN;
     double doors[6]={NAN,NAN,NAN,NAN,NAN,NAN};
 };
-struct BusReadings {
-    enum Slot {Level,Voltage,Current,Temperature,Spread,FrontL,FrontR,RearL,RearR,Auxiliary,Mileage,Access,Count};
+struct BusReadings:ReadingPlan {
     static unsigned did(int i){
-        const unsigned codes[Count]={0xddbc,0xdd68,0xdd69,0xddc0,0xddbf,0xdc98,0xdc99,0xdc9a,0xdc9b,0xd111,0xd10d,0xdcdd};
+        const unsigned codes[Count]={0xddbc,0xdd68,0xdd69,0xddc0,0xddbf,0xdc98,0xdc99,0xdc9a,0xdc9b,0xd111,0xd10d,0xdcdd,
+                                     0xdea7,0xdea6,0xde8c,0xde86,0x6335};
         return i>=0&&i<Count?codes[i]:0;
     }
-    static uint8_t ecu(int i){return i==Access?0x56:i>=Auxiliary?0x60:i>=FrontL?0x29:0x07;}
+    static uint8_t ecu(int i){
+        if(i==Health)return 0x07;
+        if(i==Supply)return 0x15;
+        if(i>=Shaft)return 0x1a;
+        return i==Access?0x56:i>=Auxiliary?0x60:i>=FrontL?0x29:0x07;
+    }
+    static double bounded(double v,double lo,double hi){
+        return v>=lo&&v<=hi?v:NAN;
+    }
+    static int signedPair(const uint8_t* b){
+        int x=Pack::word(b);return x>32767?x-65536:x;
+    }
+    static double winding(const uint8_t* b){
+        return bounded(signedPair(b)*39./2500,-60,225);
+    }
     uint64_t stamp[Count]={};
     Sample data;
     double volts=NAN;
+    bool acceptPair(const uint8_t* b,size_t n,uint64_t at){
+        // One UDS ReadDataByIdentifier response, both identifiers in the
+        // requested order. Commit only after both values pass the same
+        // length, sign and range checks as separate replies.
+        stamp[Voltage]=0;
+        if(!b||n!=11||b[0]!=0x62||Pack::word(b+1)!=did(Voltage)||Pack::word(b+5)!=did(Current))return false;
+        const uint8_t current[]={0x62,b[5],b[6],b[7],b[8],b[9],b[10]};
+        Pack p;
+        if(!p.read(b,5)||!p.read(current,sizeof current))return false;
+        data.pack.volts=p.volts;data.pack.amps=p.amps;stamp[Current]=at;
+        return true;
+    }
     bool accept(int i,const uint8_t* b,size_t n,uint64_t at){
         if(i<0||i>=Count)return false;
         stamp[i]=0;
         if(!b || n<3 || b[0]!=0x62 || Pack::word(b+1)!=did(i))return false;
-        if(i==Access){
+        const uint8_t* d=b+3;
+        auto& motor=data.drive;
+        if(i==Shaft){
+            if(n!=10||Pack::word(d)==65535)return false;
+            motor.rpm=bounded(.5*Pack::word(d)-5000,-5000,16000);
+            if(!std::isfinite(motor.rpm))return false;
+            motor.torque=bounded(.5*signedPair(d+2),-450,450);
+            motor.request=bounded(.5*signedPair(d+4),-450,450);
+        }else if(i==Motor){
+            if(n!=7||(Pack::word(d)==65535&&Pack::word(d+2)==65535))return false;
+            for(int j=0;j<2;j++)motor.motor[j]=winding(d+2*j);
+            if(!std::isfinite(motor.hotMotor()))return false;
+        }else if(i==Inverter){
+            if(n!=33||(Pack::word(d)==65535&&Pack::word(d+2)==65535&&Pack::word(d+4)==65535))return false;
+            for(int j=0;j<3;j++)motor.phases[j]=winding(d+2*j);
+            motor.converter=winding(d+8);
+            if(!std::isfinite(motor.hotInverter())&&!std::isfinite(motor.converter))return false;
+        }else if(i==Supply){
+            if(n!=15)return false;
+            motor.supply=bounded(d[6]/10.,5,20);
+            motor.ac[0]=bounded(Pack::word(d),0,300);
+            motor.ac[1]=bounded(Pack::word(d+8),0,300);
+            motor.ac[2]=bounded(Pack::word(d+10),0,300);
+            if(!std::isfinite(motor.supply)&&!std::isfinite(motor.ac[0]))return false;
+        }else if(i==Health){
+            if(n!=7||d[3]<1||d[3]>100)return false;
+            motor.soh=d[3];
+        }else if(i==Access){
             // I01 body controller. The four side doors are followed by
             // bonnet and tailgate in the reply. 2 is unavailable.
             if(n!=15)return false;
@@ -95,6 +193,10 @@ struct BusReadings {
     }
     Sample view(uint64_t now)const{
         Sample s;
+        s.drive=data.drive;
+        s.drive.shaftAt=stamp[Shaft];s.drive.motorAt=stamp[Motor];s.drive.inverterAt=stamp[Inverter];
+        s.drive.chargerAt=stamp[Supply];s.drive.healthAt=stamp[Health];
+        s.drive.expire(now);
         if(fresh(Current,now,6000)){
             s.powerAt=stamp[Current];s.pack.amps=data.pack.amps;s.pack.volts=data.pack.volts;
         }
@@ -116,8 +218,9 @@ struct BusReadings {
             s.accessAt=stamp[Access];
             for(int j=0;j<6;j++)s.doors[j]=data.doors[j];
         }
-        for(int i=FrontL;i<=RearR;i++)if(fresh(i,now,90000)){
-            s.tyres[i-FrontL]=data.tyres[i-FrontL];s.any=true;
+        for(int i=FrontL;i<=RearR;i++)if(fresh(i,now,Tyre::Lifetime)){
+            Tyre& wheel=s.tyres[i-FrontL];
+            wheel=data.tyres[i-FrontL];wheel.readAt=stamp[i];s.any=true;
         }
         s.any=s.any||s.powerAt||s.tempAt||s.levelAt||s.cellAt;
         return s;
@@ -128,11 +231,12 @@ struct BusReadings {
 struct PowerHealth {
     enum {LostSpeed=9,NoSample=10,NotReady=11};
     uint64_t last=0,issueAt=0,gap=0;
-    uint32_t issue=0,gaps=0,via=0;
+    uint32_t issue=0,gaps=0,via=0,combined=0;
     void report(uint64_t now,unsigned why,unsigned path){
         issueAt=now;issue=why;via=path;
     }
-    void paired(uint64_t now){
+    void paired(uint64_t now,bool together=false){
+        combined=together;
         if(last&&now>last+5500){
             gap=now-last;++gaps;
             if(issueAt<last)report(now,NoSample,via);
@@ -140,7 +244,7 @@ struct PowerHealth {
         last=now;
     }
     bool valid(uint64_t now)const{
-        return last<=now&&issueAt<=now&&issue<=NotReady&&via<=2&&gap<=now;
+        return last<=now&&issueAt<=now&&issue<=NotReady&&via<=2&&combined<=1&&gap<=now;
     }
     const char* reason()const{
         using D=nbt::app::Diag;
@@ -167,10 +271,15 @@ public:
     bool init(){available_=bus_.init();return available_;}
     bool available()const{return available_;}
     bool active()const{return enabled_;}
-    void foregroundRate(unsigned rate,uint64_t until,bool body=false){
+    void backgroundReads(bool learning,bool charging,bool sharing){
+        pthread_mutex_lock(&lock_);
+        background_=ReadingPlan::ongoing(learning,charging,sharing);
+        pthread_mutex_unlock(&lock_);
+    }
+    void foregroundRate(unsigned rate,uint64_t until,unsigned panels=0){
         pthread_mutex_lock(&lock_);
         rate_=rate<=2?rate:0;
-        rateUntil_=until;bodyView_=body;
+        rateUntil_=until;panels_=panels&BusReadings::Mask;
         pthread_mutex_unlock(&lock_);
     }
     void pause(uint64_t lostSpeedAt=0);
@@ -197,7 +306,8 @@ private:
     PowerHealth health_;
     pthread_t thread_{};
     pthread_mutex_t lock_;
-    bool available_=false,running_=false,stop_=false,enabled_=false,bodyView_=false;
+    bool available_=false,running_=false,stop_=false,enabled_=false;
+    unsigned panels_=0,background_=0;
     uint64_t rateUntil_=0;
     unsigned rate_=0;
     unsigned generation_=0;

@@ -4,11 +4,34 @@
 #include <unistd.h>
 #include <cstdlib>
 #include <cstring>
+#include <cmath>
 
 namespace wayline {
+// FBlock Vehicle, CarSpeed Status. Passive viewer only. The observed
+// stream has no sender timestamp. Retain the most recent sample for a
+// fraction of a second and require agreement with the independent CDS
+// value. This must never supply a parked decision or start diagnostics.
+struct SpeedBroadcast {
+    double kph=NAN;
+    uint64_t at=0,interval=0;
+    void drop(){kph=NAN;at=interval=0;}
+    void receive(const uint8_t* p,size_t n,uint64_t now){
+        if(!p||n!=2){drop();return;}
+        const unsigned raw=unsigned(p[0])*256+p[1];
+        if(raw>250*64){drop();return;} // includes 0xffff
+        if(!at||now<at||now-at>=500)interval=0;
+        else if(now>at)interval=now-at;
+        kph=double(raw)/64;at=now;
+    }
+    bool usable(uint64_t now,double cds)const{
+        return std::isfinite(cds)&&cds>0&&interval&&at<=now&&now-at<450&&
+            std::isfinite(kph)&&fabs(cds-kph)<8&&kph>0;
+    }
+};
 // Receive-only, viewer-only. No commands, device registration or explicit
 // subscriptions. Radio text is not proof of the currently audible source.
 struct Radio {
+    SpeedBroadcast road;
     int fd=-1;
     bool up=false,dab=false;
     uint64_t serviceAt=0,textAt=0;
@@ -68,13 +91,16 @@ struct Radio {
             nbt_most_wire_state state{};
             if(!nbt_most_wire_decode_state(data,bytes,&state)){
                 up=state.link==NBT_MOST_LINK_UP;
-                if(!up)clear();
+                if(!up){clear();road.drop();}
             }
             return;
         }
         if(kind!=NBT_MOST_WIRE_MESSAGE)return;
         nbt_most_wire_message m{};
         if(nbt_most_wire_decode_message(data,bytes,&m)||m.op!=0xc)return;
+        if(m.fblock==0x05&&m.fkt==0x221){
+            road.receive(m.data,m.length,now);return;
+        }
         if(m.fblock==0xe5){
             if(m.fkt==0xc41&&pad41<99999)pad41++;
             if(m.fkt==0xc4c&&pad4c<99999)pad4c++;
@@ -106,10 +132,10 @@ struct Radio {
         for(int k=0;k<16;k++){
             pollfd ready={fd,POLLIN,0};
             if(poll(&ready,1,0)<=0)return;
-            if(!(ready.revents&POLLIN)){fd=-1;up=false;clear();return;}
+            if(!(ready.revents&POLLIN)){fd=-1;up=false;clear();road.drop();return;}
             uint8_t data[NBT_MOST_WIRE_RECORD_MAX];
             auto n=read(fd,data,sizeof data);
-            if(n<=0){fd=-1;up=false;clear();return;}
+            if(n<=0){fd=-1;up=false;clear();road.drop();return;}
             packet(data,size_t(n),now,music);
         }
     }

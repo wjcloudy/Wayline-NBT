@@ -57,36 +57,36 @@ void faultPage(const State& t){
         const auto& code=r.list[f.detail-1];
         char label[36];snprintf(label,sizeof label,"%s   %06X",units[index].tag,code.id());
         title(Graph,label);
-        statusLine(215,"On last read",code.state(),code.priority()==0?amber:blue);
+        statusLine(215,Mark::History,"On last read",code.state(),code.priority()==0?amber:blue);
         rule(240);
-        statusLine(283,"Confirmed",code.bits()&8?"Yes":"No");
-        statusLine(328,"Pending",code.bits()&4?"Yes":"No");
-        statusLine(373,"This cycle",code.bits()&2?"Failed":"No flag");
-        statusLine(418,"Warning light",code.bits()&128?"Requested":"No flag");
+        statusLine(283,Mark::Confirm,"Confirmed",code.bits()&8?"Yes":"No");
+        statusLine(328,Mark::Wait,"Pending",code.bits()&4?"Yes":"No");
+        statusLine(373,Mark::Refresh,"This cycle",code.bits()&2?"Failed":"No flag");
+        statusLine(418,Mark::Warning,"Warning light",code.bits()&128?"Requested":"No flag");
         rule(444);
-        text(910,488,1,dim,t.demo?"Example code   /   Simulation":"Use the code with BMW service data.");
+        rowLabel(Mark::Info,488,1,dim,t.demo?"Example code   /   Simulation":"Use the code with BMW service data.");
     }else if(index>=0){
         const auto& r=f.result[index];
         char label[36];snprintf(label,sizeof label,"%s   /   %02X",units[index].tag,units[index].address);
         title(CarIcon,label);
-        statusLine(213,"Last check",r.answer(),r.active?amber:blue);
-        stat(266,"Fault codes",r.answered()?double(r.total):NAN,0,"");
-        stat(318,"Active at scan",r.answered()?double(r.active):NAN,0,"",r.active?amber:white);
+        statusLine(213,Mark::History,"Last check",r.answer(),r.active?amber:blue);
+        stat(266,Mark::Report,"Fault codes",r.answered()?double(r.total):NAN,0,"");
+        stat(318,Mark::Warning,"Active at scan",r.answered()?double(r.active):NAN,0,"",r.active?amber:white);
         rule(347);
-        if(r.at)text(910,392,2,dim,"Checked %u s ago",unsigned((t.now-r.at)/1000));
-        else text(910,392,2,dim,"No reading in this session");
-        if(r.nrc)text(910,435,1,amber,"Unit response   %02X",unsigned(r.nrc));
-        else if(r.via)statusLine(435,"Via",r.via==1?"Gateway":"Head unit");
-        text(910,505,1,blue,r.total>r.count?"First 32 shown, active codes first.":"Reading never clears fault memory.");
+        if(r.at)rowLabel(Mark::Time,392,2,dim,"Checked %u s ago",unsigned((t.now-r.at)/1000));
+        else rowLabel(Mark::Wait,392,2,dim,"No reading in this session");
+        if(r.nrc)rowLabel(Mark::Warning,435,1,amber,"Unit response   %02X",unsigned(r.nrc));
+        else if(r.via)statusLine(435,Mark::Link,"Via",r.via==1?"Gateway":"Head unit");
+        rowLabel(Mark::Info,505,1,blue,r.total>r.count?"First 32 shown, active codes first.":"Reading never clears fault memory.");
     }else{
         title(Graph,f.busy()?"Scanning":"Fault memory");
-        statusLine(206,"Readings",t.demo?"Demo":t.diagText(),blue);
-        stat(255,"Units answered",answered,0,"");
-        stat(304,"Codes returned",answered?double(total):NAN,0,"");
-        stat(353,"Active at scan",answered?double(failing):NAN,0,"",failing?amber:white);
+        statusLine(206,Mark::Data,"Readings",t.demo?"Demo":t.diagText(),blue);
+        stat(255,Mark::Units,"Units answered",answered,0,"");
+        stat(304,Mark::Report,"Codes returned",answered?double(total):NAN,0,"");
+        stat(353,Mark::Warning,"Active at scan",answered?double(failing):NAN,0,"",failing?amber:white);
         if(f.busy()){
             level(910,386,423,read*100./unitCount);
-            text(910,448,3,white,"Checking %s",units[f.job].tag);
+            rowLabel(Mark::Scan,448,3,white,"Checking %s",units[f.job].tag);
         }else{
             rule(385);
             const char* note=t.demo?"Simulated responses":!t.granted()?"Diagnostics not granted":enable?"Enable car readings first":
@@ -95,7 +95,7 @@ void faultPage(const State& t){
                 f.note==FaultScan::Interrupted?"Scan stopped":f.note==FaultScan::Complete?"Last scan finished":"Ready while parked";
             fit(910,437,3,white,436,note);
         }
-        text(910,488,1,dim,"Units without a reply are unchecked.");
-        text(910,518,12,blue,"No clearing or coding.");
+        rowLabel(Mark::Info,488,1,dim,"Units without a reply are unchecked.");
+        rowLabel(Mark::Lock,518,12,blue,"No clearing or coding.");
     }
 }

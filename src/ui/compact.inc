@@ -22,8 +22,8 @@ void footerItem(int i,int sym,const char* name,double v,int dp,const char* suffi
     value(x+47,510,6,white,v,dp,suffix);
 }
 void compact(const State& t){
-    reducePanel(8,0,612);
-    reducePanel(890,612,348);
+    if(t.panorama())reducePanel(80,0,CW);
+    else{reducePanel(8,0,612);reducePanel(890,612,348);}
     for(int y=423;y<H;y++)rect(0,y,CW,1,blend(0x0b233e,0x04101e,unsigned(255*ease((y-423.)/112.))));
     rect(0,423,CW,1,0x2a4d71);
     rect(CW,0,W-CW,H,0x000000);
@@ -56,6 +56,14 @@ void compact(const State& t){
             footerItem(0,Bolt,"Pack voltage",p.volts,1," V");
             footerItem(1,Plug,"Pack current",p.amps,1," A");
             footerItem(2,Cell,"Added",t.demo?(p.soc-t.startSoc())*.01*t.capacity():t.sessions.kwh,2," kWh");
+        }else if(t.fullDrive()&&t.driveView()==Cockpit::Economy){
+            footerItem(0,Clock,"Moving time",m.hours?60*m.hours:NAN,0," min");
+            footerItem(1,Graph,"Average speed",m.hours?m.miles/m.hours:NAN,1," mph");
+            footerItem(2,Cell,"Cell delta",p.delta(),0," mV");
+        }else if(t.driveMap()||t.panorama()){
+            footerItem(0,Thermo,"Cell average",p.temp,1,"\177C");
+            footerItem(1,Graph,"Trip efficiency",m.efficiency(),2," mi/kWh");
+            footerItem(2,Bolt,"Recovered",m.hours?m.recovered:NAN,2," kWh");
         }else{
             footerItem(0,RouteIcon,"Trip distance",m.hours?m.miles:NAN,1," mi");
             footerItem(1,Bolt,"Used",m.hours?m.used:NAN,2," kWh");
@@ -80,7 +88,7 @@ void compact(const State& t){
         bool lanes=t.page==Journey&&t.book.ready(t.now)&&t.book.active()->lanesAhead(t.book.progress);
         if(t.page==Journey&&!t.book.active()){
             footerItem(0,Cell,t.shownSource(),t.shownLevel(),1,"%");
-            footerItem(1,Graph,"Speed",t.kph()/1.609344,0," mph");
+            footerItem(1,Graph,"Speed",t.displayedKph()/1.609344,0," mph");
             footerItem(2,RouteIcon,"Range",t.electricRange(),0," mi");
             return;
         }

@@ -10,9 +10,59 @@ const char* flowLabel(double kw,bool charging,double kph){
     if(charging)return "Charging";
     return kph>=1?"Recovery":"Power in";
 }
+const char* const layoutNames[]={"Road","G-force","Power trace","Efficiency","Tyres",
+    "Battery","Night","Next turn","Chassis","Twin dials","Panorama","Energy flow",
+    "Orbit","Vector","Pulse","Thermal"};
+static_assert(sizeof layoutNames/sizeof *layoutNames==Cockpit::ViewCount,"Drive layouts");
+constexpr double tau=6.283185307179586;
+void number(int cx,int y,int font,double n,int places,unsigned colour=white,const char* unit=""){
+    char s[48];
+    if(std::isfinite(n))snprintf(s,sizeof s,"%.*f%s",places,n,unit);
+    else snprintf(s,sizeof s,"--");
+    centre(cx,y,font,std::isfinite(n)?colour:dim,s);
+}
+void splitRule(int x,int y,int h){
+    for(int i=0;i<h;i++)screen.pixel(x,y+i,0x8fcbfe,unsigned(95*ease(std::min(i,h-i)/26.)));
+}
+// A single translucent annulus with a fine outer highlight. Rasterising
+// by radius avoids overpainting the glass at the joins between segments.
+void rim(int cx,int cy,int r,double from,double to,double thickness,unsigned left,unsigned right,
+         unsigned opacity=255){
+    if(to<=from)return;
+    const int pad=int(ceil(thickness*.5+1));
+    const double d0=(r-pad)*(r-pad),d1=(r+pad)*(r+pad);
+    for(int j=-r-pad;j<=r+pad;j++)for(int i=-r-pad;i<=r+pad;i++){
+        const int d=i*i+j*j;
+        if(d<d0||d>d1)continue;
+        double a=atan2(double(j),double(i));
+        while(a<from)a+=tau;
+        if(a>=from+tau)a-=tau;
+        if(a<from||a>to)continue;
+        const double k=sqrt(double(d))-r;
+        double cover=limit(thickness*.5+.5-fabs(k),0.,1.);
+        if(cover==0)continue;
+        unsigned c=blend(left,right,unsigned(255*(a-from)/(to-from)));
+        if(thickness>4)c=blend(c,white,unsigned(83*ease(k-thickness*.5+2.)));
+        screen.pixel(cx+i,cy+j,c,unsigned(opacity*cover));
+    }
+}
+void ticks(int cx,int cy,int r,double start,double step,int n,int every){
+    for(int i=0;i<=n;i++){
+        double a=start+step*i,x=cos(a),y=sin(a);
+        bool major=i%every==0;
+        const int h=major?10:4;
+        screen.stroke(cx+x*r,cy+y*r,cx+x*(r+h),cy+y*(r+h),major?1.8:1.2,
+                      major?0xbae5ff:0x6590b9,major?210:155);
+    }
+}
+void tip(double x,double y,unsigned hue){
+    screen.disc(x,y,6.4,0x041024);
+    screen.disc(x,y,5,hue);
+    screen.disc(x,y,2.65,white);
+}
 void peakRail(double power,double regen){
-    glass(36,318,748,44,19);
-    text(58,348,1,dim,"10 s peaks");
+    glass(36,319,748,43,13);
+    text(58,348,1,dim,"60 s peaks");
     for(int i=0;i<2;i++){
         int x=i?491:196;double peak=i?regen:power;
         const unsigned col=i?input:output;
@@ -23,11 +73,9 @@ void peakRail(double power,double regen){
         else text(-(x+268),347,1,dim,"-- kW");
     }
 }
-void instrument(const State& t,double kw,bool charging,double kph){
+void instrument(const State& t,double kw,bool charging,double kph,int cx=165,int cy=215){
     PeakPair held=t.drivePeaks();
     double power=held.power.held(t.now),regen=held.regen.held(t.now);
-    if(!charging)peakRail(power,regen);
-    const int cx=165,cy=217;
     const bool live=std::isfinite(kw),in=live&&kw>=.05;
     const unsigned tint=in?input:output;
     const double amount=live?fabs(kw):0;
@@ -40,62 +88,54 @@ void instrument(const State& t,double kw,bool charging,double kph){
     const bool into=needle>.05;
     const unsigned glow=into?input:output;
     const double fill=live?limit(needle/-unit,-2.,6.)*sweep:0;
-    halo(cx,cy,159,144,tint,19);
-    for(int i=-120;i<360;++i){
-        double a=i*sweep/60.,b=(i+1)*sweep/60.,u=zero+a,v=zero+b;
-        bool active=(fill<0?b<=0&&a>=fill:a>=0&&b<=fill);
-        unsigned tone=active?blend(into?0x0fa899:0x246fee,glow,unsigned(255*ease(a/fill))):
-            (i<0?0x25575c:0x1b4266);
-        if(active)screen.stroke(cx+113*cos(u),cy+113*sin(u),cx+113*cos(v),cy+113*sin(v),12,tone,30);
-        screen.stroke(cx+113*cos(u),cy+113*sin(u),cx+113*cos(v),cy+113*sin(v),active?6:3,tone);
-        if(i%12==0){
-            int r=i%60?121:127;
-            screen.stroke(cx+119*cos(u),cy+119*sin(u),cx+r*cos(u),cy+r*sin(u),
-                          i%60?1.4:2.,i%60?0x416282:i<0?input:i?dim:white);
-        }
-    }
-    // Each short, luminous index sits outside the current-value dot.
+    const double start=zero-2*sweep,end=zero+6*sweep;
+    halo(cx,cy,120,120,0x03172b,135);
+    rim(cx,cy,108,start,zero,4,0x155653,0x397687);
+    rim(cx,cy,108,zero,end,4,0x356286,0x153355);
+    if(live&&fabs(fill)>.001)
+        rim(cx,cy,108,zero+std::min(0.,fill),zero+std::max(0.,fill),7,
+            into?input:0x1678ff,into?0x18a6a5:output);
+    ticks(cx,cy,116,start,sweep/5,40,5);
+    screen.stroke(cx+101*cos(zero),cy+101*sin(zero),cx+122*cos(zero),cy+122*sin(zero),2.25,white);
+    // Separate short radial lines mark the two 60-second peaks.
     for(int i=0;i<2;i++){
         double p=i?regen:power;
         if(!std::isfinite(p))continue;
         double a=zero+(i?-1.:1.)*p/unit*sweep,x=cos(a),y=sin(a);
         unsigned c=i?input:output;
-        halo(int(cx+125*x),int(cy+125*y),20,20,c,191);
-        screen.stroke(cx+120*x,cy+120*y,cx+130*x,cy+130*y,7,c,169);
-        screen.stroke(cx+120*x,cy+120*y,cx+130*x,cy+130*y,3,white);
+        screen.stroke(cx+115*x,cy+115*y,cx+129*x,cy+129*y,5,c,191);
+        screen.stroke(cx+115*x,cy+115*y,cx+129*x,cy+129*y,2,white);
     }
     if(live){
-        double x=cx+113*cos(zero+fill),y=cy+113*sin(zero+fill);
-        halo(int(x),int(y),33,31,glow,220);
-        screen.disc(x,y,6.5,glow);screen.disc(x,y,3.8,white);
+        tip(cx+108*cos(zero+fill),cy+108*sin(zero+fill),glow);
     }
-    centre(cx,183,2,live?tint:dim,flowLabel(kw,charging,kph));
+    centre(cx,cy-34,2,live?tint:dim,flowLabel(kw,charging,kph));
     char reading[28];
     if(live)snprintf(reading,sizeof reading,amount>=100?"%.0f":"%.1f",amount);
     else snprintf(reading,sizeof reading,"--");
-    centre(cx,255,width(reading,15)>193?14:15,white,reading);
-    centre(cx,289,4,dim,"kW");
+    centre(cx,cy+34,width(reading,15)>193?14:15,white,reading);
+    centre(cx,cy+69,4,dim,"kW");
 }
-void history(const State& t){
+void history(const State& t,int top=382,int bottom=461,int start=108,int right=784){
     Trace trace(t,false);
     const double window=trace.elapsed;
-    const int left=54,right=784,zero=t.charging()?410:423;
+    const int zero=(bottom+top)/2;
     const double begin=trace.end-window;
     double peak=0,low=0;
     for(int k=0;k<trace.count;++k){
         double ts,kw,c;trace.at(k,ts,kw,c);
-        if(ts<begin-6||ts>trace.end||!std::isfinite(kw))continue;
+        if(ts<begin-6||ts>trace.end+motion.traceClock.lag*.001||!std::isfinite(kw))continue;
         peak=std::max(peak,-kw);low=std::max(low,kw);
     }
     peak=std::ceil(std::max(25.,peak)/25.)*25.;
     low=std::ceil(std::max(25.,low)/25.)*25.;
-    const int start=left+54,top=t.charging()?351:381,bottom=463;
+    motion.smoothScale(peak,low);
     for(int i=0;i<3;++i){
         const int y=i==1?zero:i?bottom:top;
         const unsigned shade=i==1?0x375574:0x1b3650;
         rect(start,y,right-start,1,shade);
         text(-(start-12),y+6,12,i==1?dim:i?input:output,"%.0f",!i?peak:i==1?0.:low);
-        if(i!=1)glyph(i==0?Control::Up:Control::Down,44,y,i==0?output:input,false);
+        if(i!=1)glyph(i==0?Control::Up:Control::Down,start-64,y,i==0?output:input,false);
     }
     for(int x=start;x<=right;x+=(right-start)/4)
         for(int y=top+1;y<bottom;y+=7)screen.pixel(x,y,dim,72);
@@ -111,17 +151,15 @@ void history(const State& t){
             int count=int(fabs(h*scale));
             if(!count)continue;
             for(int j=1;j<count;++j)
-                screen.pixel(px,zero+(in?j:-j),colour,unsigned(8+52*j/count));
+                screen.pixel(px,zero+(in?j:-j),colour,unsigned(6+38*j/count));
         }
-        screen.stroke(x,a,y,b,10,colour,21);
-        screen.stroke(x,a,y,b,5,colour,57);
-        screen.stroke(x,a,y,b,2.5,colour);
+        screen.stroke(x,a,y,b,2.35,colour);
     };
     double last=NAN,prior=NAN,endX=0,endY=0;
     auto axis=[&](double ts){return start+(right-start)*(ts-begin)/window;};
-    for(int k=0;k<trace.count;++k){
-        double ts,kw,c;trace.plotted(k,ts,kw,c);
-        if(ts>trace.end)break;
+    trace.curve(right-start,[&](double ts,double kw,double,bool connected){
+        if(!connected)prior=NAN;
+        if(std::isfinite(kw))kw=limit(kw,-peak,low);
         if(ts>=begin&&std::isfinite(kw)){
             double y=axis(ts);
             if(std::isfinite(prior)&&ts>last&&ts-last<6){
@@ -136,24 +174,40 @@ void history(const State& t){
             endX=y;endY=zero+kw*(kw>0?(bottom-zero)/low:(zero-top)/peak);
         }
         prior=kw;last=ts;
-    }
+    });
     if(endX>0&&std::isfinite(prior)&&trace.end-last<6){
         const unsigned col=prior>0?input:output;
-        halo(int(endX),int(endY),20,20,col,174);
-        screen.disc(endX,endY,4.5,col);screen.disc(endX,endY,2.4,white);
+        tip(endX,endY,col);
     }
     if(!endX){
-        screen.span(221,653,zero,0x051930,235);
-        centre(437,zero+7,2,dim,t.demo||t.enabled()?"Waiting for paired power":"OPTION to set up car readings");
+        int centreX=(start+right)/2;
+        screen.span(start,right,zero,0x051930,235);
+        centre(centreX,zero+7,2,dim,t.demo||t.enabled()?"Waiting for power":"OPTION for readings");
     }
-    cue(48,509,Control::Turn,"History");
+}
+// The graph duration is independent of the 60-second hold. A second
+// row is never needed, including on the 960-pixel split surface.
+void shortcuts(const State& t){
+    const int dx=t.panorama()?302:0;
+    if(t.comparing()){
+        glass(dx+33,481,757,48,13,true);
+        glyph(Control::Turn,dx+64,505,blue);
+        text(dx+95,513,1,blue,"%02d / %02d",t.driveView()+1,int(Cockpit::ViewCount));
+        text(dx+184,514,4,white,"%s",layoutNames[t.driveView()]);
+        cue(dx+361,513,Control::Right,t.driveMap()?"Full":"Map");
+        cue(dx+492,513,Control::Press,"Save");
+        cue(dx+635,513,Control::Left,"Cancel");
+        return;
+    }
+    cue(dx+45,513,Control::Turn,"History");
     for(int i=0;i<3;++i){
-        bool on=i==t.driveWindow;const int x=194+i*75;
-        text(x,509,1,on?white:dim,"%d s",windows[i]);
-        if(on)activeLine(x-5,521,55);
+        bool on=i==t.driveWindow;const int x=dx+177+i*64;
+        text(x,513,1,on?white:dim,"%d s",windows[i]);
+        if(on)activeLine(x-3,524,48);
     }
-    cue(468,509,Control::Press,"Trip");
-    cue(604,509,Control::Right,t.drivePack?"Body":"Energy flow");
+    cue(dx+399,513,Control::Press,"Trip");
+    cue(dx+515,513,Control::Right,!t.fullDrive()?"Charge":t.driveMap()?"Full":"Map");
+    cue(dx+644,513,Control::Down,"Layouts");
 }
 // Render the same shaded frames as the vehicle inspector. Initialise the
 // off-screen buffer from the actual road glow, then filter the result in
@@ -211,82 +265,13 @@ void pedals(const State& t){
     double position=t.inputsFresh()?t.car.inputs.pedal:NAN;
     int brake=t.brakeVisual();
     const unsigned red=0xff606c;
-    text(910,340,2,dim,"Accelerator");
+    legend(340,Mark::Pedal,"Accelerator",145);
     value(-1156,340,2,white,position,0,"%");
-    level(910,355,246,position);
-    if(position>1)halo(int(910+246*position*.01),359,29,16,blue,93);
-    text(1197,340,2,dim,"Brake");
+    level(910,355,246,std::isfinite(position)?motion.accelerator.value(t.now):NAN);
+    legend(340,Mark::Brake,"Brake",68,2,dim,1187);
     if(brake>0)halo(1285,352,104,45,0xf02434,84);
     text(-1337,340,2,brake>0?red:brake<0?dim:white,brake<0?"--":brake?"On":"Off");
     rect(1198,355,137,9,brake>0?0xb93042:0x284461);
     if(brake>0)activeLine(1199,355,135,red);
 }
-void drive(const State& t){
-    if(t.tripView){cabin(t);return;}
-    const Pack& p=t.sample.pack;
-    const double kw=p.kw(),kph=t.kph();
-    const bool charging=t.charging();
-    const double range=t.demo?(std::isfinite(p.soc)?t.prediction().energy.range():NAN):
-        t.electricRange();
-    cockpit::car(t,kw);
-    cockpit::instrument(t,kw,charging,kph);
-    cockpit::history(t);
-    if(!t.demo&&std::isfinite(kw)){
-        const double period=t.sessions.period(t.now);
-        if(std::isfinite(period))text(-1344,163,12,blue,"%.2f s",period);
-    }else if(!t.demo){
-        const char* hint=t.diagText();
-        if(!strcmp(hint,"Reading"))hint="Waiting for power";
-        text(-1344,166,12,amber,"%s",hint);
-    }
-    const Moving m=t.tripTotals();
-    if(charging){
-        const int goal=t.demo?80:t.targetPct;
-        const double cap=t.book.active()?t.book.active()->capacity:t.capacity();
-        const double mins=chargeMinutes(p.soc,goal,cap,kw);
-        title(Plug,"Charging");
-        metric(p.soc,"%",1,10,mint);
-        rule(312);
-        char target[46];snprintf(target,sizeof target,"To %d%%",goal);
-        if(p.soc>=goal)statusLine(357,"Target","Reached",mint);
-        else stat(357,target,ceil(mins),0," min");
-        stat(408,"Electric range",range,0," mi");
-        stat(459,"Cell average",p.temp,1,"\177C");
-        stat(510,"Cell spread",p.delta(),0," mV",mint);
-        return;
-    }
-    const bool driving=kph>=1;
-    title(driving?Graph:CarIcon,!std::isfinite(kph)?"Speed":kph==0?"Stationary":"Road speed");
-    metric(kph/1.609344,"mph",0,11);
-    rule(311);
-    if(t.roadSensors()&&!t.drivePack){
-        pedals(t);
-        stat(409,"Electric range",range,0," mi",blue);
-        if(driving||m.hours>0){
-            stat(459,"Trip efficiency",m.efficiency(),2," mi/kWh");
-            stat(510,"Recovered",m.hours>0?m.recovered:NAN,2," kWh",mint);
-        }else{
-            const auto& in=t.car.inputs;
-            statusLine(459,"Doors",t.doorsFresh()?in.summary():"No reading",
-                t.doorsFresh()&&in.openCount()?amber:white);
-            if(!t.enabled())text(910,510,1,blue,"OPTION   /   Car readings");
-            else cue(910,510,Control::Right,"Battery flow");
-        }
-        return;
-    }
-    stat(357,"Electric range",range,0," mi",blue);
-    if(driving||m.hours>0){
-        stat(408,"Trip efficiency",m.efficiency(),2," mi/kWh");
-        stat(459,"Recovered",m.hours>0?m.recovered:NAN,2," kWh",mint);
-    }else{
-        if(std::isfinite(p.volts)){
-            stat(408,"Pack voltage",p.volts,1," V");
-            stat(459,"Cell spread",p.delta(),0," mV",blue);
-        }else{
-            stat(408,"Cabin",t.car.value(Car::Cabin,t.now),1,"\177C");
-            stat(459,"Odometer",t.odometer(),0," mi");
-        }
-    }
-    if(!t.demo&&!t.enabled()&&!std::isfinite(p.temp))text(910,510,1,blue,"OPTION   /   Car readings");
-    else stat(510,"Cell average",p.temp,1,"\177C");
-}
+#include "driving_views.inc"

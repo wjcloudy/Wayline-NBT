@@ -13,7 +13,7 @@ with tempfile.TemporaryDirectory() as temp:
             d.push(4);d.push()
             d.shot(pre+'power-drive',15,.85)
             d.choose(3,11)
-            for n in ['ambient-bars','contours','surface','curves','coverage','cells']:
+            for n in ['contours','surface','curves','coverage','cells']:
                 d.shot(pre+n,8,.47)
                 d.push()
             d.choose(11,0)

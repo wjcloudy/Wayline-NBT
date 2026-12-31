@@ -40,11 +40,16 @@ struct CarShare {
         }
         if(!std::isfinite(p.volts)||!std::isfinite(p.amps))power=-1;
         if(!std::isfinite(p.delta()))spread=-1;
+        const double cdsRange=car.value(Car::Range,now);
+        // Reuse the same BMW range field. Never infer range from a stale
+        // cluster reply or apply the app's weather estimates to this figure.
+        const double range=std::isfinite(cdsRange)?cdsRange:
+            age(now,s.auxAt,24000)>=0?s.rangeKm:NAN;
         // powerAt is a boot-relative sample identifier, used for deduplication.
         int n=snprintf(energy,sizeof energy,
             "Wayline EV1 %u %c %d %d %d %d %d %d %d %u %d %d %d %d %d %d",
             unsigned(wall),source,number(soc,10),level,
-            number(car.value(Car::Range,now),10),number(car.outside(now),10),
+            number(range,10),number(car.outside(now),10),
             number(power<0?NAN:p.volts,100),number(power<0?NAN:p.amps,10),power,
             power<0?0:unsigned(s.powerAt),number(temp<0?NAN:p.low,10),
             number(temp<0?NAN:p.temp,10),number(temp<0?NAN:p.high,10),temp,

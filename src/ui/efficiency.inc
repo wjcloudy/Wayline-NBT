@@ -3,8 +3,9 @@
 namespace learned {
 const char* labels[]={"<-6","-6 to -5","-4 to -3","-2 to -1","0-1","2-3","4-5","6-7","8-9","10-11",
    "12-13","14-15","16-17","18-19","20-21","22-23","24-25","26-27","28-29","30-31","32-33","34+"};
-const char* names[]={"Bars","Contours","3D surface","Curves","Training","Cells"};
+const char* names[]={"Contours","3D surface","Curves","Training","Cells"};
 constexpr int rows=FineGrid::Temps,cols=FineGrid::Speeds,ref=FineGrid::Reference;
+static_assert(sizeof names/sizeof *names==State::PlotCount,"chart labels");
 static_assert(sizeof labels/sizeof *labels==rows,"air labels");
 struct Field {
     const FineGrid& c;
@@ -101,72 +102,6 @@ void beam(double x,double y,double u,double v){
     screen.stroke(x,y,u,v,2.45,0x67ffde,248);
 }
 
-// A light-catching bevel over a translucent, tinted core. The grid remains
-// visible through the foot. Measurements use the same baseline and cap.
-void column(int x,int base,int height,unsigned tone,bool focus){
-    if(height<2)return;
-    const int y=base-height,half=13;
-    const double r=std::min(7,height/2);
-    halo(x,y+5,25,26,tone,focus?135:48);
-    if(focus)halo(x,y+height/2,50,height*2/3,tone,40);
-    for(int j=0;j<height;++j){
-        double v=(j+.5)/height,d=std::max(0.,r-j-.5);
-        double left=half-r+sqrt(r*r-d*d);
-        for(int i=-half;i<half;i++){
-            double u=(i+half+.5)/(half*2),edge=left-fabs(i+.5);
-            if(edge<-.5)continue;
-            const double cover=limit(edge+.5,0.,1.);
-            const double spec=ease(1.-fabs(u-.17+.14*v)/.16);
-            unsigned body=blend(0x071f43,tone,unsigned(80+148*ease(1.-v)));
-            double lip=(j<2?(j==0?.82:.3):.0)+.27*ease(1-(edge-.4)/2.);
-            const double gloss=.20*spec+.16*ease(1-v*3)+.16*ease((u-.81)*6);
-            unsigned colour=blend(body,0xe9ffff,unsigned(255*limit(lip+gloss,0.,1.)));
-            double alpha=(.40+.55*ease(1.-v)+.21*spec+.33*lip)*cover;
-            screen.pixel(x+i,y+j,colour,unsigned(255*std::min(1.,alpha)));
-        }
-    }
-    screen.stroke(x-half+6,y+1,x+half-6,y+1,1.4,white,215);
-}
-void bars(const Field& f,uint64_t now){
-    text(55,169,1,white,"mi/kWh");
-    text(171,169,1,dim,"Outside");
-    text(256,169,1,blue,"%s\177C",labels[f.temp]);
-    text(416,169,1,dim,"Sampled mi");
-    text(-561,169,12,dim,"5");
-    for(int i=0;i<157;i++)rect(572+i,157,1,9,trainedColour(5+195.*i/156));
-    text(740,169,12,dim,"200+");
-    constexpr int x=129,dx=36,base=410;
-    const int peak=int(ceil(f.maximum));
-    const double scale=190./peak;
-    for(int i=0;i<=peak;i++){
-        int y=base-int(lround(scale*i));
-        rect(110,y,686,1,i?0x213b56:0x48647e);
-        text(-90,y+6,12,dim,"%d",i);
-    }
-    text(-92,451,12,dim,"mph");
-    int selected=x+int(lround(dx*motion.speed.value(now)));
-    halo(selected,406,47,65,0x178fff,97);
-    for(int j=0;j<cols;j++){
-        const double v=f.e[f.temp][j];
-        const int cx=x+dx*j;
-        const bool on=j==f.speed;
-        const int h=int(lround(scale*motion.columns[j].value(now)));
-        if(std::isfinite(v)){
-            column(cx,base,h,trainedColour(f.c.bins[f.temp][j].miles),on);
-            if(on){
-                char label[24];snprintf(label,sizeof label,"%.2f",v);
-                halo(cx,base-h-22,49,22,0x031328,221);
-                centre(cx,base-h-14,3,white,label);
-            }
-        }else screen.stroke(cx-6,base-7,cx+6,base-7,2.,dim,127);
-        f.speedLabel(cx,449,j);
-    }
-    if(f.live()){
-        const int sx=x+dx*f.currentSpeed;
-        screen.stroke(sx-5,421,sx,416,2.8,mint);
-        screen.stroke(sx,416,sx+5,421,2.8,mint);
-    }
-}
 // The colour field is static between samples. Cache the shaded patch,
 // keeping the focus reticle and the live readings on a separate pass.
 struct Sheet {
@@ -510,9 +445,9 @@ void liveCaption(const Field& f,const State& t,int y){
     if(f.live()){
         reticle(925,y-7);
         text(954,y,1,mint,"Now   %.1f mph    /    %.1f\177C",t.kph()/1.609344,t.air());
-    }else if(!std::isfinite(t.air()))text(910,y,1,dim,"Waiting for outside air");
-    else if(!std::isfinite(t.kph()))text(910,y,1,dim,"Waiting for speed");
-    else text(910,y,1,dim,"Live cursor at 5-100 mph");
+    }else if(!std::isfinite(t.air()))rowLabel(Mark::Outside,y,1,dim,"Waiting for outside air");
+    else if(!std::isfinite(t.kph()))rowLabel(Mark::Speed,y,1,dim,"Waiting for speed");
+    else rowLabel(Mark::Location,y,1,dim,"Live cursor at 5-100 mph");
 }
 void learningDetail(const Field& f,const State& t,double distance,double ratio){
     const int i=f.temp,j=f.speed;
@@ -520,15 +455,15 @@ void learningDetail(const Field& f,const State& t,double distance,double ratio){
     text(at+14,222,5,dim,"mi");
     const bool valid=std::isfinite(f.e[i][j]);
     const unsigned tint=!valid?dim:i==ref?blue:std::isfinite(ratio)?mint:amber;
-    text(910,262,2,tint,"%s",!distance?"No miles in this cell":distance<5?
+    rowLabel(Mark::Study,262,2,tint,"%s",!distance?"No miles in this cell":distance<5?
         "First reading at 5 mi":!valid?"Waiting for valid net energy":
         i==ref?"Reference temperature":std::isfinite(ratio)?"Ready for comparison":"More miles needed");
     rule(285);
-    stat(325,"At 16-17\177C",f.c.bins[ref][j].miles,1," mi");
-    if(i==ref)statusLine(367,"Adjustment","Baseline",blue);
-    else stat(367,"Model weight",100*f.c.strength(i,j),0,"%",tint);
-    text(910,406,1,dim,"20 mi in both cells to compare");
-    text(910,442,1,white,"%d / %d sampled",f.observed,rows*cols);
+    stat(325,Mark::Reference,"At 16-17\177C",f.c.bins[ref][j].miles,1," mi");
+    if(i==ref)statusLine(367,Mark::Adjust,"Adjustment","Baseline",blue);
+    else stat(367,Mark::Scale,"Model weight",100*f.c.strength(i,j),0,"%",tint);
+    rowLabel(Mark::Trip,406,1,dim,"20 mi in both cells to compare");
+    rowLabel(Mark::Sample,442,1,white,"%d / %d sampled",f.observed,rows*cols);
     text(-1335,442,1,blue,"%d ready",f.filled);
     rule(460);
     liveCaption(f,t,504);
@@ -583,24 +518,24 @@ void cellDetail(const Field& f,const State& t){
     const auto& slice=f.c.paired[f.temp][f.speed];
     double total=0;
     for(const auto& p:slice)total+=p.net.miles;
-    text(910,185,2,dim,"Cell average now");
+    rowLabel(Mark::Heat,185,2,dim,"Cell average now");
     if(k>=0){
         int x=text(907,265,9,white,"%.1f",t.sample.pack.temp);
         text(x+12,263,5,dim,"\177C");
     }else text(910,251,6,dim,"No reading");
     rule(289);
-    stat(335,"Paired distance",total,1," mi",blue);
-    if(k>=0)stat(384,"At this cell temp",slice[k].net.miles,1," mi");
-    else statusLine(384,"Cell correction","Off",dim);
-    if(weight>0)stat(431,"Available weight",100*weight,0,"%",mint);
-    else text(910,431,1,dim,"20 mi in two bands to compare");
+    stat(335,Mark::Road,"Paired distance",total,1," mi",blue);
+    if(k>=0)stat(384,Mark::Heat,"At this cell temp",slice[k].net.miles,1," mi");
+    else statusLine(384,Mark::Adjust,"Cell correction","Off",dim);
+    if(weight>0)stat(431,Mark::Scale,"Available weight",100*weight,0,"%",mint);
+    else rowLabel(Mark::Trip,431,1,dim,"20 mi in two bands to compare");
     rule(453);
-    text(910,486,1,white,"Aux includes other loads.");
-    text(910,518,1,dim,"Already included in net power");
+    rowLabel(Mark::Aux,486,1,white,"Aux includes other loads.");
+    text(948,518,1,dim,"Already included in net power");
 }
 void detail(const Field& f,const State& t){
     int i=f.temp,j=f.speed;
-    icon(Thermo,909,101,blue);
+    mark(Mark::Outside,909,101,blue,true);
     text(961,131,5,white,"%s\177C",labels[i]);
     text(-1339,131,3,blue,"%s",bands[j]);
     double v=f.e[i][j],distance=f.c.bins[i][j].miles;
@@ -613,18 +548,18 @@ void detail(const Field& f,const State& t){
         text(at+16,237,5,dim,"mi/kWh");
     }else{
         text(908,211,6,white,!enabled?"No history here":distance<5?"Not enough data":"No net reading");
-        text(910,254,2,dim,!enabled?t.learning().enabled?"Settings   /   Car readings":"OPTION   /   Learn and save":distance<5?"5 mi needed for a reading":"Needs valid net energy use");
+        rowLabel(Mark::Info,254,2,dim,!enabled?t.learning().enabled?"Settings   /   Car readings":"OPTION   /   Learn and save":distance<5?"5 mi needed for a reading":"Needs valid net energy use");
     }
     rule(275);
-    stat(324,"Sampled",distance,1," mi",trainedColour(distance));
-    if(i==ref)statusLine(375,"16-17\177C","Reference",mint);
+    stat(324,Mark::Sample,"Sampled",distance,1," mi",trainedColour(distance));
+    if(i==ref)statusLine(375,Mark::Reference,"16-17\177C","Reference",mint);
     else if(std::isfinite(ratio)){
-        text(910,375,2,dim,"vs 16-17\177C");text(-1335,375,4,ratio<.99?amber:mint,"%+.0f%%",100*(ratio-1));
-    }else stat(375,"At 16-17\177C",f.c.bins[ref][j].miles,1," mi");
+        rowLabel(Mark::Reference,375,2,dim,"vs 16-17\177C");text(-1335,375,4,ratio<.99?amber:mint,"%+.0f%%",100*(ratio-1));
+    }else stat(375,Mark::Reference,"At 16-17\177C",f.c.bins[ref][j].miles,1," mi");
     if(i!=ref&&!std::isfinite(ratio))
-        text(910,415,1,dim,distance<20||f.c.bins[ref][j].miles<20?"Compare at 20 mi in both bands":"Needs valid readings in both bands");
-    else if(i==ref)text(910,415,1,dim,"Compare at another temperature");
-    else text(910,415,1,dim,"Same speed band   /   Net pack energy");
+        rowLabel(Mark::Scale,415,1,dim,distance<20||f.c.bins[ref][j].miles<20?"Compare at 20 mi in both bands":"Needs valid readings in both bands");
+    else if(i==ref)rowLabel(Mark::Outside,415,1,dim,"Compare at another temperature");
+    else rowLabel(Mark::Energy,415,1,dim,"Same speed band   /   Net pack energy");
     rule(442);
     bool validPower=std::isfinite(t.sample.pack.kw());
     const bool error=t.saveFailed||t.learning().saveError||t.learning().settingError;
@@ -634,20 +569,19 @@ void detail(const Field& f,const State& t){
         !std::isfinite(t.kph())?"Waiting for speed":t.charging()?"Paused while charging":
         f.currentSpeed<0?"Learns at 5-100 mph":t.service.attached?"Learning in background":"Learning on screen";
     bool collecting=enabled&&validPower&&f.live()&&!t.charging();
-    text(910,480,2,error?amber:collecting?mint:white,"%s",state);
+    rowLabel(Mark::Study,480,2,error?amber:collecting?mint:white,"%s",state);
     if(f.live()||enabled)liveCaption(f,t,516);
-    else text(910,516,1,blue,t.learning().enabled?"Settings   /   Car readings":"OPTION   /   Learn and save");
+    else rowLabel(Mark::Settings,516,1,blue,t.learning().enabled?"Settings   /   Car readings":"OPTION   /   Learn and save");
 }
 }
 void efficiency(const State& t){
     const learned::Field field(t);
-    const int mid[]={84,210,359,505,636,760};
+    const int mid[]={117,286,447,595,733};
     for(int i=0;i<State::PlotCount;++i){
         centre(mid[i],122,2,i==t.plot?white:dim,learned::names[i]);
         if(i==t.plot)activeLine(mid[i]-48,136,96);
     }
     switch(t.plot){
-        case State::Bars:learned::bars(field,t.now);break;
         case State::Contours:learned::contours(field);break;
         case State::Surface:learned::surface(field);break;
         case State::Curves:learned::curves(field,t.now);break;
@@ -657,7 +591,7 @@ void efficiency(const State& t){
     }
     cue(53,511,Control::Turn,t.speedAxis()?"Speed":"Outside air");
     cue(242,511,Control::Down,t.speedAxis()?"Dial air":"Dial speed");
-    if(t.plot!=State::Bars)cue(469,511,Control::Left,"Bars");
+    if(t.plot!=State::Contours)cue(441,511,Control::Left,"Contours");
     cue(653,511,Control::Press,"Next chart");
     learned::detail(field,t);
 }

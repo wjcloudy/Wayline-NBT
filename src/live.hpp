@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <stdint.h>
+#include "reading_plan.hpp"
 
 namespace wayline {
 // Only accept one numeric field, in the flat objects published by iDrive.
@@ -86,11 +87,76 @@ struct Fix {
     }
     bool valid(uint64_t now)const{return at&&now>=at&&now-at<8000&&std::isfinite(lon)&&std::isfinite(lat);}
 };
+// A display-only measurement, with independent source and age per axis.
+// Positive/negative are the native CDS axes. No inference from the pedals,
+// wheel angle or the planned route. An absent axis is never drawn at zero.
+struct Force {
+    double lateral=NAN,along=NAN;
+    bool inferred=false;
+    bool both()const{return std::isfinite(lateral)&&std::isfinite(along);}
+};
+struct Dynamics {
+    static double gravity(double ms2){
+        // 65535 is commonly sent for an unsupported axis. Reject all
+        // sentinel and implausible values independently, including -65.
+        return std::isfinite(ms2)&&fabs(ms2)<=19.6133?ms2/9.80665:NAN;
+    }
+    static Force decode(const char* p){
+        Force f;
+        if(!p||!Fix::token(p,"{")||!Fix::token(p,"\"acceleration\"")||
+            !Fix::token(p,":")||!Fix::token(p,"{"))return Force();
+        unsigned seen=0;
+        for(int i=0;i<2;++i){
+            const bool side=Fix::token(p,"\"lateral\"");
+            unsigned mask=side?1:2;
+            if((!side&&!Fix::token(p,"\"longitudinal\""))||(seen&mask)||!Fix::token(p,":"))return Force();
+            double a;
+            if(!Fix::number(p,a,65535))return Force();
+            if(side)f.lateral=gravity(a);else f.along=gravity(a);
+            seen|=mask;
+            if(!i&&!Fix::token(p,","))return Force();
+        }
+        return Fix::token(p,"}")&&Fix::token(p,"}")&&!*Reading::trim(p)?f:Force();
+    }
+    Force measured;
+    double lastSpeed=NAN,rate=NAN;
+    uint64_t seq=0,at=0,previous=0;
+    void receive(const char* json,uint64_t sequence,uint64_t now){
+        if(!json){measured=Force();return;}
+        if(at&&seq==sequence)return; // reading a cached file is not a new event
+        measured=decode(json);seq=sequence;at=now;
+    }
+    void observe(const Reading& speed){
+        if(!speed.at||!std::isfinite(speed.value)){
+            rate=lastSpeed=NAN;previous=0;return;
+        }
+        if(previous==speed.at)return;
+        rate=NAN;
+        // Only difference adjacent, timestamped speed events. Discard
+        // short bursts, chronology changes and gaps across standby.
+        if(previous&&speed.at>previous){
+            const uint64_t ms=speed.at-previous;
+            if(ms>=450&&ms<=2200)rate=gravity((speed.value-lastSpeed)*1000./(3.6*ms));
+        }
+        previous=speed.at;lastSpeed=speed.value;
+    }
+    Force view(uint64_t now)const{
+        Force f;
+        if(previous&&now>=previous&&now-previous<2200){
+            if(at&&now>=at&&now-at<1350)f=measured;
+            if(!std::isfinite(f.along)&&std::isfinite(rate)){
+                f.along=rate;f.inferred=true;
+            }
+        }
+        return f;
+    }
+};
 // Optional additional read-only CDS fields. Keep these out of all safety
 // interlocks, range prediction, phone export, the power history and logs.
 struct DriveInputs {
     enum Door {Driver,Passenger,DriverRear,PassengerRear,Boot,Bonnet,DoorCount};
     bool enabled=false;
+    Dynamics forces;
     double pedal=NAN,brake=NAN,doors[DoorCount]={NAN,NAN,NAN,NAN,NAN,NAN};
     uint64_t polled=0;
     // NBT sends small flat JSON records. Accept arbitrary key order but
@@ -110,22 +176,24 @@ struct DriveInputs {
         }
         return Fix::token(p,"}")&&Fix::token(p,"}")&&!*Reading::trim(p);
     }
-    template<class Source> void read(Source& src,uint64_t now){
+    template<class Source> void read(Source& src,uint64_t now,unsigned feeds=ReadingPlan::AllInputs){
         if(!enabled)return;
         char b[232]={};
         uint64_t sequence=0;
         static const char* const pedalKeys[]={"\"position\"","\"ecoPosition\""};
         double a[4]={};
         pedal=brake=NAN;
-        if(src.read("driving.acceleratorPedal",b,sizeof b,&sequence)&&
+        if((feeds&ReadingPlan::Pedal)&&src.read("driving.acceleratorPedal",b,sizeof b,&sequence)&&
            object(b,"\"acceleratorPedal\"",pedalKeys,2,a)&&a[0]<=100)pedal=a[0];
-        if(src.read("driving.brakeContact",b,sizeof b,&sequence)){
+        if((feeds&ReadingPlan::Brake)&&src.read("driving.brakeContact",b,sizeof b,&sequence)){
             double v=Reading::parse(b,"brakeContact",0,100);
             if(std::isfinite(v)&&floor(v)==v)brake=v;
         }
+        const bool available=(feeds&ReadingPlan::Acceleration)&&src.read("driving.acceleration",b,sizeof b,&sequence);
+        forces.receive(available?b:nullptr,sequence,now);
         // Door and bonnet readings arrive via a separate, foreground-only
         // body-module read, leaving room for the BMW navigation destination.
-        polled=now;
+        polled=(feeds&ReadingPlan::AllInputs)?now:0;
     }
     bool fresh(uint64_t now)const{return enabled&&polled&&now>=polled&&now-polled<1300;}
     int openCount()const{
@@ -147,6 +215,7 @@ struct Car {
     Reading fields[FieldCount];
     Fix gps,destination;
     uint64_t polled=0,heartbeat=0,stationaryFix=0;
+    uint64_t revisit[FieldCount]={},positionDue=0,destinationDue=0;
     // GPSPosition is change-driven. Keep an unchanged park position while
     // fresh, independent speed samples have continuously reported zero.
     bool atRest(uint64_t now)const{
@@ -192,16 +261,31 @@ struct Car {
         return temp;
     }
     bool connected=false;
-    template<class Source> void poll(Source& src,uint64_t now,bool minimal=false,bool exportEv=false){
+    template<class Source> void poll(Source& src,uint64_t now,bool minimal=false,bool exportEv=false,
+                                     unsigned feeds=ReadingPlan::AllFeeds){
         const char* names[]={"driving.displayRangeElectricVehicle","sensors.SOCBatteryHybrid",
                              "sensors.temperatureExterior","sensors.temperatureInterior","driving.odometer","driving.speedActual",
                              "climate.seatHeatDriver","climate.driverSettings"};
         const double lo[]={0,0,-40,-60,1,0,0,14},hi[]={1000,100,80,90,2000000,250,3,32};
         uint64_t previous=fields[Speed].seq;
-        if(!std::isfinite(speed(now))||!polled||now-polled>=1800)stationaryFix=0;
+        // A missing heartbeat invalidates the held position. It must not
+        // turn every speed check into another temperature or GPS read.
+        if(!std::isfinite(speed(now)))stationaryFix=0;
+        if(!polled||now<polled||now-polled>=1800){
+            stationaryFix=positionDue=destinationDue=0;
+            memset(revisit,0,sizeof revisit);
+        }
         for(int i=0;i<FieldCount;++i){
-            if(inputs.enabled&&(i==Reported||i==Odometer))continue;
+            if(inputs.enabled&&(i==Reported||i==Odometer||i==Range))continue;
+            if((i==Cabin&&!(feeds&ReadingPlan::Interior))||
+               ((i==HeatDriver||i==SetDriver)&&!(feeds&ReadingPlan::Heat))){
+                fields[i].value=NAN;revisit[i]=0;continue;
+            }
             if(minimal&&i!=Speed&&i!=Outside&&!(exportEv&&(i==Reported||i==Range)))continue;
+            if(inputs.enabled&&now<revisit[i])continue;
+            if(i==Outside||i==Cabin)
+                revisit[i]=now+(i==Outside?ReadingPlan::OutdoorPeriod:ReadingPlan::CabinPeriod);
+            if(i==SetDriver||i==HeatDriver)revisit[i]=now+680;
             char buf[208]={};uint64_t seq=0;
             bool ok=src.read(names[i],buf,sizeof buf,&seq);
             if(i==SetDriver){
@@ -218,14 +302,23 @@ struct Car {
         if(polled&&previous!=fields[Speed].seq&&std::isfinite(speed(now)))heartbeat=now;
         polled=now;
         if(minimal)return;
+        if(inputs.enabled)inputs.forces.observe(fields[Speed]);
         char pos[208]={};uint64_t seq=0;
-        bool ok=src.read("navigation.GPSPosition",pos,sizeof pos,&seq);
-        gps.receive(ok?pos:nullptr,seq,now);
+        if(!(feeds&ReadingPlan::Location)){gps=Fix();positionDue=stationaryFix=0;}
+        else if(now>=positionDue){
+            bool ok=src.read("navigation.GPSPosition",pos,sizeof pos,&seq);
+            gps.receive(ok?pos:nullptr,seq,now);
+            positionDue=now+ReadingPlan::PositionPeriod;
+        }
         if(speed(now)!=0||!std::isfinite(gps.lat))stationaryFix=0;
         else if(gps.valid(now))stationaryFix=gps.at;
-        seq=0;pos[0]=0;
-        ok=src.read("navigation.finalDestination",pos,sizeof pos,&seq);
-        destination.receive(ok?pos:nullptr,seq,now,"\"finalDestination\"");
+        if(!(feeds&ReadingPlan::Destination)){destination=Fix();destinationDue=0;}
+        else if(now>=destinationDue){
+            seq=0;pos[0]=0;
+            bool ok=src.read("navigation.finalDestination",pos,sizeof pos,&seq);
+            destination.receive(ok?pos:nullptr,seq,now,"\"finalDestination\"");
+            destinationDue=now+950;
+        }
     }
 };
 } // namespace wayline

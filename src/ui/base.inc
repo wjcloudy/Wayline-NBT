@@ -66,24 +66,41 @@ void level(int x,int y,int w,double pct,bool warn=false){
         rect(x+i,y+inset,1,9-2*inset,c);
     }
 }
-void title(int sym,const char* name){
-    icon(sym,915,117);
-    text(972,148,6,white,"%s",name);
+// Tabler Icons, MIT (see Tabler-LICENSE.txt in the app resources).
+// Masks are sampled once while building the atlas, never scaled or loaded
+// from disk in the drawing loop. All coordinates here are top left.
+void mark(Mark shape,int x,int y,unsigned color=blue,bool large=false){
+    const unsigned char* mask=data+mark_offset+int(shape)*(28*28+36*36)+(large?28*28:0);
+    const int side=large?36:28;
+    for(int j=0;j<side;j++)for(int i=0;i<side;i++){
+        unsigned a=mask[j*side+i];
+        if(a)screen.pixel(x+i,y+j,color,a);
+    }
 }
+Mark symbol(int old){
+    static const Mark list[]={Mark::Car,Mark::Menu,Mark::Navigation,Mark::Charge,Mark::Plug,Mark::Range,
+        Mark::Settings,Mark::Time,Mark::Location,Mark::Heat,Mark::Arrival,Mark::Chart,Mark::Power,Mark::Outside,Mark::Media};
+    return old>=0&&old<=Music?list[old]:Mark::Info;
+}
+void title(Mark shape,const char* name){
+    mark(shape,905,116,blue,true);
+    text(955,148,6,white,"%s",name);
+}
+void title(int sym,const char* name){title(symbol(sym),name);}
 void metric(double number,const char* unit,int places=0,int font=11,unsigned color=white){
     int end=std::isfinite(number)?text(910,283,font,color,"%.*f",places,number):text(910,283,font,dim,"--");
     text(end+16,282,8,dim,"%s",unit);
 }
 void chargeRow(const char* label,double pct,bool warn=false){
-    icon(Cell,905,326);
+    mark(Mark::Charge,905,327,blue,true);
     text(954,357,4,white,"%s",label);
     if(std::isfinite(pct))text(-1314,359,7,warn?amber:white,"%.0f%%",pct);
     else text(-1314,359,7,dim,"--");
     level(906,382,406,pct,warn);
 }
 void bottom(int sym,const char* label){
-    icon(sym,896,423,dim);
-    text(946,452,2,dim,"%s",label);
+    mark(symbol(sym),909,429,0x83b6da);
+    text(948,452,2,dim,"%s",label);
 }
 void marker(int x,int y,int radius,unsigned color){
     screen.disc(x,y,radius,bg);
@@ -262,11 +279,34 @@ void value(int x,int y,int font,unsigned color,double n,int dp,const char* suffi
     if(std::isfinite(n))text(x,y,font,color,"%.*f%s",dp,n,suffix);
     else text(x,y,font,dim,"--");
 }
-void stat(int y,const char* label,double number,int dp,const char* unit,unsigned c=white){
-    text(910,y,2,dim,"%s",label);value(-1335,y,5,c,number,dp,unit);
+// Give the actual measurement priority, including a sign and unit. Labels
+// and values share a single icon column on both the wide and split display.
+int legend(int y,Mark shape,const char* label,int space=390,int font=2,unsigned colour=dim,int x=909){
+    if(font!=12&&font>1&&width(label,font)>space)font=font>4?3:1;
+    if(font!=12&&font>1&&width(label,font)>space)font=1;
+    const int offset=font==1||font==12?21:font>4?25:23;
+    if(shape==Mark::Knob)glyph(Control::Turn,x+14,y-offset+14,dim,false);
+    else mark(shape,x,y-offset,colour==amber?amber:0x83bde1);
+    return fit(x+39,y,font,colour,std::max(0,space),label);
 }
-void statusLine(int y,const char* label,const char* val,unsigned c=white){
-    text(910,y,2,dim,"%s",label);fit(-1335,y,3,c,246,val);
+int rowLabel(Mark shape,int y,int font,unsigned colour,const char* fmt,...){
+    char label[128];
+    va_list args;va_start(args,fmt);vsnprintf(label,sizeof label,fmt,args);va_end(args);
+    return legend(y,shape,label,393,font,colour);
+}
+void stat(int y,Mark shape,const char* label,double number,int dp,const char* unit,unsigned c=white){
+    char s[56];
+    if(std::isfinite(number))snprintf(s,sizeof s,"%.*f%s",dp,number,unit);
+    else snprintf(s,sizeof s,"--");
+    int font=5;
+    if(width(s,font)+width(label,2)>372)font=3;
+    legend(y,shape,label,372-width(s,font));
+    text(-1335,y,font,std::isfinite(number)?c:dim,"%s",s);
+}
+void statusLine(int y,Mark shape,const char* label,const char* val,unsigned c=white){
+    int font=width(label,2)+width(val,3)>370?1:2;
+    int end=legend(y,shape,label,std::min(205,width(label,font)),font);
+    fit(-1335,y,3,c,1320-end,val);
 }
 void clockText(int right,int y,int font,int when){
     if(when<0)text(-right,y,font,dim,"--:--");
@@ -326,7 +366,7 @@ void header(const State& t){
         }else{
             fit(left,34,small?3:5,white,small?136:161,page);
             const char* hint=t.page==Options&&(t.editing||t.resetArmed)?"Cancel":
-                 t.page==Efficiency&&t.plot!=State::Bars?"Bars":"Back";
+                 t.page==Efficiency&&t.plot!=State::Contours?"Contours":"Back";
             if(t.directory)text(left,59,12,dim,t.minimiseFocus?"Press to leave":"BACK returns");
             else if(t.rootNotice>t.now)text(left,59,12,blue,"MENU for pages");
             else{

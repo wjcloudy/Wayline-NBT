@@ -9,13 +9,13 @@ show,controller,runner
 --bridge-optional
 status,files,car-data,diag,companion,service,number-keys,most,live-settings
 --bridge-most
-rx:40.*.C0F,rx:40.*.C2B,rx:40.*.C2D,rx:43.*.420,rx:43.*.C13,rx:43.*.C2B,rx:E5.*.C41,rx:E5.*.C4C
+rx:05.*.221,rx:40.*.C0F,rx:40.*.C2B,rx:40.*.C2D,rx:43.*.420,rx:43.*.C13,rx:43.*.C2B,rx:E5.*.C41,rx:E5.*.C4C
 --bridge-files
 wlmap,wltraf,wlr,wlf,wlv,wlc,wlp,wlx,wlg|1536|2304
 --bridge-cds
-driving.displayRangeElectricVehicle,sensors.temperatureExterior,sensors.temperatureInterior,driving.speedActual,navigation.GPSPosition,climate.driverSettings,climate.seatHeatDriver,driving.acceleratorPedal,driving.brakeContact,navigation.finalDestination
+driving.acceleration,sensors.temperatureExterior,sensors.temperatureInterior,driving.speedActual,navigation.GPSPosition,climate.driverSettings,climate.seatHeatDriver,driving.acceleratorPedal,driving.brakeContact,navigation.finalDestination
 --bridge-diag
-07:read+codes,12:codes,14:codes,15:codes,1a:codes,29:read+codes,30:codes,40:codes,56:read,60:read,78:codes
+07:read+codes,12:codes,14:codes,15:read+codes,1a:read+codes,29:read+codes,30:codes,40:codes,56:read,60:read,78:codes
 --setting
 start_page|Start page|app|app,car,drive,map,charge,menu
 --setting
@@ -45,4 +45,4 @@ UK maps, experimental offline or phone routing and read-only radio text. No vehi
 --text
 Optional EV sharing with all paired Manager phones until stopped or the Wayline service exits.
 --text
-Includes OpenStreetMap data (ODbL), NBTFoundry SDK (MPL-2.0) and Lato (OFL).
+Includes OpenStreetMap (ODbL), NBTFoundry (MPL-2.0), Tabler (MIT), Lato (OFL) and OBDb (CC BY-SA 4.0).

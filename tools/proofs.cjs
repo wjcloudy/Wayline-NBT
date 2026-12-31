@@ -93,15 +93,23 @@ const pages = [
         ['wide-choose-3d','Page actions','Turn on an instrument page'],
         ['wide-held-guide','Control guide','Hold OPTION'],
         ['wide-minimise','Return to iDrive','MENU from All pages'],
-        ['wide-music-off','Music hidden','Optional in Settings']
+        ['wide-spoken-turns','Spoken turns','English audio for native routes']
     ]],
     ['Car and Drive', [
         ['vehicle-bridge','Vehicle','Range, charge and cabin'],
-        ['wide-power-drive','Drive','Power and recovery peaks'],
+        ['drive-wide-picker','Drive','Down to choose instruments'],
         ['wheels-bridge','Tyres','Pressure and temperature'],
         ['cabin-bridge','Cabin','Seat heat and temperature'],
         ['doors-bridge','Doors and boot','Opening status'],
         ['wide-skate','Battery cutaway','Energy flow']
+    ]],
+    ['Drive layouts', [
+        ['drive-wide-K','Panorama','Peak power and recovery over 60 s'],
+        ['drive-wide-K-map','With map','Journey and instruments'],
+        ['drive-wide-M','Orbit','G-force, tyres and motor'],
+        ['drive-wide-N','Vector','Power and recovery tracks'],
+        ['drive-wide-O','Pulse','Motor speed and torque'],
+        ['drive-wide-N-map','Vector with map','Guidance with G-force']
     ]],
     ['Navigation', [
         ['wide-lane','Journey','3D map and suggested lanes'],
@@ -125,7 +133,7 @@ const pages = [
         ['plan','Energy plan','Reserve after charging'],
         ['wide-cells','Pack temperature','Compare at the same speed'],
         ['wide-curves','Curves','Compare outside conditions'],
-        ['wide-ambient-bars','Speed bands','Change air temperature']
+        ['drive-wide-P','Thermal','Drive unit, cells and four tyres']
     ]],
     ['Learning and diagnostics', [
         ['wide-contours','Efficiency','Speed and outside air'],
@@ -144,6 +152,98 @@ const pages = [
         ['send-data','Send car data','Separate phone permission']
     ]]
 ]
+// Keep the printable guide and the mobile version tied to current captures.
+async function controls(b){
+    const version=fs.readFileSync('Makefile','utf8').match(/^VER := ([^\s]+)$/m)[1]
+    const meter=fs.existsSync(file(nbt,'drive-feed-paired.png'))?'drive-feed-paired':'power-health'
+    const cards=[
+        ['wide-tabs','↑','Top tabs','Jog up from a page. Turn to highlight a tab and press to open it.',
+         'Jog down to return without changing pages.'],
+        ['wide-picker','MENU','All pages','Press MENU or turn left past Car on the top row. Turn through the list and press to open.',
+         'Jog right to jump groups. MENU here minimises to Manager.'],
+        ['drive-wide-picker','↓','Drive layouts','On Drive, jog down and turn to preview the 16 layouts. Press to save or go back to cancel.',
+         'Jog right to show or hide the map. Turn on Drive to change the history window.'],
+        [meter,'OPTION','Live readings','From Drive open Power graph. Press, turn to Live and press again to save.',
+         'Look for measured Hz, pack read mode and speed source. Gaps indicate interrupted readings.'],
+        ['wide-choose-3d','TURN','Page actions','Turn on Vehicle to reveal its actions. Press to select. On the map, turn to zoom.',
+         'On Efficiency, turn for outside air. Jog down to switch to speed. Press for the next chart.'],
+        ['nearby','NAV','Find a charger','Choose Nearby chargers, turn to a site and press Navigate. Distances in the list are straight-line.',
+         'Other places show a preview. BACK cancels. NAV → End guidance clears the route.']
+    ]
+    const rows=cards.map(([id,key,label,body,help],index)=>
+        '<section><img src="'+source(nbt,id)+'" width="1440" height="540" alt="'+esc(label)+' on the simulator">'+
+        '<article><div class="num"><small>0'+(index+1)+'</small><kbd>'+esc(key)+'</kbd></div><h2>'+esc(label)+
+        '</h2><p>'+esc(body)+'</p><p class="more">'+esc(help)+'</p></article></section>').join('')
+    const html=`<!doctype html><html lang="en-GB"><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta charset="UTF-8"><title>iDrive controller quick reference</title><style>*{box-sizing:border-box;margin:0}
+html{color-scheme:dark;background:#03101d}
+body{font:26px/1.38 "Segoe UI",Arial,sans-serif;color:#f5f9ff;background:radial-gradient(ellipse 95% 450px at 73% -110px,#134773 0%,transparent 76%),linear-gradient(#041425,#040e1c);max-width:1440px;margin:0 auto;padding:49px 56px 37px}
+header,aside,aside div,section,.num{display:flex;align-items:center}
+header,aside,.num{justify-content:space-between}
+h1{font-weight:560;font-size:64px;letter-spacing:-2px;margin:2px 0 23px;line-height:1.2}
+.eyebrow,small,.vers,footer div{font-size:21px;letter-spacing:2px;color:#76d6ff;font-weight:600}
+.vers{font-size:26px;color:#b9dbfa;font-weight:400;margin-top:12px}
+aside{padding:21px 26px;border-radius:12px;border:1px solid #345a80;background:linear-gradient(170deg,#17416a77,#081b3399);margin-bottom:6px}
+aside div{gap:14px}
+aside span{color:#c1d5e9}
+aside b{font-weight:500;margin-left:9px}
+kbd{display:inline-flex;align-items:center;justify-content:center;height:42px;min-width:52px;padding:0 13px 2px;color:#d6f1ff;background:linear-gradient(#1e4468,#061629 62%,#092547);box-shadow:inset 0 1px #9bd6ffc7,0 1px 9px #0007;border:1px solid #356d9c;border-radius:9px;font:600 21px "Segoe UI",Arial,sans-serif;letter-spacing:.8px}
+section{padding:33px 0;gap:44px;border-bottom:1px solid #234057}
+img{width:60%;height:auto;border-radius:9px;border:1px solid #294460;box-shadow:0 8px 20px #0004;display:block}
+article{flex:1;min-width:0}
+.num{justify-content:flex-start;gap:20px}
+.num kbd{font-size:19px;height:35px;min-width:46px}
+small{font-variant-numeric:tabular-nums;font-weight:450}
+h2{font-size:38px;letter-spacing:-.5px;font-weight:550;line-height:1.22;margin:8px 0 11px}
+p{font-size:25px;line-height:1.34;color:#e0edf8}
+p.more{font-size:23px;color:#a8c3dc;margin-top:12px}
+footer{padding-top:28px}
+footer b{font-weight:520;color:#7dd5ff;font-size:27px}
+footer p{margin-top:6px;font-size:23px;color:#c5d9e8}
+footer strong{color:#f5fbff;font-weight:560}
+footer div{color:#87a4bd;font-size:18px;letter-spacing:0;font-weight:400;padding-top:20px}
+@media(max-width:1100px){body{padding:26px 24px;font-size:20px}
+h1{font-size:40px;letter-spacing:-1px}
+aside{padding:16px;gap:14px;flex-wrap:wrap}
+aside div{gap:8px}
+kbd{font-size:16px;height:32px}
+section{gap:23px}
+p,footer p{font-size:20px}
+p.more{font-size:18px}
+h2{font-size:28px}
+.eyebrow,.vers{font-size:16px}}
+@media(max-width:850px){body{font-size:16px;padding:26px 16px}
+section{flex-direction:column;align-items:flex-start;gap:17px;padding:23px 0}
+img{width:100%}
+h1{font-size:32px}
+.vers{display:none}
+aside{padding:13px}
+aside div{gap:5px;flex-wrap:wrap}
+aside b{margin-left:5px}
+kbd,.num kbd{padding:0 7px;font-size:14px;height:29px;min-width:32px}
+h2{display:inline;font-size:24px}
+p,footer p{font-size:17px;margin-top:8px}
+p.more{font-size:16px;margin-top:8px}
+.num{display:inline-flex;gap:8px;margin-right:14px;vertical-align:3px}
+small{font-size:16px}
+footer div{font-size:14px}
+footer b{font-size:20px}}
+</style></head><body><header><div><span class="eyebrow">BMW i3 &nbsp; / &nbsp; NBT EVO</span><h1>Using the iDrive controller</h1></div><b class="vers">${esc(version)}
+</b></header><aside><div><kbd>←</kbd><span>or</span><kbd>BACK</kbd><b>Go up one level</b></div><div><span>Hold</span><kbd>OPTION</kbd><b>Control guide</b></div></aside>
+${rows}<footer><b>Route source &nbsp; / &nbsp; auto</b><p>For phone routing, start <strong>iDrive navigation</strong> on the paired phone. For offline directions, import <strong>uk.wlg</strong> in Manager Files. Both need a fresh BMW GPS fix.</p><div>Parked test &nbsp; · &nbsp; Simulator examples &nbsp; · &nbsp; Map data © OpenStreetMap contributors</div></footer></body></html>`
+    fs.writeFileSync(file(target,'iDrive-controls.html'),html)
+    const p=await b.newPage()
+    try{
+        await p.setContent(html)
+        await p.evaluate(()=>Promise.all([...document.images].map(i=>i.decode())))
+        for(const width of [320,390,820,960,1440]){
+            await p.setViewportSize({width,height:820})
+            const ok=await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth &&
+                Array.from(document.images).every(i=>i.naturalWidth===1440&&i.naturalHeight===540))
+            if(!ok)throw Error('Check control guide at '+width)
+        }
+        await p.screenshot({path:file(target,'iDrive-controls.png'),fullPage:true})
+    }finally{await p.close()}
+}
 async function contact(b){
     let no=0
     const sections=pages.map(([name,rows])=>'<section><h2>'+esc(name)+'</h2><main>'+rows.map(([id,title,caption])=>{
@@ -180,7 +280,7 @@ async function contact(b){
         @media(max-width:1200px){body{padding:18px}main{grid-template-columns:1fr}h1{font-size:34px}h1 em{margin-left:8px}h2{font-size:24px}header p,footer{font-size:15px}header,footer{flex-wrap:wrap;gap:8px}header p{text-align:left}}
         @media(max-width:560px){span{display:none}b{font-size:17px}figcaption{height:38px}}
         @media print{section{break-after:page}body{padding:0}main{grid-template-columns:1fr 1fr}figcaption span{display:none}}
-        `+'</style><body><header><h1>Wayline<em>BMW i3</em></h1><p>NBT EVO &nbsp; / &nbsp; 0.5.7<br>'+no+' screens &nbsp; · &nbsp; 1440 × 540</p></header>'+
+        `+'</style><body><header><h1>Wayline<em>BMW i3</em></h1><p>NBT EVO &nbsp; / &nbsp; 0.5.8<br>'+no+' screens &nbsp; · &nbsp; 1440 × 540</p></header>'+
         sections+'<footer>Native desktop simulator &nbsp; · &nbsp; Example journeys and vehicle readings<span>Map data © OpenStreetMap contributors</span></footer></body></html>'
     fs.writeFileSync(file(target,'Wayline-NBT.html'),html)
     const p=await b.newPage({viewport:{width:2304,height:1100}})
@@ -231,5 +331,6 @@ async function widgets(b){
         if(!task||task==='auto'){await host(b);await widgets(b)}
         if(!task||task==='native')await lanes(b)
         if(!task||task==='native'||task==='contact')await contact(b)
+        if(!task||task==='native'||task==='contact'||task==='controls')await controls(b)
     }finally{await b.close()}
 })().catch(err=>{console.error(err);process.exitCode=1})

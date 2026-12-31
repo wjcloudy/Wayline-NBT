@@ -150,20 +150,20 @@ void music(const State& t){
     title(Music,audioName(focus));
     if(phone){
         linkStatus(t,211,true);rule(239);
-        text(911,283,3,white,"Choose Bluetooth in iDrive");
-        text(911,322,1,dim,"Play YouTube Music on your phone.");
-        text(911,375,1,dim,"Allow music controls in Wayline Auto");
-        text(911,408,1,dim,"under Settings  /  BMW iDrive.");
+        rowLabel(Mark::Wireless,283,3,white,"Choose Bluetooth in iDrive");
+        rowLabel(Mark::Phone,322,1,dim,"Play YouTube Music on your phone.");
+        rowLabel(Mark::Settings,375,1,dim,"Allow music controls in Wayline Auto");
+        text(948,408,1,dim,"under Settings  /  BMW iDrive.");
         rule(443);
-        text(911,491,1,blue,live?"Use BMW volume controls.":"Track details are optional.");
+        rowLabel(Mark::Sound,491,1,blue,live?"Use BMW volume controls.":"Track details are optional.");
     }else{
-        text(911,216,3,white,"DAB and FM");
+        rowLabel(Mark::Radio,216,3,white,"DAB and FM");
         rule(246);
-        text(911,298,2,dim,"MENU twice returns to iDrive.");
-        text(911,343,2,dim,"Select Radio in BMW Media.");
-        text(911,403,1,dim,"Radio text depends on the tuner.");
+        rowLabel(Mark::Menu,298,2,dim,"MENU twice returns to iDrive.");
+        rowLabel(Mark::Media,343,2,dim,"Select Radio in BMW Media.");
+        rowLabel(Mark::Info,403,1,dim,"Radio text depends on the tuner.");
         rule(447);
-        if(t.radio.reports)text(911,496,1,blue,"Tuner reports received   %u",t.radio.reports);
-        else text(911,496,1,blue,t.radio.fd<0?"Radio text unavailable":t.radio.up?"Waiting for radio text":"Waiting for tuner link");
+        if(t.radio.reports)rowLabel(Mark::Data,496,1,blue,"Tuner reports received   %u",t.radio.reports);
+        else rowLabel(Mark::Network,496,1,blue,t.radio.fd<0?"Radio text unavailable":t.radio.up?"Waiting for radio text":"Waiting for tuner link");
     }
 }

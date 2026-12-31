@@ -48,7 +48,7 @@ class Driver:
 
 
 @contextmanager
-def run(folder,*flags,demo=True,check=False,cpu=False,files=None,diag=None,settings=None):
+def run(folder,*flags,demo=True,check=False,cpu=False,files=None,diag=None,settings=None,most=None):
     a,b=socket.socketpair(socket.AF_UNIX,socket.SOCK_DGRAM)
     r,w=os.pipe()
     with tempfile.TemporaryFile() as lease:
@@ -62,6 +62,11 @@ def run(folder,*flags,demo=True,check=False,cpu=False,files=None,diag=None,setti
             env["NBT_SETTINGS_FILE"]=str(settings)
         if cpu:env["WAYLINE_CPU_MAP"]="1"
         fds=(b.fileno(),w,lease.fileno())
+        env.pop("NBT_MOST_FD",None)
+        if most is not None:
+            fds+=(most.fileno(),)
+            env["NBT_BRIDGE_CAPS"]+=",most"
+            env["NBT_MOST_FD"]=str(most.fileno())
         env.pop("NBT_DIAG_FD",None)
         if diag is not None:
             fds+=(diag.fileno(),)
@@ -211,7 +216,7 @@ def test(folder):
         d.push(8);d.shot("settings",12)
         d.report(folder,"sensors.SOCBatteryHybrid",74.2,3)
         d.report(folder,"driving.speedActual",0)
-        d.turn(13)
+        d.turn(14)  # Car readings to Verify CDS via the new Spoken turns row.
         before=d.shot(page=12,delay=.85)
         d.push();confirm=d.shot("verify-cds",12)
         # Confirming a battery source must not arm Clear learning above it.

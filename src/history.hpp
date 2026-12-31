@@ -262,14 +262,15 @@ template<int N> struct Series {
     }
 };
 // Sampled peaks, not an estimate of unsampled transients. A held peak
-// expires ten seconds after its actual sample, even if the UI is paused.
+// expires sixty seconds after its actual sample, even if the UI is paused.
 struct PeakPair {
+    enum {HoldMs=60000};
     struct Point {
         uint64_t at=0;
         double kw=0;
         void take(uint64_t stamp,double v){if(v>=.05&&(v>kw||(v==kw&&stamp>at))){kw=v;at=stamp;}}
         bool valid(uint64_t now)const{return at<=now&&kw>=0&&kw<=270&&bool(at)==bool(kw);}
-        double held(uint64_t now)const{return at&&now>=at&&now-at<10000?kw:NAN;}
+        double held(uint64_t now)const{return at&&now>=at&&now-at<HoldMs?kw:NAN;}
     } power,regen;
     void take(uint64_t stamp,double kw){
         if(kw<0)power.take(stamp,-kw);
@@ -277,10 +278,12 @@ struct PeakPair {
     }
 };
 struct PeakHistory {
-    // Fastest live sampling is 2 Hz. Keep the timestamps in the service so
+    // Fastest live sampling targets 4 Hz. Keep the timestamps in the service so
     // switching to projection and back does not reset the rolling window.
     struct Entry {uint64_t at=0;double kw=0;};
-    Entry samples[32]{};
+    // 60 seconds at 4 Hz, with headroom for scheduling jitter.
+    enum {Capacity=PeakPair::HoldMs/250+40};
+    Entry samples[Capacity]{};
     uint64_t last=0;
     unsigned next=0;
     void clear(){last=0;next=0;for(auto& e:samples)e.at=0;}
@@ -297,19 +300,20 @@ struct PeakHistory {
         // Only a fresh moving sample can earn a driving peak. In particular
         // an AC/DC charge is never recovery, even before charge detection.
         if(kph<1)return;
-        samples[next].at=stamp;samples[next].kw=kw;next=(next+1)%32;
+        samples[next].at=stamp;samples[next].kw=kw;next=(next+1)%Capacity;
     }
     PeakPair read(uint64_t now)const{
         PeakPair result;
         if(!last||now<last||now-last>=6000)return result;
-        for(const auto& e:samples)if(e.at&&now>=e.at&&now-e.at<10000)result.take(e.at,e.kw);
+        for(const auto& e:samples)if(e.at&&now>=e.at&&now-e.at<PeakPair::HoldMs)result.take(e.at,e.kw);
         return result;
     }
 };
 struct Sessions {
     PeakHistory peaks;
     // Two minutes at the fastest foreground rate plus scheduling margin.
-    Series<320> recent;
+    enum {RecentCapacity=540}; // 120 s at 4 Hz plus scheduling headroom.
+    Series<RecentCapacity> recent;
     double period(uint64_t now)const{
         if(recent.count<2)return NAN;
         int last=recent.count-1;
