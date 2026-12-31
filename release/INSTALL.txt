@@ -14,8 +14,8 @@ If NBT Manager is installed
    Only import wayline-public.pem. Compare both devices with the expected
    fingerprint aac9 9184 8083 eb97. Stop on a mismatch.
 4. Grant Car data and Diagnostics for the i3 battery and tyres. Stop other
-   diagnostic tools first. Service allows background operation. Enable
-   Start with the car in Manager for automatic startup on later trips.
+   diagnostic tools first. Service allows the car to keep collecting readings
+   while the Wayline screen is closed.
    Files allows route and map transfer. Companion enables the phone link.
    No separate MOST permission is needed. Radio stays in iDrive.
    This edition gets BMW range from the instrument cluster using Diagnostics.
@@ -24,16 +24,17 @@ If NBT Manager is installed
    Wait for a fresh BMW speed signal. Compare
    battery and tyre data with BMW while parked. OPTION > Data status
    shows freshness. Drive > OPTION > Power updates records interruptions.
-6. In Manager use Background car readings On. Start page Drive, Resume,
-   Drive or Charging On and Music Off are suggested. Choose app
-   for an option to follow the saved in-app setting.
+6. In Manager enable Start with the car and Background car readings.
+   Set Start page to Drive, When reopened to resume, Drive or Charging
+   to On and Music to Off. Choose app to follow the in-app preference.
 7. Jog Up for the menu. Turn and press to open. Turn left past Car or
    press MENU for All pages. Left or BACK returns one level. Hold OPTION
    for the Control guide. MENU in All pages minimises to Manager.
 8. Local training continues on fresh speed, air and pack power in the
    background while Manager allows the service to run. To stop learning
    choose Efficiency > OPTION > Learn and save. To stop local monitoring
-   turn Car readings off. The service can stop on vehicle sleep.
+   turn Car readings off. Manager can close a paused viewer after two
+   minutes. The service runs separately and can stop on vehicle sleep.
 
 Drive and audio
 In Drive, jog Right to switch between Instruments and M1 Map. A1 Road
@@ -111,8 +112,8 @@ navigation. If Manager declines the package, check bridge 1.26 and
 permissions. Do not change the car firmware for a phone or desktop test.
 
 SHA-256
-806dd07ecbe102315eaa63f67a6eccf031424f74ad3dd3f0b69d04af5f828ed7  wayline-0.5.14.nbt
-858e4cc55a8e1ea2ca7966d0fafaac28009c4e048b39640f8f6403b1c08e0875  phone/Wayline-Auto-0.87.apk
+f8ed321477f3f6dc1b05d0792ccc827da074c79fbbb1f81eb70e82415cbc8e97  wayline-0.5.14.nbt
+708dd5c22032e8f81596620c6b23b377e616915ab46064a715f828c37a66ee61  phone/Wayline-Auto-0.87.apk
 aac991848083eb978e957c8964a44aea0a13569039e07f48cea303796c622595  NBT public key DER
 54565e4171bea0d565a6395970ce6091d4d59f00dcd5174b0ebfb29fa4305f63  wayline-public.pem
 89639c41120d62e0e0d8032ea7447d2df67fd09f45881ea8c6832623762a1de1  Wayline-UK-20261227-r2.zip

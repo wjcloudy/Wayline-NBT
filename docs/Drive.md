@@ -50,6 +50,12 @@ Enable **Start with the car** in Manager as well. That starts the collector. Ope
 - Enable **OPTION → Send car data** only if you want a session shared with **all** paired Manager phones that have Companion access. There is no session timer. Turn off **Send car data** or end the service to stop it. A large map upload can pause polling. The widget hides stale data and resumes automatically afterwards. A sustained disconnect ends the background widget link after 45 seconds. Older senders that explicitly set an expiry keep that limit. Verify a changing EV1 record under **Car → Wayline → Phone page**. S denotes the pack, X unavailable and C a legacy generic percentage that needs verification. Position and route sharing are separate.
 - Use **MENU → Minimise**, then select Android Auto in Manager or use BACK in Manager to return to iDrive. Wayline cannot launch the receiver directly. Check fresh phone values after changing apps. Stale readings must disappear.
 
+### If iDrive takes the screen
+
+BMW can interrupt the display without warning. [Manager 0.60.6](https://github.com/NBTFoundry/manager/blob/v0.60.6/PROTOCOL.md) can pause the viewer, then close it after two minutes. Wayline drops screen-specific requests within about four seconds of a pause. When the display returns, Wayline ignores old controller input and reads fresh values. Set **When reopened → resume** in Manager to restore your last page on the same running service.
+
+For continuous learning, grant **Service**, enable **Start with the car** and keep **Background car readings**, **Car readings** and **Learn and save** on. The [service](https://github.com/NBTFoundry/manager/blob/v0.60.6/docs/service-bridge.md) runs separately while the car supplies fresh signals. If the car sleeps, Manager stops the service or a signal goes stale, Wayline cannot record that gap. Switching off **Background car readings** stops collection and ends phone sharing when the viewer goes away.
+
 ## Controller
 
 | Action | Result |

@@ -12,6 +12,9 @@ namespace bridge {
 // is anonymous only, and its sockets are reserved for Manager channels. Use
 // bounded local records, replaced atomically, with a short-lived UI lease.
 // They are private to the application and never imported over Files.
+// Manager can suspend the viewer without delivering a close event. Renew
+// while visible, with room for a skipped renewal before releasing demand.
+constexpr unsigned ViewerRenewMs=1500,ViewerLeaseMs=3300;
 enum Action {Connect,Present,Enable,Disable,Clear,Handset,Disconnect=8,AllowShare,StopShare,ReadCodes,LearnOnStart,StartLearning,PauseLearning};
 struct Command {
     uint64_t instance,viewer,when;
@@ -84,7 +87,7 @@ bool saveLocalReads(const char* dir,bool enabled);
 bool fresh(uint64_t now,uint64_t when,int64_t wall);
 void clear(const char* dir,const char* name);
 struct Client {
-    bool attached=false,alive=false,fault=false;
+    bool attached=false,alive=false,fault=false,rejoin=false;
     uint64_t viewer=0,instance=0,lastReply=0,nextPing=0,nextRead=0;
     unsigned seq=0,awaiting=0,history=0,revision=0;
     unsigned rate=0,panels=0;
@@ -95,6 +98,11 @@ struct Client {
     }
     void foregroundRate(unsigned selection,unsigned show=0){
         if(rate!=selection||panels!=show){rate=selection;panels=show;nextPing=0;}
+    }
+    void shown(){
+        // Read any pending acknowledgement before sending another command.
+        // A new Connect also retrieves history gathered while suspended.
+        if(attached){nextRead=nextPing=0;rejoin=true;}
     }
     const char* dir=nullptr;
     Reply state{};

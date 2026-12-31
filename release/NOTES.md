@@ -16,6 +16,7 @@
 - **Live i3.** See signed battery power, a minute of history and peaks for both directions. During charging, the panel switches to the session curve. There are detail views for tyres and battery temperatures. Android Auto controls which graphics fit.
 - **Wayline navigation.** Choose the battery panel in **More → Navigation → Map display**. Green MAX estimates a steady speed to arrive with the planned reserve when the route, position, battery and road limit are current. Always follow road signs and conditions.
 - **Reliability.** The selected charger stays selected when results reorder. Updated map files reload even when dates and sizes match. Improved interrupted charge handling, reconnects, route timing and controller navigation.
+- **Switching apps.** When iDrive takes the display, Wayline drops screen-only requests and ignores old knob movements on return. The separate service can keep learning with **Background car readings** on. A hidden Android Auto map releases its GPS listener while existing guidance continues.
 - **Compatibility.** Built with [NBT App SDK 0.29.2](https://github.com/NBTFoundry/sdk/releases/tag/v0.29.2). The package still requires Bridge 1.26. The Manager 0.60.6 and 0.57.4 verifiers accepted it. Manager 0.43.0 correctly refused it. See the [test record](https://github.com/wjcloudy/Wayline-NBT/blob/v0.5.14/release/results.txt).
 
 ### Phone sharing and Android Auto

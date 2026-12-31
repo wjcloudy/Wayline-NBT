@@ -218,7 +218,7 @@ bool Client::send(Action action,const Request* msg,unsigned ticket,unsigned unit
     if(!attached||awaiting||(!instance&&action!=Connect))return false;
     Command c={instance,viewer,now,uint32_t(action),++seq,utcNow(),msg?*msg:Request(),ticket,unit,rate,panels,unsigned(music)};
     if(!write(dir,request,c)){fault=true;return false;}
-    nextPing=now+(action==Connect?1800:(rate||panels)?1500:15000);
+    nextPing=now+ViewerRenewMs;
     if(action!=Connect&&action!=Present&&action!=Disconnect)awaiting=c.sequence;
     nextRead=0;return true;
 }
@@ -274,7 +274,10 @@ void Client::tick(uint64_t now,RouteBook& book,Sample& s,Sessions& log,Climate& 
         alive=false;instance=0;awaiting=0;nextPing=0;
         log.pause();
     }
-    if(!awaiting&&now>=nextPing){nextPing=now+1500;send(alive?Present:Connect);}
+    if(!awaiting&&now>=nextPing){
+        nextPing=now+ViewerRenewMs;
+        if(send(alive&&!rejoin?Present:Connect))rejoin=false;
+    }
     if(alive&&state.event[0])book.event(state.event,book.utc,now);
     s=alive&&state.enabled?visible(state.sample,now):Sample();
 }
@@ -324,19 +327,22 @@ int serve(Lifecycle& life){
            (c.viewer!=previous.viewer||c.sequence>previous.sequence)&&fresh(now,c.when,c.wall)){
             bool connect=c.action==Connect;
             bool authorised=c.viewer==reply.viewer&&c.instance==reply.instance&&
-                c.sequence>reply.actionSeq&&seen&&now>=seen&&now-seen<23000;
+                c.sequence>reply.actionSeq&&seen&&now>=seen&&now-seen<ViewerLeaseMs;
             if(connect||authorised){
                 previous=c;
                 reply.viewer=c.viewer;reply.actionSeq=c.sequence;
-                seen=now;pending=true;
+                seen=now;
+                // Heartbeats need no separate snapshot write. New readings,
+                // user actions and periodic refreshes already publish one.
+                if(c.action!=Present)pending=true;
                 music=c.action!=Disconnect&&c.music==1;
                 if(!music)reply.track=NowPlaying();
                 // A lost viewer reverts to the normal polling interval
                 // automatically. Higher rates can never start diagnostics.
                 unsigned requested=c.action!=Disconnect&&c.graphRate<=2?c.graphRate:0;
-                fastUntil=requested?c.when+3300:0;
+                fastUntil=requested?c.when+ViewerLeaseMs:0;
                 unsigned panels=c.action!=Disconnect&&c.panels<=BusReadings::Mask?c.panels:0;
-                monitor.foregroundRate(requested,panels?c.when+3300:fastUntil,panels);
+                monitor.foregroundRate(requested,panels?c.when+ViewerLeaseMs:fastUntil,panels);
                 // Revalidate the slow or consented actions at the point of use.
                 // A speed change can arrive between a foreground press and this poll.
                 auto atRest=[&](){
@@ -390,6 +396,15 @@ int serve(Lifecycle& life){
                 }
             }
         }
+        const bool showing=seen&&now>=seen&&now-seen<ViewerLeaseMs;
+        if(!showing&&reply.viewer){
+            // A suspended or crashed viewer has no opportunity to disconnect.
+            // Keep independent learning and opt-in EV sharing, drop UI work.
+            fastUntil=0;reading=0;music=false;
+            monitor.foregroundRate(0,0,0);
+            monitor.stationaryUntil(0);
+            if(board.pending.id)board.show(phone,Request());
+        }
         const auto musicClock=utcNow();
         if(reply.track.stamp&&!current(reply.track.stamp,musicClock,12)){
             reply.track=NowPlaying();pending=true;
@@ -410,7 +425,6 @@ int serve(Lifecycle& life){
             }
         }
         board.tick(phone,utcNow());
-        const bool showing=seen&&now>=seen&&now-seen<23000;
         const bool collect=showing||strcmp(life.settings().get("background","on"),"off")!=0;
         // A Manager background switch limits scope. It must never override
         // a saved local Off or start sharing when a viewer next connects.

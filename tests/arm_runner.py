@@ -4,7 +4,7 @@ Use the SDK's fake GL and audio. This covers ABI, file access, control events
 and the *submission* of a perspective scene, not GPU output or QNX.
 """
 from pathlib import Path
-import os, re, socket, struct, subprocess as sp, tempfile, time
+import os, re, select, signal, socket, struct, subprocess as sp, tempfile, time
 
 root=Path.cwd()
 runner=root/'deps/sdk/build/nbt-runner-linux'
@@ -47,8 +47,11 @@ with tempfile.TemporaryDirectory(dir=pack.parent) as d:
         NBT_COMPANION_EVENTS=str(folder/'events'),NBT_CONTROLLER_FD='8',
         NBT_BRIDGE_CAPS='show,controller,runner,files,car-data,companion,number-keys')
     log=root/'build/arm-runner.log'
-    with log.open('wb') as stream:
-        proc=sp.Popen(command,env=env,stdout=stream,stderr=sp.STDOUT,pass_fds=(8,11))
+    with log.open('wb') as stream, tempfile.TemporaryFile() as lease:
+        ready,beat=os.pipe()
+        proc=sp.Popen(command+['--ready-fd',str(beat),'--lease-fd',str(lease.fileno())],
+                      env=env,stdout=stream,stderr=sp.STDOUT,pass_fds=(8,11,beat,lease.fileno()))
+        os.close(beat)
         seq=rotation=0
         def turn(delta=0,button=0):
             global seq,rotation
@@ -67,7 +70,20 @@ with tempfile.TemporaryDirectory(dir=pack.parent) as d:
             while 'fake-gl: swap:' not in log.read_text() and time.monotonic()<deadline and proc.poll() is None:
                 time.sleep(.1)
             assert proc.poll() is None and 'fake-gl: swap:' in log.read_text()
-            turn();btn(512) # side preference survives the exit
+            assert select.select([ready],[],[],3)[0] and os.read(ready,1)==b'R'
+            turn()
+            # The real ARM module receives SHOW via app_poll in the SDK
+            # runner. Ignore a stale absolute turn and MENU from behind BMW.
+            proc.send_signal(signal.SIGSTOP)
+            try:
+                turn(61);btn(2)
+                while select.select([ready],[],[],0)[0]:assert os.read(ready,4096)
+                proc.send_signal(signal.SIGUSR1)
+            finally:
+                proc.send_signal(signal.SIGCONT)
+            assert select.select([ready],[],[],2.8)[0] and b'R' in os.read(ready,4096)
+            print('PASS ARM viewer heartbeat after pause and SHOW')
+            btn(512) # side preference survives the exit
             for i in range(2,5):
                 report(i)
                 if i==2:btn(128)
@@ -139,7 +155,7 @@ with tempfile.TemporaryDirectory(dir=pack.parent) as d:
         finally:
             if proc.poll() is None:
                 proc.terminate();proc.wait(5)
-            os.close(8);os.close(11)
+            os.close(ready);os.close(8);os.close(11)
             for obj in (dial,client,page):obj.close()
     output=log.read_text()
     match=re.search(r'fake-gl: closed: (\d+) frames, (\d+) draws',output)

@@ -5,6 +5,7 @@ import static org.robolectric.Shadows.shadowOf;
 import android.Manifest;
 import android.app.Application;
 import android.content.Intent;
+import android.graphics.Rect;
 import android.location.Location;
 import android.location.LocationManager;
 import android.os.Looper;
@@ -25,6 +26,7 @@ import org.robolectric.android.controller.ServiceController;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.LooperMode;
 import org.robolectric.shadows.ShadowSystemClock;
+import org.robolectric.util.ReflectionHelpers;
 
 /** Exercise host callbacks that can arrive after a session, trip or screen changes. */
 @RunWith(RobolectricTestRunner.class)
@@ -91,6 +93,85 @@ public class AutoSessionTest {
         assertEquals(0,second.nav.getNavigationEndedCount());
         second.session.onStopNavigation();
         assertTrue(d.external&&d.muted);
+    }
+    @Test public void sharedPaneKeepsItsFixButHiddenMapReleasesGpsAndIgnoresLateFixes(){
+        Projection p=new Projection();
+        LocationManager gps=app.getSystemService(LocationManager.class);
+        String provider=LocationManager.GPS_PROVIDER;
+        assertEquals(1,shadowOf(gps).getLocationRequests(provider).size());
+        p.life.moveToState(Lifecycle.State.STARTED);
+        assertSame(p.session,AutoService.visible);
+        assertEquals(1,shadowOf(gps).getLocationRequests(provider).size());
+        p.life.moveToState(Lifecycle.State.CREATED);
+        assertNull(AutoService.visible);
+        assertTrue(shadowOf(gps).getLocationRequests(provider).isEmpty());
+        Location late=new Location(provider);
+        late.setAccuracy(6);late.setLatitude(51.5);late.setLongitude(-.12);
+        late.setElapsedRealtimeNanos(SystemClock.elapsedRealtimeNanos());
+        p.home.map.onLocationChanged(late);p.home.map.listen();
+        assertNull(p.home.map.position());
+        assertTrue(shadowOf(gps).getLocationRequests(provider).isEmpty());
+        for(int i=0;i<3;i++){
+            p.life.moveToState(Lifecycle.State.RESUMED);
+            assertEquals(1,shadowOf(gps).getLocationRequests(provider).size());
+            p.life.moveToState(Lifecycle.State.CREATED);
+            assertTrue(shadowOf(gps).getLocationRequests(provider).isEmpty());
+        }
+    }
+    private static AutoRenderer.Frame pending(AutoMap map){
+        return ReflectionHelpers.getField(map,"pending");
+    }
+    @Test public void surfaceResizeAndRecreationDoNotReuseAnotherPanesInsets(){
+        Projection p=new Projection();
+        AutoMap map=p.home.map;
+        // Drive the host geometry callbacks without a real Android display.
+        SurfaceContainer full=new SurfaceContainer(null,1440,540,160);
+        SurfaceContainer pane=new SurfaceContainer(null,960,540,160);
+        Rect stable=new Rect(347,12,1400,520),visible=new Rect(423,12,1320,490);
+        map.onSurfaceAvailable(full);
+        map.onStableAreaChanged(stable);map.onVisibleAreaChanged(visible);
+        assertEquals(visible,pending(map).visible);
+        map.onSurfaceAvailable(full);
+        assertEquals(visible,pending(map).visible);
+        map.onVisibleAreaChanged(new Rect());
+        assertEquals(stable,pending(map).visible);
+        map.onSurfaceAvailable(pane);
+        assertTrue(pending(map).visible.isEmpty());
+        Rect narrow=new Rect(185,32,930,516);
+        map.onVisibleAreaChanged(narrow);
+        assertEquals(narrow,pending(map).visible);
+        map.onSurfaceDestroyed(pane);
+        assertNull(pending(map));
+        map.onSurfaceAvailable(pane);
+        assertTrue(pending(map).visible.isEmpty());
+        p.life.moveToState(Lifecycle.State.CREATED);
+        map.onVisibleAreaChanged(narrow);
+        assertNull(pending(map));
+        p.life.moveToState(Lifecycle.State.RESUMED);
+        shadowOf(Looper.getMainLooper()).idle();
+        assertEquals(narrow,pending(map).visible);
+    }
+    @Test public void hiddenProjectionContinuesOnlyTheExistingGuidanceAndRefreshesOnReturn()throws Exception{
+        Drive d=trip();Projection p=new Projection();
+        int sent=p.nav.getTripsSent().size();
+        JSONObject shown=p.home.frame;
+        p.life.moveToState(Lifecycle.State.CREATED);
+        JSONObject next=CarSessionTest.road().put("road","B4000");
+        refresh(d,next);
+        assertEquals(sent+1,p.nav.getTripsSent().size());
+        assertSame(shown,p.home.frame);
+        p.life.moveToState(Lifecycle.State.RESUMED);
+        shadowOf(Looper.getMainLooper()).idle();
+        assertEquals("B4000",p.home.frame.optString("road"));
+        p.life.moveToState(Lifecycle.State.CREATED);
+        d.tripId="replacement";
+        refresh(d,next.put("tripId",d.tripId));
+        assertEquals(1,p.nav.getNavigationEndedCount());
+        refresh(d,next);
+        assertEquals(1,p.nav.getNavigationStartedCount());
+        p.life.moveToState(Lifecycle.State.RESUMED);
+        shadowOf(Looper.getMainLooper()).idle();
+        assertEquals(2,p.nav.getNavigationStartedCount());
     }
     @Test public void staleTripAndPermissionConfirmationsNeverLaunchMaps()throws Exception{
         Drive d=trip();

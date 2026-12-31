@@ -178,6 +178,18 @@ python3 tests/auto_worker.py
 
 The temporary publisher replays a Linux service page with the current time on Manager's Companion descriptor. The test checks the unauthorised response, matches the six-digit code, pairs a disposable key, reads the battery and tyre values with the Android protocol and checks expiry, revocation and asynchronous shutdown. It only uses Manager's loopback test server. The real Android network selection and hardware Keystore are outside this test.
 
+### Test a display handover
+
+`tests/window.py` switches the same window between 1440 and 960 pixels, checks the heartbeat after SHOW and makes sure that turning the knob behind iDrive cannot change Wayline's page. `tests/service.py` pauses the viewer with background readings on and off. It also sends the signals for Manager's timeout and checks the page on the next launch. The test sends the signals directly and does not time Manager. `tests/arm_runner.py` checks the ARM module's heartbeat and controller after SHOW.
+
+`AutoSessionTest` checks that Android Auto can move the focus to another pane, hide a map, resume it and change the available map area. It checks that guidance for an existing trip can continue while hidden and that a different trip cannot take over in the background.
+
+### Check the desktop replay and background feed
+
+Run `xvfb-run -a -s "-screen 0 1440x600x24" python3 -B tests/dhu_replay.py` from the project root. CI also runs this test. It opens an isolated viewer, uses COM twice to select **Send car data**, closes the viewer and checks fresh low, high, charging and driving readings. Nothing is installed on a phone.
+
+For the additional Manager check, build the test worker below and compile the phone reader above. On a Windows machine with WSL, first run `tools/dhu/start-nbt.ps1` in PowerShell. Then run `bash tests/receiver_pair.sh` in WSL. The local worker tests a second foreground app, updates to the Companion feed and removal of consent. End the standalone replay with `Set-Content -LiteralPath build/dhu/live/run.id -Value stopped` in PowerShell.
+
 ## Android Auto and Manager interoperability
 
 Build and test the Android project as above. Run these commands in the combined checkout after the core and UK tests. Use a Robolectric android-all JAR with a working org.json. The platform stub android.jar cannot execute these methods.

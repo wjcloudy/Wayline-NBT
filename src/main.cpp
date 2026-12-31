@@ -126,6 +126,7 @@ void input(State& t,int k){
 }
 void controller(void* ctx,const nbt_controller_wire_state& state,const nbt::controller::Event& ev){
     State& t=*static_cast<State*>(ctx);
+    if(t.quit)return;
     if(!state.connected){t.heldOption=0;t.resetArmed=false;return;}
     if(ev.pressed||ev.rotation)t.cancelReturn();
     // Short OPTION acts on release. After a long press the release is
@@ -178,8 +179,6 @@ void controller(void* ctx,const nbt_controller_wire_state& state,const nbt::cont
     else if(keys&NBT_CONTROLLER_TILT_DOWN)t.tilt(1);
     else if(keys&NBT_CONTROLLER_TILT_RIGHT)t.horizontal(1);
 }
-State trip;
-spoken::Player directions;
 }
 using namespace view;
 int main(int argc,char** argv){
@@ -187,6 +186,10 @@ int main(int argc,char** argv){
     Lifecycle life;
     if(life.init(argc,argv))return 1;
     if(life.is_user_mode()&&life.is_service())return wayline::bridge::serve(life);
+    // Leave the viewer's page state, route cache and audio player
+    // unconstructed in the independent background service.
+    static State trip;
+    static spoken::Player directions;
     const char* dir=getenv("NBT_ASSETS_DIR");
     if(!dir)dir="build/resources";
     if(readFile(dir,"wayline.bin",data,sizeof data)!=sizeof data)return 1;
@@ -244,8 +247,11 @@ int main(int argc,char** argv){
 #endif
         }
     }
-    if(!life.send_ready())return 1;
+    if(!life.send_ready()){
+        road::ground.stop();gpu.shutdown();video.shutdown();life.close_fds();return 1;
+    }
     if(!life.is_check_mode()){
+        Lifecycle::Beat opening(life);
         if(!simulated)trip.manager.read(life.settings());
         if(!simulated)trip.fast.assets=dir;
         trip.start(files,life.data_dir(),simulated,life.has_cap("service"));
@@ -261,34 +267,56 @@ int main(int argc,char** argv){
         if(trip.demo&&!trip.replay){updates.loadMap(files);installLayer();}
     }
     int rc=0;
+    bool noSurface=false;
     uint64_t last=monotonic_ms(),refresh=0,nextTraffic=0;
     while(!trip.quit && !life.stopping()){
         uint64_t now=monotonic_ms();
-        if(trip.demo)trip.active().step(std::min(250.,double(now-last))*trip.rate/1000.);
+        bool interrupted=now<last||now-last>1200;
+        if(trip.demo&&!interrupted)trip.active().step(std::min(250.,double(now-last))*trip.rate/1000.);
         last=now;
         bool settingsChanged=false;
         life.tick(now,trip.demo?"Wayline demo":"Wayline",&settingsChanged);
         if(!life.is_check_mode()){
+            const bool shown=life.consume_show_requested()||interrupted||noSurface;
             // Only pack reopen and foreground code open or close descriptors.
             // The module runner's descriptor allocator is not thread-safe.
             atlas::FileAccess access;
             if(settingsChanged)trip.applyManager(life.settings());
             HostEvent event;
             while(video.poll_event(&event)){
-                if(event.type==HostEvent::kClose)trip.quit=true;
-                if(event.type==HostEvent::kKeyDown)input(trip,event.key);
+                if(event.type==HostEvent::kClose)trip.minimise();
+                if(!shown&&event.type==HostEvent::kKeyDown)input(trip,event.key);
+                if(trip.quit)break;
                 refresh=0;
+            }
+            if(trip.quit)break;
+            const int vw=video.window_width(),vh=video.window_height();
+            if(vw<=0||vh<=0){
+                // Never resize GL storage or request live display data for
+                // an empty surface. Keep the Manager heartbeat alive.
+                noSurface=true;directions.stop();
+                dial.poll(life.controller_fd(),nullptr,nullptr);
+                poll(nullptr,0,40);continue;
+            }
+            if(shown){
+                // The SDK delivers SHOW after SIGCONT. Rebase the absolute
+                // knob counter and discard any input from behind iDrive.
+                dial.reset();dial.poll(life.controller_fd(),nullptr,nullptr);
+                directions.stop();trip.shown();
+                transition.fallback();motion=Motion();
+                noSurface=false;refresh=nextTraffic=0;
             }
             uint32_t seq=dial.state().sequence;
             dial.poll(life.controller_fd(),controller,&trip);
+            if(trip.quit)break;
             if(seq!=dial.state().sequence)refresh=0;
             if(trip.demo && !trip.replay && files && (trip.page==Journey||trip.page==Overview) && now>=nextTraffic){
                 updates.traffic(files);nextTraffic=now+3000;refresh=0;
             }
             if(now>=refresh){
-                int vw=video.window_width(),vh=video.window_height();
                 bool narrow=compactSurface(vw,vh);
                 if(narrow!=trip.narrow){
+                    transition.fallback();
                     trip.narrow=narrow;frame.width=narrow?CW:W;
                     if(!video.cpu_only()){
                         gpu.shutdown();
@@ -305,7 +333,7 @@ int main(int argc,char** argv){
                 transition.layer(trip.compact());
                 bool flow=!trip.directory&&trip.carView.open&&trip.carView.view==vehicle3d::Inspector::Pack&&
                     std::isfinite(trip.sample.pack.kw())&&fabs(trip.sample.pack.kw())>=.15;
-                const bool graph=!trip.directory&&!trip.carView.open&&
+                const bool graph=!trip.directory&&!trip.controlsVisible&&!trip.carView.open&&
                     (trip.page==Battery||(trip.page==Drive&&!trip.tripView));
                 // Redraw between GPS reports without increasing the CDS
                 // or worker request rates. Parked views can settle to idle.
@@ -335,10 +363,13 @@ int main(int argc,char** argv){
         uint64_t done=monotonic_ms();
         poll(nullptr,0,life.is_check_mode()?35:done<refresh?int(std::min<uint64_t>(18,refresh-done)):0);
     }
-    if(!trip.quit&&life.is_user_mode()&&!life.is_check_mode()&&life.stopping())trip.rememberPage();
+    if(!trip.quit&&life.is_user_mode()&&!life.is_check_mode()&&life.stopping())trip.returningToManager=true;
+    if(!life.is_check_mode())life.request_stop();
     directions.stop();
+    // Release the surface before joining map workers or checkpointing data.
+    road::ground.stop();gpu.shutdown();video.shutdown();
     trip.shutdown();
     bodyModel.release();
-    road::ground.stop();gpu.shutdown();video.shutdown();life.close_fds();
+    life.close_fds();
     return rc;
 }

@@ -9,4 +9,5 @@ bash tools/evo.sh
 bash tools/ci/package-smoke.sh
 make -s -j2 test-core
 make -s test-ui
+xvfb-run -a -s "-screen 0 1440x600x24" python3 -B -u tests/dhu_replay.py
 WAYLINE_PREVIEWS="$PWD/build/guide/native" xvfb-run -a -s "-screen 0 1440x600x24" python3 -B -u tests/guide.py

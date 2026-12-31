@@ -3,7 +3,6 @@
 The simulated SME/DSC answers go through the desktop module's normal parser.
 Only the Companion text produced by that module crosses the test bridge.
 """
-import json
 import os
 from pathlib import Path
 import socket
@@ -17,9 +16,8 @@ OUT = Path("build/dhu/live").resolve()
 OUT.mkdir(parents=True, exist_ok=True)
 RUN = (OUT / "run.id").read_text().strip()
 stop = threading.Event()
-requested = set()
+pack_requested = threading.Event()
 level, charging, speed, current = 250, False, 0, 0
-step = 0
 
 
 def ours():
@@ -56,6 +54,10 @@ def charge_sample(seconds):
     return round(soc), round(power*100000/369.24)
 
 
+def range_km(soc):
+    return round(209 * soc / 1000)
+
+
 def response(did):
     data = {0xddbc: struct.pack(">HHH", level, 965, 80),
             0xdd68: struct.pack(">H", 36924),
@@ -63,7 +65,13 @@ def response(did):
             0xddc0: struct.pack(">hhh", 1925, 2115, 2020),
             0xddbf: struct.pack(">HH", 3836, 3851),
             0xd10d: struct.pack(">II", 48123, 48123),
-            0xd111: struct.pack(">6H", 1560, 2170, 0, 65535, 16700, 96),
+            0xd111: struct.pack(">6H", 10 * range_km(level), 2170, 0, 65535, 16700, 96),
+            0xd107: struct.pack(">H", round(speed * 10)),
+            0xdea7: struct.pack(">HhhB", 18620, 95, 96, 5),
+            0xdea6: struct.pack(">hh", 3200, 3300),
+            0xde8c: struct.pack(">hhhhh20x", 2350, 2450, 2400, 2500, 2100),
+            0xde86: struct.pack(">HHHBBHH", 231, 42, 3710, 137, 0, 0, 0),
+            0x6335: bytes([0, 0, 0, 94]),
             0xdcdd: bytes(12)}
     if did in data:
         return data[did]
@@ -82,10 +90,18 @@ def vehicle(bus):
             continue
         op, ecu, seq, timeout = struct.unpack_from("<BBHH", q)
         did = int.from_bytes(q[7:9], "big")
-        if op != 1 or len(q) != 9 or q[6] != 0x22 or ecu != (0x56 if did == 0xdcdd else 0x60 if did in (0xd10d, 0xd111) else 0x29 if did < 0xdd00 else 0x07):
+        if op == 1 and ecu == 7 and q[6:] == bytes.fromhex("22 dd 68 dd 69"):
+            sample = b"\x62\xdd\x68" + response(0xdd68) + b"\xdd\x69" + response(0xdd69)
+            bus.send(struct.pack("<BBHBB", 0x81, ecu, seq, 0, 1) + sample)
+            continue
+        expected = (0x56 if did == 0xdcdd else 0x60 if did in (0xd10d, 0xd111, 0xd107)
+                    else 0x1a if did in (0xdea7, 0xdea6, 0xde8c) else 0x15 if did == 0xde86
+                    else 0x29 if 0xdc98 <= did <= 0xdc9b else 0x07)
+        if op != 1 or len(q) != 9 or q[6] != 0x22 or ecu != expected:
             raise ValueError("Unexpected request in local test bus")
-        requested.add(did)
         bus.send(struct.pack("<BBHBB", 0x81, ecu, seq, 0, 1)+b"\x62"+q[7:]+response(did))
+        if did == 0xddbc:
+            pack_requested.set()
 
 
 def reports(root):
@@ -93,7 +109,7 @@ def reports(root):
     while not stop.is_set():
         seq += 1
         for name, value in [("sensors.temperatureExterior", 8), ("driving.speedActual", speed),
-                            ("driving.displayRangeElectricVehicle", round(209 * level / 1000)),
+                            ("driving.displayRangeElectricVehicle", range_km(level)),
                             ("sensors.temperatureInterior", 20), ("driving.odometer", 48123)]:
             temp = root / "scratch"
             temp.write_text('%d {"%s":%s}\n' % (seq, name.split(".")[1], value))
@@ -126,14 +142,18 @@ def run(root):
     # The simulated cluster and SME have different polling intervals. Changing
     # fixture must not expose low charge together with the high range (or vice versa).
     def same_fixture(page, scenario):
-        if scenario == "charge":
-            return True  # Range and charge both evolve during the power trace.
-        level = 673 if scenario == "high" else 250
         for line in page.splitlines():
             if line.startswith("text\tWayline EV1 "):
                 fields = line.split()[1:]
-                return (len(fields) == 18 and fields[3] == "S" and
-                        fields[4] == str(level) and fields[6] == str(10 * round(209 * level / 1000)))
+                if len(fields) != 18 or fields[3] != "S" or int(fields[10]) < 0:
+                    return False
+                soc, km, amps = int(fields[4]), int(fields[6]), int(fields[9])
+                if scenario == "charge":
+                    # The session starts at 67.3%. Wait for the new power
+                    # direction and allow the slower cluster to trail the pack.
+                    return 673 <= soc <= 800 and km >= 10 * range_km(673) and amps >= 0
+                expected = 673 if scenario == "high" else 250
+                return soc == expected and km == 10 * range_km(expected) and amps < 0
         return False
 
     def data():
@@ -153,16 +173,15 @@ def run(root):
         wid = sp.check_output(["xdotool", "search", "--sync", "--name", "Wayline"], timeout=10).splitlines()[0]
         sp.check_call(["xdotool", "windowfocus", wid])
         wait_until(lambda: (root/"data/readings.wlb").exists())
-        time.sleep(1.05)
-        # New native installs start polling when stopped. Pressing the first
-        # row here would switch that off. Explicitly opt in to SIM sharing only.
-        wait_until(lambda: len(requested) >= 11)
-        key("o")
-        for _ in range(9):
-            key("Left")
+        # A fresh speed heartbeat starts the local reader. Remaining sensors
+        # depend on the page and on sharing, so only wait for pack charge.
+        wait_until(pack_requested.is_set)
+        # The second COM opens Send car data directly, independent of the
+        # position of that row in Settings. Only the simulator opts in here.
+        key("c")
+        key("c")
         key("Return")
         wait_until(lambda: " S 250 " in data() and "Wayline TY1 " in data())
-        print("Wayline service active. Simulated battery data is available.", flush=True)
         key("Escape")
         viewer.wait(5)
         start = time.monotonic()
@@ -198,6 +217,8 @@ def run(root):
                 temp.write_text(payload, encoding="ascii")
                 try:
                     temp.replace(OUT / "page.txt")
+                    if not old:
+                        print("Wayline service active. Simulated battery data is available.", flush=True)
                     old = payload
                 except PermissionError:
                     pass

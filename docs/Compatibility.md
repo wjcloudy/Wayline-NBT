@@ -4,6 +4,8 @@ For **Wayline 0.5.14** use a Manager that grants bridge **1.26**. Package sequen
 
 Open [Drive.md](Drive.md) for the current installation and defaults. Show, controller and runner are mandatory. The signed manifest requests optional status, files, car-data, diag, companion, service, number-keys and live-settings. Missing access limits the affected features. The app asks for no diagnostic writes, ECU control or fault clearing.
 
+The SDK is a build dependency. There is no separate SDK to install in the car. [SDK 0.29.2](https://github.com/NBTFoundry/sdk/releases/tag/v0.29.2) fixes a module runtime crash when flushing streams. Its display fallback for affected older NBT units ships in the Manager runner from 0.60.5. Installing a Wayline package leaves that runner unchanged.
+
 ## What the car may supply
 
 The [Manager signal catalogue](https://github.com/NBTFoundry/manager/blob/main/docs/car-data-properties.tsv) is a list of possibilities. This package subscribes to ten signals. The presence of a name does not prove that this particular head unit exposes a working value.

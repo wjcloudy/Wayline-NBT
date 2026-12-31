@@ -6,9 +6,9 @@ own risk. These are simulated results with no BMW firmware, phone install,
 real diagnostic session, road test or approval for Android Auto projection.
 
 Current files and SHA-256
-806dd07ecbe102315eaa63f67a6eccf031424f74ad3dd3f0b69d04af5f828ed7  wayline-0.5.14.nbt  57616907 bytes
-858e4cc55a8e1ea2ca7966d0fafaac28009c4e048b39640f8f6403b1c08e0875  Wayline-Auto-0.87.apk  69217713 bytes
-ccb2c9d950c882bd517d7c609d9fd96717e18a6614d2f3e754643a84d3d21f99  build/wayline.so
+f8ed321477f3f6dc1b05d0792ccc827da074c79fbbb1f81eb70e82415cbc8e97  wayline-0.5.14.nbt  57618378 bytes
+708dd5c22032e8f81596620c6b23b377e616915ab46064a715f828c37a66ee61  Wayline-Auto-0.87.apk  69218259 bytes
+af2df0a7a3351ed63ac5964ec0350f3fdac2811dc945686cb1454033b712c6f5  build/wayline.so
 3a716bf54f7f16bfcf7095ecf98b533b11b22c3dbee09845c753f55c4abbf318  APK signing certificate
 89639c41120d62e0e0d8032ea7447d2df67fd09f45881ea8c6832623762a1de1  Wayline-UK-20261227-r2.zip
 dec49e610219c9d86adc53b4d74702aa079ecf3057e51a03bf67895e4fa21dea  uk.wlg
@@ -19,9 +19,9 @@ Build and checks
   accepted the package. Manager 0.43.0 refused it as expected.
   Missing optional permissions are tolerated. Controller is required.
 - Exercised the ARM module in the SDK's Linux runner with QEMU, including
-  200 frames, the UK map, an offline route, postcodes and spoken audio.
+  215 frames, the UK map, an offline route, postcodes and spoken audio.
   Checked full and split controller flows under Linux in WSL.
-- Android SDK 35, Gradle 8.9 and JDK 21. All 148 tests passed with five
+- Android SDK 35, Gradle 8.9 and JDK 21. All 151 tests passed with five
   regional packs, including the full-size UK files. Lint reported no
   errors and four nested layout weight warnings. Verified APK signature,
   zip alignment, phone layouts and Android Auto templates.
@@ -30,6 +30,23 @@ Build and checks
   Wayline's own projected map at 1440, 960 and 480 pixels wide. A test
   width does not guarantee a dashboard slot on a particular receiver.
   Google Maps owns its map. Wayline draws no overlay on it in Android Auto.
+
+Switching apps
+- The same Linux window switched between 1440 and 960 pixels 192 times.
+  The first and last cycles each had 10 file descriptors and 27 threads.
+  The desktop and emulated ARM viewers resumed their heartbeats after
+  SHOW and ignored controller events from behind iDrive.
+- Paused the desktop viewer with both Linux and emulated ARM services.
+  Screen-only requests expired. Background On kept the basic readings.
+  Off stopped polling. After the Manager shutdown signal sequence, a
+  new viewer restored Drive on the same service. The test sent the
+  signals directly. It did not measure Manager's two-minute timer.
+- Manager 0.60.6 loopback, test receiver in front, native viewer closed.
+  The paired Android reader saw five changing pages and four distinct
+  power samples. Checked expired data, revoked sharing and shutdown.
+- Android Auto host tests cover a visible shared pane, resizing without
+  surface replacement, GPS release when hidden, returning to an active
+  trip and keeping the battery history while the session stays alive.
 
 Car data and controls
 - Verified handling of a missed sample, transient busy replies, stale

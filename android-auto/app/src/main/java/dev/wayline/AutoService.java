@@ -61,12 +61,18 @@ public final class AutoService extends CarAppService {
                 if(event==Lifecycle.Event.ON_DESTROY){close(false);return;}
                 if(!active())return;
                 if(event==Lifecycle.Event.ON_START||event==Lifecycle.Event.ON_RESUME){
-                    visible=this;map.listen();request();
+                    if(visible!=this){visible=this;next=0;}
+                    map.show();request();
+                }else if(event==Lifecycle.Event.ON_STOP&&visible==this){
+                    // A shared pane can still be visible at ON_PAUSE. Release
+                    // only this screen's work once the host actually hides it.
+                    // Keep the consented EV history until session destruction,
+                    // even if the host briefly covers the whole projection.
+                    visible=null;map.hide();
+                    if(!guiding)main.removeCallbacks(refresh);
                 }
-                if(event==Lifecycle.Event.ON_STOP&&visible==this)visible=null;
             });
-            map.listen();
-            request();incoming(intent);
+            incoming(intent);
             return home;
         }
         @Override public void onNewIntent(Intent i){incoming(i);}
@@ -76,7 +82,7 @@ public final class AutoService extends CarAppService {
             if(p!=null)main.post(()->{if(active())home.destination(p);});
         }
         void request(){
-            if(!active())return;
+            if(!active()||(visible!=this&&!guiding))return;
             main.removeCallbacks(refresh);
             main.postAtTime(refresh,Math.max(SystemClock.uptimeMillis(),next));
         }
@@ -116,12 +122,13 @@ public final class AutoService extends CarAppService {
             try{map.close();}finally{HeadUnitFeed.leave(this);}
         }
         private void sync(){
-            if(!active())return;
+            if(!active()||(visible!=this&&!guiding))return;
             long time=SystemClock.uptimeMillis();next=time+800;
             Drive d=Drive.active;
             JSONObject data=AutoHome.live();
             AutoGuidance g=null;
-            boolean wanted=d!=null&&!d.closed&&!d.reviewing&&!d.external&&!d.google&&data!=null&&d.tripId.equals(data.optString("tripId"));
+            boolean wanted=d!=null&&!d.closed&&!d.reviewing&&!d.external&&!d.google&&data!=null&&d.tripId.equals(data.optString("tripId"))
+                &&(visible==this||guidingTrip.equals(d.tripId));
             if(wanted)try{g=new AutoGuidance(data,d);}catch(RuntimeException invalid){wanted=false;}
             if(!wanted){
                 if(guiding)stop(false);
@@ -136,6 +143,13 @@ public final class AutoService extends CarAppService {
                 }catch(RuntimeException hostUnavailable){
                     stop(false);
                 }
+            }
+            // Existing turn announcements continue without rendering hidden
+            // pages. Drive and the opt-in battery widget own their own feeds.
+            if(visible!=this){
+                main.removeCallbacks(refresh);
+                if(guiding)main.postDelayed(refresh,1500);
+                return;
             }
             home.update(data,g);
             ScreenManager manager=getCarContext().getCarService(ScreenManager.class);

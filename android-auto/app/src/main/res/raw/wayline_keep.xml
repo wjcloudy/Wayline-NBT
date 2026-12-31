@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The phone WebView opens these resources by name in app.js and setup.js. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/i3_studio,@font/lato_*" />

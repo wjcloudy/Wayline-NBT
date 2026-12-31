@@ -1,5 +1,5 @@
 """Run the real service and display against a simulated read-only i3."""
-import os, shlex, sys, subprocess as sp, tempfile, socket, threading, time, struct, zlib
+import os, shlex, signal, sys, subprocess as sp, tempfile, socket, threading, time, struct, zlib
 from pathlib import Path
 from PIL import ImageGrab
 
@@ -153,6 +153,44 @@ with tempfile.TemporaryDirectory() as d:
         key('Escape')
         assert v.wait(4)==0
         wait_for(lambda:not (store/'readings.wlb').exists())
+    def interrupt_viewer(v,collect):
+        # Same pause/show sequence as Manager when BMW takes the screen.
+        # A frozen viewer cannot send a disconnect to the service.
+        v.send_signal(signal.SIGSTOP)
+        try:
+            wait_for(lambda:not (store/'readings.wlb').exists(),5)
+            assert server.poll() is None and not (store/'session.wlb').exists()
+            time.sleep(.65)
+            before=len(packets)
+            if collect:
+                wait_for(lambda:len(packets)>before)
+                assert 0xd107 not in packets[before:] and 0xdea7 not in packets[before:]
+            else:
+                time.sleep(2.5)
+                assert len(packets)==before,packets[before:]
+        finally:
+            v.send_signal(signal.SIGCONT)
+            v.send_signal(signal.SIGUSR1)
+        wait_for(lambda:(store/'readings.wlb').exists(),3)
+        wait_for(enabled,3)
+        assert v.poll() is None and server.poll() is None
+        print("PASS paused viewer gave up screen requests, background",collect,"and fresh service on return")
+    def expire_viewer(v):
+        # Exercise the signal order used when Manager retires a suspended
+        # viewer. The host owns the two-minute timer, not the application.
+        v.send_signal(signal.SIGSTOP)
+        try:
+            wait_for(lambda:not (store/'readings.wlb').exists(),5)
+            v.terminate()
+        finally:
+            v.send_signal(signal.SIGCONT)
+        assert v.wait(4)==0 and (store/'resume.wlb').exists()
+        assert server.poll() is None
+        fresh=viewer()
+        assert capture('reopened-drive').getpixel((385,67))==(105,214,255)
+        assert enabled() and not (store/'resume.wlb').exists()
+        print("PASS Manager retired the frozen viewer, fresh Drive on the original service")
+        return fresh
     def snapshot():
         p=(store/'readings.wlb').read_bytes()
         assert p[:4]==b'WLB2' and int.from_bytes(p[4:8],'little')==zlib.crc32(p[8:])
@@ -285,6 +323,9 @@ with tempfile.TemporaryDirectory() as d:
             key('o')
             wait_for(lambda:len(cluster_times)>n+2)
             capture('arm-cluster-speed')
+            interrupt_viewer(app,True)
+            app=expire_viewer(app)
+            key('o')
             for k in ('Return','Left','Left','Return','o'):key(k)
             for k in ('u','Left','Left','Left','Return'):key(k)
             time.sleep(1)
@@ -417,6 +458,10 @@ with tempfile.TemporaryDirectory() as d:
             assert resumed.getpixel((385,67))==(105,214,255)
             assert enabled() and not (store/'resume.wlb').exists()
             print('PASS Minimise returned to the active Drive page on the same service')
+            interrupt_viewer(app,True)
+            wait_for(lambda:(store/'session.wlb').exists())
+            assert capture('unfrozen-drive').getpixel((385,67))==(105,214,255)
+            app=expire_viewer(app)
             drive_current=-4095
             brake=False
             moving=False
@@ -585,15 +630,17 @@ with tempfile.TemporaryDirectory() as d:
         n=len(packets)
         server=start_server()
         wait_for(lambda:len(packets)>n)
+        background(False);time.sleep(2.1)
+        n=len(packets);time.sleep(2.5)
+        assert len(packets)==n
+        app=viewer();wait_for(enabled);wait_for(lambda:len(packets)>n)
+        interrupt_viewer(app,False)
+        close(app)
+        time.sleep(.9);n=len(packets);time.sleep(2.5)
+        assert len(packets)==n
+        background(True);wait_for(lambda:len(packets)>n)
+        print("PASS Manager background override, foreground reads and live return to automatic collection")
         if not arm:
-            background(False);time.sleep(2.1)
-            n=len(packets);time.sleep(2.5)
-            assert len(packets)==n
-            app=viewer();wait_for(enabled);wait_for(lambda:len(packets)>n);close(app)
-            time.sleep(.9);n=len(packets);time.sleep(2.5)
-            assert len(packets)==n
-            background(True);wait_for(lambda:len(packets)>n)
-            print("PASS Manager background override, foreground reads and live return to automatic collection")
             freeze_speed=True
             time.sleep(22)
             n=len(packets)

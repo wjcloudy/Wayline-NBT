@@ -178,7 +178,8 @@ struct State:Trip {
             bridge::write(storage,"resume.wlb",r);
         }
     }
-    void minimise(){rememberPage();quit=true;}
+    bool returningToManager=false;
+    void minimise(){returningToManager=true;quit=true;}
     void resumePage(){
         if(!resume.instance||!service.alive)return;
         if(resume.instance==service.instance&&resume.screen<PageCount&&resume.screen!=Options&&
@@ -836,7 +837,22 @@ struct State:Trip {
         if(goalsDirty&&bridge::write(storage,"goals.wlb",goals))goalsDirty=false;
         saveFailed=(!service.attached&&!localLearning.checkpoint(storage,climate))||!saved||goalsDirty;
     }
-    void shutdown(){cancelEdit();planner.stop();painter.stop();postcodes.close();service.close();if(board.share.began)board.revoke(phone);monitor.stop();persist();}
+    void shown(){
+        // iDrive can take focus between a key press and its release. Never
+        // finish a long press, confirmation or parked scan on the way back.
+        heldOption=0;resetArmed=false;voiceSample=false;
+        if(faults.busy())faults.stop(FaultScan::Interrupted);
+        nextScan=nextRead=nextInputs=nextSites=0;
+        mapTrack=MapTrack();
+        service.shown();
+    }
+    void shutdown(){
+        cancelEdit();planner.stop();painter.stop();postcodes.close();
+        service.close();
+        if(returningToManager)rememberPage();
+        if(board.share.began)board.revoke(phone);
+        monitor.stop();persist();
+    }
     const atlas::Region* region()const{
         return atlas::identify(vectorPack.header,'V');
     }

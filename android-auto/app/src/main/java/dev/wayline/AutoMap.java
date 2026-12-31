@@ -25,6 +25,8 @@ final class AutoMap implements SurfaceCallback,LocationListener {
     private String revision;
     private Rect area=new Rect(),stable=new Rect();
     private boolean watching,stopped,panning,overview;
+    private volatile boolean displayed;
+    private int width,height;
     private float zoom=1.1f,x,y;
     private boolean manual;
     private static final long FRAME_MS=34;
@@ -43,8 +45,29 @@ final class AutoMap implements SurfaceCallback,LocationListener {
     AutoMap(Context c){
         app=c.getApplicationContext();thread.start();render=new Handler(thread.getLooper());
     }
+    void show(){
+        if(stopped)return;
+        displayed=true;listen();
+    }
+    void hide(){
+        displayed=false;
+        unlisten();
+        pending=null;state=null;
+        render.removeCallbacks(draw);
+        // Keep the host's surface until onSurfaceDestroyed. A return to the
+        // same surface needs a fresh fix and frame, without an old animation.
+        render.post(()->{motion.reset();releaseTiles();});
+    }
+    private void unlisten(){
+        if(watching)try{app.getSystemService(LocationManager.class).removeUpdates(this);}catch(RuntimeException ignored){}
+        watching=false;last=null;
+    }
     @SuppressLint("MissingPermission") void listen(){
-        if(watching||stopped||app.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED)return;
+        if(!displayed||stopped)return;
+        if(app.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED){
+            unlisten();return;
+        }
+        if(watching)return;
         LocationManager gps=app.getSystemService(LocationManager.class);
         if(gps==null)return;
         for(String provider:new String[]{LocationManager.NETWORK_PROVIDER,LocationManager.GPS_PROVIDER}){
@@ -57,7 +80,7 @@ final class AutoMap implements SurfaceCallback,LocationListener {
         }
     }
     @Override public void onLocationChanged(Location l){
-        if(!Position.valid(l,SystemClock.elapsedRealtime()))return;
+        if(!displayed||!Position.valid(l,SystemClock.elapsedRealtime()))return;
         HeadUnitFeed.parked.motion(l,SystemClock.elapsedRealtime());
         if(!LocationManager.GPS_PROVIDER.equals(l.getProvider())&&last!=null&&
             LocationManager.GPS_PROVIDER.equals(last.getProvider())&&Position.valid(last,SystemClock.elapsedRealtime()))return;
@@ -65,7 +88,7 @@ final class AutoMap implements SurfaceCallback,LocationListener {
     }
     @Override public void onProviderEnabled(String s){}
     @Override public void onProviderDisabled(String s){
-        if(LocationManager.GPS_PROVIDER.equals(s)){HeadUnitFeed.parked.clear();last=null;}
+        if(displayed&&LocationManager.GPS_PROVIDER.equals(s)){HeadUnitFeed.parked.clear();last=null;}
     }
     @Override public void onStatusChanged(String s,int code,Bundle b){}
     Road.Point position(){
@@ -77,14 +100,22 @@ final class AutoMap implements SurfaceCallback,LocationListener {
     @Override public void onSurfaceAvailable(SurfaceContainer sc){
         Surface incoming=sc.getSurface();
         if(stopped){if(incoming!=null)incoming.release();return;}
+        boolean resized=width!=sc.getWidth()||height!=sc.getHeight();
+        if(resized){
+            width=sc.getWidth();height=sc.getHeight();
+            // Insets belong to the old window, which may have been a pane.
+            area.setEmpty();stable.setEmpty();pending=null;
+        }
         render.post(()->{
             if(surface!=null&&surface!=incoming)surface.release();
-            if(surface!=incoming)motion.reset();
+            if(resized||surface!=incoming)motion.reset();
             surface=incoming;render.removeCallbacks(draw);draw.run();
         });
+        if(resized)queue();
     }
     @Override public void onSurfaceDestroyed(SurfaceContainer sc){
         if(stopped)return;
+        width=height=0;area.setEmpty();stable.setEmpty();pending=null;
         render.removeCallbacks(draw);
         render.post(()->{if(surface!=null)surface.release();surface=null;motion.reset();});
     }
@@ -143,7 +174,7 @@ final class AutoMap implements SurfaceCallback,LocationListener {
         state=frame;queue();
     }
     private void queue(){
-        if(stopped)return;
+        if(stopped||!displayed)return;
         Drive d=Drive.active;
         Road road=d==null?null:d.road;
         float scale=scaleFor(state,!manual&&autoZoom(),zoom);
@@ -207,14 +238,13 @@ final class AutoMap implements SurfaceCallback,LocationListener {
     private final Runnable draw=new Runnable(){
         public void run(){
             AutoRenderer.Frame frame=pending;
-            if(surface==null||!surface.isValid()||frame==null)return;
+            if(!displayed||surface==null||!surface.isValid()||frame==null)return;
             lastDraw=SystemClock.uptimeMillis();
             AutoRenderer.Frame fix=frame;
             frame=motion.frame(fix,lastDraw);
             String v=AutoPack.revision(app,"uk.wlv");
             if(!v.equals(revision)){
-                if(tiles!=null)try{tiles.close();}catch(IOException ignored){}
-                revision=v;tiles=null;
+                releaseTiles();revision=v;
                 try{tiles=new AutoTiles(new AutoPack.Reader(app,"uk.wlv"));}catch(IOException ignored){}
             }
             Canvas c=null;
@@ -224,22 +254,23 @@ final class AutoMap implements SurfaceCallback,LocationListener {
                 painter.setCarMarker(app,carMarker());
                 painter.batteryMode(batteryMode());
                 painter.draw(c,frame,tiles,motion.pose);
-                if(motion.animating()&&fix==pending)render.postAtTime(this,lastDraw+FRAME_MS);
+                if(displayed&&motion.animating()&&fix==pending)render.postAtTime(this,lastDraw+FRAME_MS);
             }catch(RuntimeException detached){android.util.Log.w("Wayline","Map surface unavailable");}
             finally{
                 if(c!=null)try{surface.unlockCanvasAndPost(c);}catch(RuntimeException ignored){}
             }
         }
     };
+    private void releaseTiles(){
+        if(tiles!=null)try{tiles.close();}catch(IOException ignored){}
+        tiles=null;revision=null;
+    }
     void close(){
         if(stopped)return;
-        stopped=true;panel=null;context=null;
-        if(watching)try{app.getSystemService(LocationManager.class).removeUpdates(this);}catch(RuntimeException ignored){}
-        render.removeCallbacks(draw);
+        stopped=true;panel=null;context=null;hide();
         render.post(()->{
             if(surface!=null)surface.release();
-            if(tiles!=null)try{tiles.close();}catch(IOException ignored){}
-            tiles=null;pending=null;motion.reset();surface=null;
+            surface=null;
         });
         thread.quitSafely();
     }

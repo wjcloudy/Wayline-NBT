@@ -1,7 +1,7 @@
 """Exercise actual host windows, Foundry controller wire and both renderers."""
 from contextlib import contextmanager
 from pathlib import Path
-import os, select, socket, struct, subprocess as sp, tempfile, time
+import os, select, signal, socket, struct, subprocess as sp, tempfile, time
 from PIL import ImageGrab, ImageChops, ImageStat
 
 BLUE=(105,214,255)
@@ -115,9 +115,50 @@ def seamless(image):
     print("PASS map edge fades",image.width,"right",right,"top",top)
 
 
+def window_changes(folder,cycles=4):
+    """Exercise one living SDK viewer, including its absolute controller counter."""
+    with run(folder,"--lane") as d:
+        wid=sp.check_output(["xdotool","search","--sync","--name","Wayline"],timeout=6).splitlines()[0]
+        screen=d.shot(page=2)
+        proc=Path("/proc")/str(d.proc.pid)
+        # Suspend between OPTION down and up. The turn and push in iDrive
+        # belong to iDrive. A long hold must not open Wayline's control guide.
+        d.seq+=1
+        d.dial.send(struct.pack("<4BIIi",67,1,1,0,d.seq,8,d.rotation))
+        time.sleep(.12)
+        d.proc.send_signal(signal.SIGSTOP)
+        try:
+            time.sleep(.7)
+            d.turn(73)
+            d.push(2)
+            while select.select([d.ready],[],[],0)[0]:
+                assert os.read(d.ready,4096)
+            d.proc.send_signal(signal.SIGUSR1)
+        finally:
+            d.proc.send_signal(signal.SIGCONT)
+        assert select.select([d.ready],[],[],2.8)[0] and b"R" in os.read(d.ready,4096)
+        returned=d.shot(page=2)
+        assert screen.crop((0,0,820,70)).tobytes()==returned.crop((0,0,820,70)).tobytes()
+        d.push(8);d.shot(page=12);d.push(4);d.shot(page=2)
+        # Resizing in place must refresh both the GL viewport and UI layout.
+        sizes=[]
+        for _ in range(cycles):
+            for width in (960,1440):
+                sp.check_call(["xdotool","windowsize","--sync",wid,str(width),"540"],timeout=4)
+                d.w=width
+                frame=d.shot(page=2,delay=.30)
+                assert frame.crop((width-30,110,width-5,380)).getbbox()
+            sizes.append((len(list((proc/"fd").iterdir())),len(list((proc/"task").iterdir())),
+                          int((proc/"status").read_text().split("VmRSS:")[1].split()[0])))
+        assert sizes[-1][0]<=sizes[0][0]+2 and sizes[-1][1]<=sizes[0][1]+2,sizes
+        print("PASS pause, SHOW, controller rearm and %d live width changes. FDs, threads and resident KiB"%(
+            cycles*2),sizes[0],sizes[-1])
+
+
 def test(folder):
     with run(folder,demo=False,check=True):
         print("PASS lifecycle check")
+    window_changes(folder)
     with run(folder,"--lane") as d:
         # New installs start on the arrow. A saved car selection still wins.
         first=d.shot("lanes",2,.73)

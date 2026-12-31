@@ -46,6 +46,8 @@ The separate **Wayline i3 battery** widget below has no map. The host picks a la
 
 For readings while another app is open, first check that **Read from iDrive** shows live data. Select **Car link → Car readings → Keep widget live** on the paired phone. You can stop updates from the phone notification. Adding the widget alone leaves the reader off.
 
+Wayline keeps its map active while the pane is visible, even when the controller is in another pane. When the host hides Wayline, the map releases its own GPS requests and pauses drawing. An active trip can still give directions. The paired reader keeps its history while the Android Auto session exists. If the host closes the session, a trip, the phone screen or **Keep widget live** must still be active to continue reading. The native iDrive service can keep learning without the phone.
+
 For an arrival estimate alongside Google Maps, [send the stop from Wayline](Hybrid.md#hand-over-a-stop-from-wayline). The widget uses Wayline’s estimate for that stop. Google Maps can take a different route.
 
 ## Find a charger
