@@ -98,6 +98,32 @@ public class DirectoryTest {
         assertEquals(-1,Tariffs.parse(url,quote+quote.replace("82p","75p"),site),0);
     }
     // Optional local verification. Never fetch or publish provider snapshots in CI.
+    @Test public void regionalFinderAndRouteSearch()throws Exception{
+        Context app=RuntimeEnvironment.getApplication();
+        Road.Point[] city={new Road.Point(-.13,51.51),new Road.Point(-74,40.72),new Road.Point(2.35,48.86)};
+        for(int index=0;index<city.length;index++){
+            Road.Point here=city[index];
+            java.util.List<Road.Stop> near=AutoStops.closest(app,here);
+            assertFalse(near.isEmpty());
+            Road.Stop site=near.get(0);
+            assertTrue(site.distance<10);
+            assertEquals(index==2,site.frenchSite);
+            assertEquals(index==2,Guide.france(here));
+            assertEquals(index==1,MapRegion.usa(here.lon,here.lat));
+            Road.Point start=new Road.Point(site.lon-.08,site.lat),end=new Road.Point(site.lon+.08,site.lat);
+            Road road=new Road(new Road.Point[]{start,end},start.distance(end),15);
+            try(InputStream local=app.getAssets().open(index==1?"us.jsonl":"ccs.jsonl");
+                InputStream fr=app.getAssets().open("fr.jsonl");
+                InputStream empty=new ByteArrayInputStream(new byte[0])){
+                java.util.List<Road.Stop> sites=Network.candidates(road,0,start,local,fr,empty,null);
+                assertFalse("No stops in the route corridor",sites.isEmpty());
+                for(Road.Stop result:sites){
+                    assertEquals(index==2,result.frenchSite);
+                    assertEquals(index==1,MapRegion.usa(result.lon,result.lat));
+                }
+            }
+        }
+    }
     @Test public void localSchemaReplay()throws Exception{
         String folder=System.getenv("WAYLINE_OPERATOR_FIXTURES");
         if(folder==null)return;

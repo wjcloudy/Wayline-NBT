@@ -1,8 +1,8 @@
-# Wayline Auto 0.85
+# Wayline Auto 0.86
 
 **Beta software. Install and use at your own risk.** Parked developer build for a UK BMW i3 120 Ah. Includes the phone planner, Android Auto navigation, charger search, a battery widget and an optional NBT Manager Companion link. Package `dev.wayline.autopreview` installs separately from the earlier Wayline phone app. Map storage, paired key and favourites are separate too.
 
-This is also the companion for native Wayline 0.5.12. On the head unit check **OPTION → Car readings** (automatic unless switched off), then choose **Send car data**. In the phone app, use **Pair Wayline** even if NBT Manager is already paired. Enable **Car link → Car readings → Read from iDrive**. The APK can show car readings and send destinations or updates without projection. See [the guide](https://github.com/wjcloudy/Wayline-NBT/blob/main/docs/Drive.md) and [charger sources and network labels](NETWORKS.md).
+This is also the companion for native Wayline 0.5.13. On the head unit check **OPTION → Car readings** (automatic unless switched off), then choose **Send car data**. In the phone app, use **Pair Wayline** even if NBT Manager is already paired. Enable **Car link → Car readings → Read from iDrive**. The APK can show car readings and send destinations or updates without projection. See [the guide](https://github.com/wjcloudy/Wayline-NBT/blob/main/docs/Drive.md) and [charger sources and network labels](NETWORKS.md).
 
 Start a Wayline trip on the phone and tap **Trip → Send to iDrive** to send your route. **Settings → Phone navigation** selects the app for new phone trips. To use the iDrive controller for destinations, choose **Car link → Navigate from iDrive → Start iDrive navigation**. Leave phone guidance stopped. This foreground service handles paired Android searches, route requests from BMW GPS and optional incident checks. It needs precise permission for local Wi-Fi identification, an ongoing notification and a trusted link. Route endpoints are shared with public OSRM. A saved TomTom key and explicit incident mode enable checks for a matching accepted route. See [data boundaries](https://github.com/wjcloudy/Wayline-NBT/blob/main/docs/AndroidAuto.md). Open **Offline maps** for [signed regional downloads, transfer limits, offline resend and USB export](https://github.com/wjcloudy/Wayline-NBT/blob/main/docs/Maps.md). **Choose map files** checks one regional ZIP and an optional matching WLG from Drive. Select **Send to iDrive** or **Install on this phone**. Only the native head unit can calculate routes with that network.
 
@@ -17,7 +17,7 @@ bash gradlew :app:testDebugUnitTest :app:assembleDebug :app:bundleDebug :app:lin
 The optional national-pack test needs the intact UK ZIP and enough free space for a temporary unpacked copy.
 
 ```sh
-bash gradlew :app:testDebugUnitTest -PwaylineUk=/absolute/path/to/Wayline-UK-20261227.zip
+bash gradlew :app:testDebugUnitTest -PwaylineUk=/absolute/path/to/Wayline-UK-20261227-r2.zip
 ```
 
 Run `node tests/nbt.cjs` and `node tests/auto.cjs` with Playwright and Chromium installed. Set PW to the Playwright module and CHROME to the browser executable if needed. These exercise the phone's HTML components at different widths. The JVM tests run AndroidX templates, a trip with captured data from a simulated i3, route edits, position and energy expiry, offline file replacement and rendering. Look in app/build/auto-checks for the Android captures and the charger template text in finder.json.

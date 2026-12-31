@@ -1,5 +1,6 @@
 #pragma once
 #include "diagnostics.hpp"
+#include "drive_model.hpp"
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -40,6 +41,12 @@ struct Moving {
             used>=0&&recovered>=0&&used+recovered<=hours*181+.001;
     }
     double efficiency()const{return miles>.1&&used-recovered>.01?miles/(used-recovered):NAN;}
+    // During the opening metres or a long downhill there is no meaningful
+    // miles-per-kWh denominator. Show measured net energy in its place.
+    bool showEfficiency()const{return efficiency()<100.;}
+    const char* metric()const{return showEfficiency()?"Trip efficiency":"Net energy";}
+    const char* unit()const{return showEfficiency()?" mi/kWh":" kWh";}
+    double reading()const{return showEfficiency()?efficiency():hours?used-recovered:NAN;}
 };
 struct Bin {
     double miles=0,kwh=0;
@@ -165,6 +172,60 @@ static_assert(sizeof(FineGrid)==FineGrid::Temps*FineGrid::Speeds*176,"WLCLIM03 g
 // new measurements have enough precision to populate the detailed charts.
 struct Climate:EnergyGrid<8,4,4> {
     FineGrid fine;
+    using Fits=RoadModel::Fit[FineGrid::Temps][FineGrid::Speeds];
+    Fits fit{};
+    RoadModel::Window window;
+    double height=NAN;
+    bool mapHeight=false;
+    bool updated[FineGrid::Temps][FineGrid::Speeds]={};
+    // Evidence is local. Nearby cells lend only their departure from
+    // the physical model, and never acquire any of this cell's mileage.
+    RoadModel::Cell estimate(int i,int j)const{
+        const double nominal=RoadModel::prior(FineGrid::mph(j)+2.5,FineGrid::degrees(i)+1.);
+        const auto& self=fit[i][j];
+        // Gaussian in outside air with sigma 3 C, truncated at +/- 6 C.
+        static const double kernel[]={1.,.8007374,.4111123,.1353353};
+        double sum=0,mass=0;
+        for(int t=std::max(0,i-3);t<=std::min(FineGrid::Temps-1,i+3);++t)
+            for(int s=std::max(0,j-1);s<=std::min(FineGrid::Speeds-1,j+1);++s){
+                if(i==t&&j==s)continue;
+                const auto& other=fit[t][s];
+                if(!other.miles)continue;
+                double influence=kernel[std::abs(i-t)]*(s==j?1.:.26)*std::min(12.,other.miles);
+                mass+=influence;sum+=influence*(other.ratio()-1.);
+            }
+        // Close temperatures are correlated, so cap their combined weight.
+        // Strong direct evidence wins out as the owner accumulates miles.
+        const double nearby=std::min(8.,mass),total=8.+self.miles+nearby;
+        const double learned=self.miles/total,borrowed=nearby/total;
+        double factor=1+learned*(self.ratio()-1.)+(mass?borrowed*sum/mass:0.);
+        return {nominal*factor,learned,borrowed};
+    }
+    void importFine(){
+        // Earlier versions have distance and net energy but no speed or
+        // slope correction. Give sustained observations limited influence.
+        for(int i=0;i<FineGrid::Temps;i++)for(int j=0;j<FineGrid::Speeds;j++){
+            const auto& b=fine.bins[i][j];
+            if(!std::isfinite(b.efficiency()))continue;
+            double baseline=RoadModel::prior(FineGrid::mph(j)+2.5,FineGrid::degrees(i)+1.);
+            fit[i][j].observe(std::min(15.,b.miles*.2),b.kwh/(baseline*b.miles));
+        }
+    }
+    bool validFits()const{
+        for(int i=0;i<FineGrid::Temps;i++)for(int j=0;j<FineGrid::Speeds;j++)
+            if(!fit[i][j].valid(fine.bins[i][j].miles))return false;
+        return true;
+    }
+    void finishWindow(double mph,double elevation){
+        double weight=0,r=window.residual(mph,elevation,weight);
+        if(weight>0)for(unsigned p=0;p<window.count;p++){
+            const auto& part=window.parts[p];
+            int i=part.index/FineGrid::Speeds,j=part.index%FineGrid::Speeds;
+            fit[i][j].observe(part.miles*weight,r);
+            updated[i][j]=true;
+        }
+        window=RoadModel::Window();
+    }
     uint64_t at=0;
     double speed=NAN,power=NAN,air=NAN,packTemp=NAN,aux=NAN;
     bool dirty=false;
@@ -179,8 +240,8 @@ struct Climate:EnergyGrid<8,4,4> {
         if(!std::isfinite(c)||c< -60||c>120)return -1;
         return int(limit(floor((c+5.)/10.),0.,Cells-1));
     }
-    void resetStep(){at=0;speed=power=air=packTemp=aux=NAN;}
-    int step(uint64_t now,double kph,double kw,double c,double cells=NAN,double extra=NAN){
+    void resetStep(){at=0;speed=power=air=packTemp=aux=height=NAN;window=RoadModel::Window();}
+    int step(uint64_t now,double kph,double kw,double c,double cells=NAN,double extra=NAN,double elevation=NAN,bool mapped=false){
         if(at&&now<=at)return -1;
         const double mph=kph/1.609344;
         if(!now||band(mph)<0||temp(c)<0||!std::isfinite(kw)||fabs(kw)>180){
@@ -199,54 +260,109 @@ struct Climate:EnergyGrid<8,4,4> {
             const int i=FineGrid::temp(outside),j=FineGrid::band(avg);
             fine.add(i,j,distance,net,hours,k,load);
             changed=i*FineGrid::Speeds+j;
+            updated[i][j]=true;
+            window.add(changed,hours*3600.,speed,mph,outside,power,kw,load,height);
+            // The BMW altitude and map surface may use different vertical
+            // references. Never treat a source change as a physical climb.
+            if(mapHeight!=mapped)window.startHeight=NAN;
+            if(window.ready())finishWindow(mph,elevation);
             dirty=true;
-        }
-        at=now;speed=mph;power=kw;air=c;packTemp=cells;aux=extra;
+        }else window=RoadModel::Window();
+        mapHeight=mapped;height=elevation;at=now;speed=mph;power=kw;air=c;packTemp=cells;aux=extra;
         return changed;
     }
     double adjust(double base,double c,int s,double cells=NAN)const{
         return corrected(base,temp(c),s,cell(cells));
     }
+    double thermalScale(int i,int j,double cells)const{
+        const int k=cell(cells);
+        const double weight=fine.cellWeight(i,j,k);
+        if(!(weight>0))return 1.;
+        const double relative=fine.paired[i][j][k].net.efficiency()/fine.bins[i][j].efficiency();
+        return 1.+weight*(limit(relative,.80,1.12)-1.);
+    }
     double adjustAt(double base,double c,double mph,double cells=NAN)const{
         const int i=FineGrid::temp(c),j=FineGrid::band(mph);
-        if(std::isfinite(fine.ratio(i,j)))return fine.corrected(base,i,j,cell(cells));
-        return adjust(base,c,band(mph),cells);
+        if(i<0||j<0)return base;
+        const auto model=estimate(i,j);
+        const double nominal=RoadModel::prior(FineGrid::mph(j)+2.5,FineGrid::degrees(i)+1.);
+        // Keep the supplied route's efficiency as the baseline. Apply air
+        // and local residuals once. A current phone profile bypasses this.
+        double scale=RoadModel::prior(mph,17.)/RoadModel::prior(mph,c)*nominal/model.kwhPerMile;
+        if(!model.direct&&!model.nearby&&std::isfinite(ratio(temp(c),band(mph))))
+            return adjust(base,c,band(mph),cells);
+        scale*=thermalScale(i,j,cells);
+        return base*limit(scale,.60,1.15);
     }
     void clear(){
         EnergyGrid::clear();fine.clear();resetStep();dirty=true;
+        for(auto& row:fit)for(auto& f:row)f=RoadModel::Fit();
+        memset(updated,0,sizeof updated);
     }
     // The V1/V2 prefix is unchanged. Do not split historical miles across
     // unknown bins. One checksum and one rename cover both resolutions.
-    enum { V1=12+sizeof bins,V2=V1+sizeof paired,V3=V2+sizeof(FineGrid) };
+    enum { V1=12+sizeof bins,V2=V1+sizeof paired,V3=V2+sizeof(FineGrid),V4=V3+sizeof(Fits) };
     bool save(const char* dir){
         if(!dirty)return true;
-        std::unique_ptr<uint8_t[]> data(new(std::nothrow) uint8_t[V3]);
+        std::unique_ptr<uint8_t[]> data(new(std::nothrow) uint8_t[V4]);
         if(!data)return false;
         uint8_t* bytes=data.get();
-        memcpy(bytes,"WLCLIM03",8);
+        memcpy(bytes,"WLCLIM04",8);
         memcpy(bytes+12,bins,sizeof bins);
         memcpy(bytes+V1,paired,sizeof paired);
         memcpy(bytes+V2,&fine,sizeof fine);
-        uint32_t c=crc(bytes+12,V3-12);memcpy(bytes+8,&c,4);
-        if(!storeFile(dir,"climate.bin",bytes,V3))return false;
+        memcpy(bytes+V3,fit,sizeof fit);
+        uint32_t c=crc(bytes+12,V4-12);memcpy(bytes+8,&c,4);
+        if(!storeFile(dir,"climate.bin",bytes,V4))return false;
         dirty=false;return true;
     }
     bool load(const char* dir){
         // Keep both the file and the candidate grid off the ARM stack.
-        std::unique_ptr<uint8_t[]> bytes(new(std::nothrow) uint8_t[V3]);
+        std::unique_ptr<uint8_t[]> bytes(new(std::nothrow) uint8_t[V4]);
         if(!bytes)return false;
         uint8_t* b=bytes.get();
-        const size_t n=readFile(dir,"climate.bin",b,V3);
+        const size_t n=readFile(dir,"climate.bin",b,V4);
         if(!((n==V1&&!memcmp(b,"WLCLIM01",8))||(n==V2&&!memcmp(b,"WLCLIM02",8))||
-            (n==V3&&!memcmp(b,"WLCLIM03",8)))||crc(b+12,n-12)!=le32(b+8))return false;
+            (n==V3&&!memcmp(b,"WLCLIM03",8))||(n==V4&&!memcmp(b,"WLCLIM04",8)))||crc(b+12,n-12)!=le32(b+8))return false;
         std::unique_ptr<Climate> p(new(std::nothrow) Climate());
         if(!p)return false;
         memcpy(p->bins,b+12,sizeof bins);
         if(n>=V2)memcpy(p->paired,b+V1,sizeof paired);
-        if(n==V3)memcpy(&p->fine,b+V2,sizeof fine);
+        if(n>=V3)memcpy(&p->fine,b+V2,sizeof fine);
         if(!p->valid()||!p->fine.valid()||p->fine.total()>p->total()+1e-5)return false;
+        if(n==V4)memcpy(p->fit,b+V3,sizeof fit);
+        else if(n==V3)p->importFine();
+        if(!p->validFits())return false;
         *this=*p;
         return true;
+    }
+};
+// A compact lookup per prediction. Integrate the actual planned pace between
+// successive manoeuvres and interpolate neighbouring speed and air bands.
+// Never recalculate a whole motorway leg at the current traffic-light speed.
+struct RoadCost {
+    double cost[FineGrid::Speeds],aux;
+    RoadCost(const Climate& c,double outside,double cells){
+        bool known=FineGrid::temp(outside)>=0;
+        double air=known?outside:17.;
+        aux=RoadModel::auxiliary(air);
+        double t=limit((air-1.)*.5+4.,0.,FineGrid::Temps-1.);
+        int i=int(t),k=std::min(i+1,int(FineGrid::Temps)-1);
+        for(int j=0;j<FineGrid::Speeds;++j){
+            const double mph=FineGrid::mph(j)+2.5;
+            auto residual=[&](int row){
+                if(!known)return 1.;
+                auto value=c.estimate(row,j);
+                return value.kwhPerMile/(RoadModel::prior(mph,FineGrid::degrees(row)+1.)*c.thermalScale(row,j,cells));
+            };
+            double a=residual(i),b=residual(k);
+            cost[j]=RoadModel::prior(mph,air)*(a+(b-a)*(t-i));
+        }
+    }
+    double draw(double mph)const{
+        double s=limit((mph-7.5)/5.,0.,FineGrid::Speeds-1.);
+        int j=int(s);
+        return cost[j]+(cost[std::min(j+1,int(FineGrid::Speeds)-1)]-cost[j])*(s-j);
     }
 };
 struct ReadingPoint {uint64_t time;float kw,deg;};

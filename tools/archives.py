@@ -9,7 +9,7 @@ def reference_files():
     """Keep the same relative documentation tree for offline phone and car kits."""
     from capture_auto import DATA, IMAGES, NATIVE
     guides = [Path("docs") / f"{name}.md"
-              for name in ("Drive", "Setup", "Maps", "Compatibility", "Testing", "Artwork", "AndroidAuto",
+              for name in ("Drive", "Setup", "Maps", "Efficiency", "Compatibility", "Testing", "Artwork", "AndroidAuto",
                            "ParkedTest", "DesktopHeadUnit", "Receiver", "Hybrid", "NavigationMarker")]
     guides += [Path(f"docs/architecture/wayline-{n}.png") for n in range(1, 8)]
     guides += [Path("output/pdf/Wayline-i3-architecture.pdf")]
@@ -35,6 +35,17 @@ def payload(source, arc):
         return (data.replace(b'href="START.html"', b'href="NBT.html"')
                 .replace(b'href="../', b'href="').replace(b'src="../', b'src="')
                 .replace(b'href="dhu/', b'href="'))
+    # Installer kits place notices together. Keep operational references
+    # local and link developer material to the tagged source tree.
+    if arc in ("NOTICE.md", "docs/Efficiency.md", "docs/Maps.md", "docs/Settings.md"):
+        version = next(line.split()[-1] for line in Path("Makefile").read_text().splitlines()
+                       if line.startswith("VER := "))
+        repo = f"https://github.com/wjcloudy/Wayline-NBT/blob/v{version}/".encode()
+        data = data.replace(b"](assets/", b"](licences/").replace(b"](../assets/", b"](../licences/")
+        if arc == "docs/Settings.md":
+            data = data.replace(b"](Compatibility.md", b"](" + repo + b"docs/Compatibility.md")
+        for name in (b"../README.md", b"../src/", b"../tools/"):
+            data = data.replace(b"](" + name, b"](" + repo + name[3:])
     return data
 
 

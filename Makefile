@@ -15,10 +15,14 @@ build/atlas.h build/resources/wayline.bin build/m40.wlmap &: tools/assets.py too
 STUDIO := build/resources/i3.wl3 build/resources/i3s.wl3 build/resources/cabin.wl3 build/resources/cabins.wl3 build/resources/i3-NOTICE.txt build/resources/english.wlvoice build/resources/Tabler-LICENSE.txt build/resources/Readings-NOTICE.txt \
           build/resources/Lato.txt build/resources/Runtime-NOTICE.txt build/resources/NBTFoundry-NOTICE.txt build/resources/MPL-2.0.txt \
           build/resources/Map-NOTICE.txt build/resources/Wayline-NOTICE.txt
+PHONE_ASSETS := android-auto/app/src/main/assets
+DIRECTORIES := $(addprefix build/resources/ccs-,uk.wlc us.wlc fr.wlc)
+$(DIRECTORIES) &: tools/maps/charge_directory.py $(addprefix $(PHONE_ASSETS)/,ccs.jsonl us.jsonl fr.jsonl charger-editions.json irve-ports.json)
+	$(ASSET_PY) -B tools/maps/charge_directory.py --output build/resources
 $(STUDIO): build/resources/%: assets/%
 	mkdir -p build/resources
 	cp $< $@
-$(APP): build/m40.wlmap src/*.cpp src/*.hpp src/ui/*.inc build/atlas.h build/resources/wayline.bin $(CORE) | $(STUDIO)
+$(APP): build/m40.wlmap src/*.cpp src/*.hpp src/ui/*.inc build/atlas.h build/resources/wayline.bin $(CORE) | $(STUDIO) $(DIRECTORIES)
 	$(CXX) $(CXXFLAGS) src/*.cpp $(SDK)/ui/frame.cpp $(SDK)/ui/gl_presenter.cpp $(CORE) -lX11 -lEGL -lGLESv2 -lm -ldl -lpthread -o $@
 build/playback: tests/playback.cpp $(APP) | $(STUDIO)
 	$(CXX) $(CXXFLAGS) $< $(filter-out src/main.cpp,$(wildcard src/*.cpp)) $(SDK)/ui/frame.cpp $(SDK)/ui/gl_presenter.cpp $(CORE) -lX11 -lEGL -lGLESv2 -lm -ldl -lpthread -o $@
@@ -37,6 +41,13 @@ build/state-test build/offline-test: build/%-test: tests/%.cpp src/*.hpp src/*.c
 	$(CXX) $(CXXFLAGS) $< $(filter-out src/main.cpp,$(wildcard src/*.cpp)) $(SDK)/ui/frame.cpp $(SDK)/ui/gl_presenter.cpp $(CORE) -lX11 -lEGL -lGLESv2 -lm -ldl -lpthread -o $@
 test-transfer: build/transfer-test
 	./build/transfer-test
+build/height-test: tests/height.cpp src/router.cpp src/*.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) $< src/router.cpp -o $@
+.PHONY: test-height
+test-height: build/height-test
+	mkdir -p build/test-height
+	./build/height-test build/test-height "$(PACK)"
 build/probe: tests/route_probe.cpp src/router.cpp src/*.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) $< src/router.cpp -o $@
@@ -59,15 +70,19 @@ test-offline: build/offline-test
 test-roads: $(APP) build/probe test-offline
 	python3 tests/uk_roads.py
 	$(HOST_PY) tests/offline_ui.py
-test-core: $(HOST_TESTS) build/state-test test-offline
+test-core: build/height-test $(HOST_TESTS) build/state-test test-offline $(DIRECTORIES)
 	mkdir -p build/test-files-profile build/test-postcodes build/test-settings
+	mkdir -p build/test-height
+	./build/height-test build/test-height
 	python3 -B tests/glyphs.py
 	python3 -B tests/regions.py
+	python3 -B tests/charge_directory.py
 	./build/state-test
 	./build/model-test
 	./build/telemetry-test $(REPLIES)
 	./build/chase-test
 	./build/maps-test assets/replay
+	./build/maps-test --directories build/resources
 	./build/postcodes-test
 	./build/i3-test
 	./build/spoken-test
@@ -98,7 +113,6 @@ test-link: $(APP) build/routes-test
 	mkdir -p build/route-checks
 	./build/routes-test
 	$(HOST_PY) tests/controls.py
-	$(HOST_PY) tests/relay.py
 	$(HOST_PY) tests/guidance.py
 test-arm: module
 	python3 tests/arm_runner.py
@@ -107,8 +121,8 @@ test-worker:
 	python3 tests/worker.py "$(JAVA)" "$(UK_ZIP)"
 
 MGR := $(abspath deps/manager)
-VER := 0.5.12
-SEQ := 23
+VER := 0.5.13
+SEQ := 24
 PACKAGE := release/wayline-$(VER).nbt
 NBT_MOD_ROOT := $(SDK)
 NBT_MOD_BUILD := $(SDK)/build
@@ -132,7 +146,7 @@ build/evo/%.o: src/%.cpp src/*.hpp src/ui/*.inc build/atlas.h | arm-sdk
 build/evo/%.o: $(SDK)/ui/%.cpp | arm-sdk
 	mkdir -p build/evo
 	$(NBT_MOD_CXX) $(NBT_MOD_CXXFLAGS) $(CXXFLAGS) -c $< -o $@
-module: $(ARMOBJ) build/resources/wayline.bin $(STUDIO)
+module: $(ARMOBJ) build/resources/wayline.bin $(STUDIO) $(DIRECTORIES)
 	$(call nbt_module_link,build/wayline.so,$(ARMOBJ),LicenseRef-Wayline AND MPL-2.0)
 package: module
 	@set -eu; tmp=$$(mktemp -d build/signed.XXXXXX); \

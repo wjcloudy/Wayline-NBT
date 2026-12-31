@@ -146,10 +146,6 @@ function openMaps(){
 function batteryPending(){
  return isTrip&&state.batteryKnown===false;
 }
-let pausedReader=phone?.obdPaused?.()||false;
-function obdPaused(){return isTrip?state.obdPaused??pausedReader:pausedReader}
-function obdControl(){return ''}
-function refreshObdButtons(){}
 function recalcControl(){
  if(!isTrip||state.routeReview)return '';
  const pending=state.editToken?.startsWith('recalc-');
@@ -216,7 +212,6 @@ function tripMenu(){
  <button id="tripChange">${icon('edit',20)} Change destination ${icon('next')}</button></div>
  <div class="tripSection">Car</div>
  <div class="tripGroup">
- ${obdControl()}
  ${phone?.nbtTrip?'<button id="tripSend">'+icon('arrow',20)+' Send to iDrive '+icon('next')+'</button>':''}
  <button id="tripBattery">${icon('car',20)} Battery &amp; iDrive ${icon('next')}</button>
  </div>

@@ -11,10 +11,10 @@ Open **MENU → Settings** on iDrive. Turn to highlight a row. The right panel s
 | **Car readings** | With Car data and Diagnostics permission in Manager, readings start when fresh speed data arrives. Switch off to remember that choice. Local readings work without a phone. |
 | **Data status** | Shows how recently the car reported each reading. Opening this row leaves permissions alone. On a setup without the normal road sensors, **Backup charge %** appears here instead. Compare the backup value against the dashboard at several charge levels before confirming it. |
 | **Power updates** | Normal, Faster and Live change how often Wayline requests pack power. The car and the bridge determine the actual [refresh rate](Compatibility.md#refresh-and-speed-sources). |
-| **Learn and save** | Records efficiency on iDrive using speed, battery power and outside air temperature. The Training view shows where enough observations have accumulated. |
+| **Learn and save** | Records efficiency on iDrive using speed, battery power and outside air temperature. The Training view shows the [sample distance and model weights](Efficiency.md). |
 | **Clear learning** | Clears the full speed and temperature history. Press again while parked to confirm, or press BACK to keep it. |
-| **Send car data** | While parked, enable this to share battery and tyre readings with **all** paired phones that have Companion access. There’s no time limit. Turn this off or end the service to stop sharing. Minimising the screen can leave the service running. |
-| **Phone OBD** | Receives readings from a separate adapter app. Leave this off for Wayline Auto and the i3's own sensors. |
+| **Send car data** | Turn this on to share battery and tyre readings with **all** paired phones that have Companion access. There’s no time limit. Turn this off or end the service to stop sharing. Minimising the screen can leave the service running. |
+| **Speed display** | BMW display uses the indicated speed when the car provides it. Road speed uses the measured speed. Both fall back to a fresh road reading. This setting only changes the dial. |
 
 For the phone display, [pair Wayline Auto separately](../README.md) even if NBT Manager is paired. Then open **Car link → Car readings → Read from iDrive** on the phone. Phone permissions, routing and file transfer are separate choices.
 
@@ -25,7 +25,7 @@ For the phone display, [pair Wayline Auto separately](../README.md) even if NBT 
 | **Arrival reserve** | Charge you want left at your destination, from 0 to 100%. A trip sent from the phone can supply its own reserve. |
 | **Charge target** | Percentage used to estimate charging time, from 5 to 100%. It cannot stop a charge or change BMW settings. |
 | **Stored routes** | Choose Latest to use the newest phone route, or select a saved trip. A route may bring its own charge target. |
-| **Map files** | Reload transferred files and check the date and coverage. See [maps and storage](Maps.md) for the separate offline routing file. |
+| **Map files** | Reload transferred files and check the region, date, elevation layer and coverage. See [maps and storage](Maps.md) for the separate offline routing file. |
 | **Map marker** | Choose the default arrow or your selected car in Journey and lane guidance. |
 | **Spoken turns** | Plays Wayline's own route instructions on iDrive when Sound is allowed. Off by default. Phone navigation has its own voice settings. |
 | **Charging price** | Set pence per kWh added to the battery, up to 200. Zero hides the cost. This estimate excludes charging losses and session fees. |
@@ -41,11 +41,11 @@ For the phone display, [pair Wayline Auto separately](../README.md) even if NBT 
 | **Music** | Show or hide the Music page and MEDIA shortcut. Hiding them leaves audio playing. |
 | **Screen layout** | Automatic fits the available display. Left 2/3 leaves the right side free for the BMW widget. |
 | **Vehicle model** | Select BMW i3 or i3s for the illustrations and optional map marker. |
-| **Instruments** | Select A1 Road or A4 Panorama. In Drive, jog right to swap instruments and the map. |
+| **Instruments** | Select A1 Road or A4 Panorama. In Drive, jog Down to switch layout directly. Jog Right to swap instruments and the map. |
 | **Highlight style** | Change the selected row to Glacier, Prism, Halo or Clear. |
 | **Button finish** | Change the labelled MENU, NAV and OPTION symbols to Sapphire, Lens, Crystal or Clear. |
 | **Control icons** | Choose Frost or Clear ring for the controller prompts. |
-| **Colour theme** | Choose Ice blue or Ember for the menus, instruments and map. |
+| **Colour theme** | Choose Ice blue or Ember for Wayline menus, instruments and maps. The BMW volume bar keeps its own colour. A [projection app can draw a separate volume display](https://github.com/JayJay3071/nbt-android-auto/blob/main/docs/DECODER.md#volume-popup) over Android Auto. |
 | **How to use** | Press to advance through the tips. BACK returns to Settings. |
 
 ## NBT Manager overrides

@@ -19,7 +19,7 @@ struct ReadingPlan {
     // this frame, separately from active requests to the ECUs.
     enum Feed : uint32_t {
         Interior=1,Heat=2,Location=4,Destination=8,Pedal=16,Brake=32,Acceleration=64,
-        AllInputs=Pedal|Brake|Acceleration,AllFeeds=127
+        Dial=128,Altitude=256,MapHeight=512,AllInputs=Pedal|Brake|Acceleration,AllFeeds=1023
     };
     unsigned panels=0,feeds=0,rate=0;
     static ReadingPlan visible(const State&);

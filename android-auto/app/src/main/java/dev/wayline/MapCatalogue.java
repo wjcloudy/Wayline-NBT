@@ -24,9 +24,9 @@ final class MapCatalogue {
         final MapRegion area;
         final int date,revision;
         final Asset zip,roads;
-        final long chargers,postcodes,tiles;
+        final long chargers,postcodes,tiles,heights;
         Edition(String[] p)throws IOException{
-            if(p.length!=12)throw new IOException("Bad map edition");
+            if(p.length!=12&&p.length!=13)throw new IOException("Bad map edition");
             area=MapRegion.code(p[0]);
             date=(int)positive(p[1],21001231);
             if(!MapRegion.validDate(date))throw new IOException("Bad snapshot date");
@@ -36,17 +36,20 @@ final class MapCatalogue {
             chargers=positive(p[9],4L<<20);
             postcodes=p[10].equals("0")?0:positive(p[10],64L<<20);
             tiles=positive(p[11],512L<<20);
+            heights=p.length==12||p[12].equals("0")?0:positive(p[12],256L<<20);
+            if(disk(true)>(1536L<<20))throw new IOException("Region exceeds Manager limit");
             if(postcodes>0&&area!=MapRegion.UK)throw new IOException("Postcode index outside GB");
         }
         String version(){return MapRegion.date(date)+" · r"+revision;}
         String label(){return area.name+" · "+version();}
         String stem(){return "Wayline-"+area.code+"-"+date+"-r"+revision;}
         long size(boolean graph){return zip.size+(graph?roads.size:0);}
-        long disk(boolean graph){return tiles+chargers+postcodes+(graph?roads.size:0);}
+        long disk(boolean graph){return tiles+chargers+postcodes+heights+(graph?roads.size:0);}
         Map<String,Long> files(boolean graph){
             Map<String,Long> result=new LinkedHashMap<>();
             result.put("uk.wlc",chargers);
             if(postcodes>0)result.put("gb.wlx",postcodes);
+            if(heights>0)result.put("uk.wlh",heights);
             if(graph)result.put("uk.wlg",roads.size);
             result.put("uk.wlv",tiles);
             return result;
@@ -101,12 +104,15 @@ final class MapCatalogue {
         byte[] sig=Base64.getDecoder().decode(encoded.substring(last+4,encoded.length()-1));
         if(!verifier.verify(sig))throw new SignatureException("Untrusted catalogue");
         String[] lines=body.split("\n");
-        if(lines.length<2||lines.length>250||!lines[0].startsWith("WAYLINE-MAPS 1 "))
+        boolean heights=lines[0].startsWith("WAYLINE-MAPS 2 ");
+        if(lines.length<2||lines.length>250||(!heights&&!lines[0].startsWith("WAYLINE-MAPS 1 ")))
             throw new IOException("Unsupported map catalogue");
         serial=positive(lines[0].substring("WAYLINE-MAPS 1 ".length()),999999999999L);
         Map<String,Edition> all=new LinkedHashMap<>();
         for(int i=1;i<lines.length;i++){
-            Edition entry=new Edition(lines[i].split(" ",-1));
+            String[] parts=lines[i].split(" ",-1);
+            if(parts.length!=(heights?13:12))throw new IOException("Incomplete map edition");
+            Edition entry=new Edition(parts);
             // Older APKs can ignore a signed profile introduced by a newer release.
             if(entry.area!=null&&all.put(entry.area.code,entry)!=null)throw new IOException("Duplicate region");
         }

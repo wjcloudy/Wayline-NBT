@@ -20,5 +20,13 @@ Contains Ordnance Survey data © Crown copyright and database right 2026.
 Contains Royal Mail data © Royal Mail copyright and database right 2026.
 Contains National Statistics data © Crown copyright and database right 2026.
 
+Separate UK and US CCS lists © OpenStreetMap contributors, ODbL 1.0.
+French CCS list from the national IRVE register, Licence Ouverte 2.0.
+https://www.data.gouv.fr/datasets/base-nationale-des-points-de-recharge-pour-vehicules-electriques-en-france-irve/
+https://www.etalab.gouv.fr/licence-ouverte-open-licence/
+The dates for each list appear on the Chargers page and in the source at
+https://github.com/wjcloudy/Wayline-NBT/blob/main/android-auto/app/src/main/assets/charger-editions.json
+Names and power ratings are simplified. Listings do not guarantee access.
+
 Demonstration routes, prices, charger status, lane guidance and driving
 figures are examples. Always check the current road signs and site access.

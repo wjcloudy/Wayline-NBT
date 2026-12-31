@@ -161,6 +161,7 @@ final class NbtLink {
     }
     static void forget(Context app){
         if(busy())return;
+        CarWifiRequest.stop();
         HeadUnitFeed.configure(app,false,false);NbtNavigation.stop();NbtControls.stop();NbtMusic.stop();enable(app,false);pin="";
         MapUpdater.disconnected();
         prefs(app).edit().remove("host").remove("bssid").remove("map-sent").apply();
@@ -308,7 +309,7 @@ final class NbtLink {
                 pack=new NbtPack(()->app.getContentResolver().openInputStream(uri),
                     (file,n,all)->status=(sending[0]?"Sending ":"Checking ")+file+" · "+n*100/all+"%");
             }catch(IOException error){
-                status="Choose a valid regional map ZIP or a Wayline .wlv, .wlc, .wlx or .wlg file.";
+                status="Choose a valid regional map ZIP or a Wayline .wlv, .wlc, .wlh, .wlx or .wlg file.";
                 return;
             }
             if(token!=change||!paired(app))return;

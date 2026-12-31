@@ -15,7 +15,7 @@ import zipfile
 from bundle import ROOT, PROFILES, credit, header
 
 PUBLIC = ROOT / "android-auto/app/src/main/res/raw/map_key.pem"
-LATEST = ROOT / "maps/catalogue.txt"
+LATEST = ROOT / "maps/catalogue-v2.txt"
 APP = ROOT / "android-auto/app/src/main/res/raw/map_catalogue.txt"
 REPO = "wjcloudy/Wayline-NBT"
 MAX_DOWNLOAD = 1024 * 1024 * 1024
@@ -54,9 +54,11 @@ def check_pair(zipped, code, day, revision):
         required = {"uk.wlv", "uk.wlc"}
         if code == "UK" and "gb.wlx" in names:
             required.add("gb.wlx")
+        if "uk.wlh" in names:
+            required.add("uk.wlh")
         if len(names) != len(required) or set(names) != required:
             raise ValueError("Unexpected map components")
-        sizes = " ".join(str(z.getinfo(n).file_size if n in names else 0) for n in ("uk.wlc", "gb.wlx", "uk.wlv"))
+        sizes = " ".join(str(z.getinfo(n).file_size if n in names else 0) for n in ("uk.wlc", "gb.wlx", "uk.wlv", "uk.wlh"))
         post = 0
         for name in names:
             with z.open(name) as part:
@@ -65,11 +67,13 @@ def check_pair(zipped, code, day, revision):
                 post = d
             elif (k, d) != (code, day):
                 raise ValueError("Map and charger mismatch")
-        if z.comment != credit(code, day, revision, post).encode("utf-8") or z.testzip():
+        if z.comment != credit(code, day, revision, post, "uk.wlh" in names).encode("utf-8") or z.testzip():
             raise ValueError("Damaged archive or missing credits")
     with graph.open("rb") as raw:
         if header(raw.read(12), "R") != (code, day):
             raise ValueError("Mismatched offline road network")
+    if sum(map(int, sizes.split()))+graph.stat().st_size > 1536 << 20:
+        raise ValueError("Pack exceeds Manager quota")
     return graph, sizes
 
 
@@ -105,7 +109,7 @@ def publish_index(args):
         count += 1
     if not count:
         raise ValueError("No versioned ZIPs")
-    message = ("WAYLINE-MAPS 1 " + str(args.serial) + "\n" +
+    message = ("WAYLINE-MAPS 2 " + str(args.serial) + "\n" +
                "".join(rows[code] + "\n" for code in PROFILES if code in rows)).encode("ascii")
     key = args.key.resolve(strict=True)
     if ROOT in key.parents:

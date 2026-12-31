@@ -34,6 +34,7 @@ final class MapRegion {
         new MapRegion("MT","Malta",13,37,16,35,true),
         new MapRegion("CY","Cyprus",31,36,35,34,true),
         new MapRegion("FN","Nord-Pas-de-Calais",1,52,5,49,false),
+        new MapRegion("US","United States",-180,73,-65,18,false),
     };
     static final MapRegion UK=ALL[0];
     // Used only for providers that omit driving_side on a leg.
@@ -43,7 +44,7 @@ final class MapRegion {
         return null;
     }
     static MapRegion identify(String tag,char type){
-        if(type=='V'&&"WLUKV001".equals(tag)||type=='C'&&"WLPOI001".equals(tag)||
+        if(type=='H'&&"WLUKH002".equals(tag)||type=='V'&&"WLUKV001".equals(tag)||type=='C'&&"WLPOI001".equals(tag)||
            type=='R'&&"WLRNET01".equals(tag)||type=='X'&&"WLPOST01".equals(tag))return UK;
         if(type=='X'||tag==null||tag.length()!=8||!tag.startsWith("WL")||
            tag.charAt(4)!=type||!tag.endsWith("002"))return null;
@@ -58,6 +59,9 @@ final class MapRegion {
         if(z>=4)return false;
         int shift=15+z*2;
         return this==UK?x<410&&y<410:x<=width>>shift&&y<=height>>shift;
+    }
+    static boolean usa(double lon,double lat){
+        return lon<=-65&&lon>=-180&&lat>=18&&lat<=73;
     }
     static boolean validDate(int day){
         if(day<20200101||day>21001231)return false;

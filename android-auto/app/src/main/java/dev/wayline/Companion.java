@@ -57,7 +57,7 @@ final class Companion {
         JSONObject site=planned?s.optJSONObject("plan").optJSONArray("rows").optJSONObject(0):
             backups==null?null:backups.optJSONObject("primary");
         String title=style.battery && !"battery".equals(main)?base.heading:
-            "Wayline · "+(s.optBoolean("obdPaused")?"iDrive unavailable":s.optBoolean("live")?"Live":"Estimated");
+            "Wayline · "+(s.optBoolean("live")?"Live":"Estimated");
         String estimate=field(s,main,planned,site,backups);
         if(estimate.isEmpty())estimate=base.estimate;
         java.util.LinkedHashSet<String> lines=new java.util.LinkedHashSet<>();
@@ -149,8 +149,7 @@ final class Companion {
     static Companion from(JSONObject s)throws JSONException{
         boolean known=s.optBoolean("batteryKnown");
         String charge=known?level(s)+"%"+(s.optBoolean("live")?" live":" est."):"No reading";
-        String top=s.optBoolean("obdPaused")&&s.optBoolean("hasAdapter")?
-            "iDrive unavailable"+(known?" · "+charge:""):"Wayline · "+charge;
+        String top="Wayline · "+charge;
         JSONObject stats=s.optJSONObject("chargeStats");
         // Advice belongs in Wayline. Only a compromised leg can displace
         // the current forecast in Maps or the ongoing notification.
@@ -159,8 +158,7 @@ final class Companion {
         if(stats!=null && warning==null){
             int target=stats.optInt("target"),minutes=stats.optInt("minutes",-1);
             double kw=s.optDouble("kw"),held=stats.optDouble("lastKw",0);
-            String power=s.optBoolean("obdPaused")?"Power paused":
-                held>0?String.format(java.util.Locale.UK,"%.1f kW · last reading",held):Double.isFinite(kw)?String.format(java.util.Locale.UK,"%.1f kW %s",Math.abs(kw),kw<-.05?"out":kw>=.05?"in":"idle"):"Waiting for power";
+            String power=held>0?String.format(java.util.Locale.UK,"%.1f kW · last reading",held):Double.isFinite(kw)?String.format(java.util.Locale.UK,"%.1f kW %s",Math.abs(kw),kw<-.05?"out":kw>=.05?"in":"idle"):"Waiting for power";
             String time=target<=0?"Check charge plan":minutes==0?target+"% reached":
                 (minutes<0?"Target ":"~"+minutes+" min to ")+target+"%";
             if((held>0 || !s.has("kw")) && minutes>0)time+=" · estimated";
@@ -170,7 +168,7 @@ final class Companion {
             return new Companion(top,power,time,target<=0,true,known?s.optDouble("soc"):Double.NaN,Math.max(0,target));
         }
         if(!s.optBoolean("valid"))return new Companion(top,"Range paused",s.optString("status"),false,true);
-        if(!known)return new Companion(top,"Battery pending",s.optString("ble"),false,true);
+        if(!known)return new Companion(top,"Battery pending",s.optString("source"),false,true);
         JSONObject plan=s.getJSONObject("plan"),backups=s.optJSONObject("fallbacks");
         if(warning!=null){
             String name=site(new JSONObject().put("brand",warning.optString("name")).put("free",warning.optInt("free",-1))

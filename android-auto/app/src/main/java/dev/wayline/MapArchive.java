@@ -20,9 +20,9 @@ final class MapArchive {
         MapUpdater.task("Preparing ZIP",()->{
             if(!expected.equals(name(app))||!available(app))throw new NbtStorage.Limit("Phone map changed. Choose Save again.");
             List<NbtPack.Part> files=new ArrayList<>();
-            for(String key:new String[]{"uk.wlc","gb.wlx","uk.wlv"}){
+            for(String key:new String[]{"uk.wlc","gb.wlx","uk.wlh","uk.wlv"}){
                 String id=AutoPack.revision(app,key);
-                if(id.isEmpty()&&key.equals("gb.wlx"))continue;
+                if(id.isEmpty()&&(key.equals("gb.wlx")||key.equals("uk.wlh")))continue;
                 if(!id.matches("auto-[0-9a-f-]{36}-"+java.util.regex.Pattern.quote(key)))throw new NbtPack.Invalid();
                 NbtPack part=new NbtPack(()->app.openFileInput(id),MapUpdater::progress);
                 if(part.files.size()!=1||part.find(key)==null||part.region()!=AutoPack.region(app)||
@@ -44,6 +44,7 @@ final class MapArchive {
         try(ZipOutputStream zip=new ZipOutputStream(new BufferedOutputStream(out,65536))){
             zip.setLevel(4);
             for(NbtPack.Part file:files){
+                if(file.name.equals("uk.wlh"))notice+="\nThe GLO-90 elevation layer contains its licence notice in uk.wlh at byte 24.";
                 if(file.name.equals("gb.wlx"))notice+="\nOS Code-Point Open. Open Government Licence v3.0.\n"+
                     "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/\n"+
                     "Contains Ordnance Survey data © Crown copyright and database right 2026.\n"+

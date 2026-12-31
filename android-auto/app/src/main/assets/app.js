@@ -18,7 +18,6 @@ const paths={
   atlas:'M2.5 5.5 9 3l6 2.5L21.5 3v15.5L15 21l-6-2.5L2.5 21zM9 3v15.5M15 5.5V21',
   pin:'M12 22S4 15 4 10a8 8 0 1 1 16 0c0 5-8 12-8 12M15 10a3 3 0 1 0-6 0 3 3 0 0 0 6 0',
   search:'M16 16l5 5M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0',
-  ble:'M5 6l13 12-6 4V2l6 4L5 18',
   car:'M3 10l2-6h14l2 6m-18 0h18l1 2v6H2v-6l1-2M4 18v2m16-2v2M5 14h2m10 0h2',
   next:'M9 5l7 7-7 7',down:'M5 9l7 7 7-7',arrow:'M4 12h16m-7-7 7 7-7 7',
   play:'M6 4l13 8-13 8Z',pause:'M8 5v14M16 5v14',close:'M5 5l14 14M5 19 19 5',
@@ -41,7 +40,7 @@ const examples=[
  {name:'Redbridge Park & Ride',brand:'IONITY',logo:'IO',count:16,free:5,power:'350 kW',lat:51.730,lon:-1.247,at:52.6,extra:.3}
 ];
 const tripLength=sample.at(-1)[2];
-function demo(){return {name:'Oxford',lon:-1.2577,lat:51.752,line:sample,here:sample[0],progress:0,miles:tripLength,minutes:74,soc:68,efficiency:3.7,capacity:37.9,soh:100,reserve:12,valid:true,stops:[],source:'Demo',ble:'Simulated battery',ascent:523,descent:481,terrain:true,muted:true,metric:false}}
+function demo(){return {name:'Oxford',lon:-1.2577,lat:51.752,line:sample,here:sample[0],progress:0,miles:tripLength,minutes:74,soc:68,efficiency:3.7,capacity:37.9,soh:100,reserve:12,valid:true,stops:[],source:'Simulated battery',ascent:523,descent:481,terrain:true,muted:true,metric:false}}
 let state=demo(),isTrip=false,playing=false,modal='',currentStop=null,lastSnapshot='',skipped=new Set(),theme='night',night=true,lastDisplay='';
 Object.assign(paths,{
  moon:'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z',
@@ -200,11 +199,11 @@ function render(){
  }
  if(!isTrip)$('prediction').hidden=false;
  $('prediction').className=batteryPending()?'pending':short?'bad':low?'warn':'';
- if(!isTrip||batteryPending())$('prediction').innerHTML=batteryPending()?`<h3>${escapeText(s.ble)}</h3><div class="sub">Range and charging predictions need a verified BMW reading.</div><button class="link" id="tryBLE">BMW iDrive · check connection</button>`:s.valid?`<div class="row"><div class="grow"><div class="hint">${withCharge?'After '+countStops(tripPlan.rows.length):short?'Range shortfall':'Range at arrival'}</div><div class="big">${short?Math.ceil(-range):Math.floor(range)}<span class="unit"> ${unit()}${short?' short':''}</span></div></div>
+ if(!isTrip||batteryPending())$('prediction').innerHTML=batteryPending()?`<h3>${escapeText(s.source)}</h3><div class="sub">Range and charging predictions need a verified BMW reading.</div><button class="link" id="tryBLE">BMW iDrive · check connection</button>`:s.valid?`<div class="row"><div class="grow"><div class="hint">${withCharge?'After '+countStops(tripPlan.rows.length):short?'Range shortfall':'Range at arrival'}</div><div class="big">${short?Math.ceil(-range):Math.floor(range)}<span class="unit"> ${unit()}${short?' short':''}</span></div></div>
  <button id="economy"><small>${chargeMode(s)?'Check battery':tripPlan?'Max to next stop':'Max for reserve'}</small><b>${cap}</b></button></div>
  <div class="track"><span class="used" style="width:${s.soc}%"></span><span class="left" style="width:${Math.max(0,p)}%"></span><i style="left:${Math.min(100,s.reserve)}%"></i></div>
  <div class="row key"><strong>${short?'Charge needed':Math.floor(p)+'% at arrival'} · ${reserveLabel()} reserve</strong><span>${s.terrain?icon('hill',16)+' +'+s.ascent+' m':'Elevation unknown'}</span></div>`:
- `<h3>${escapeText(s.status)}</h3><div class="sub">${escapeText(s.ble)}</div><button class="link" data-retry>Check again</button>`;
+ `<h3>${escapeText(s.status)}</h3><div class="sub">${escapeText(s.source)}</div><button class="link" data-retry>Check again</button>`;
  if($('tryBLE'))$('tryBLE').onclick=retryReader;
  const economyClick=chargeMode(s)?openCharge:()=>openSheet('energy','Motorway speed estimate',`<h2>${cap}</h2><p>Highest modelled motorway cruise speed that leaves ${s.via?reserveLabel():arrivalLabel()} at ${escapeText(s.via||s.name)}. Follow posted limits and conditions. Never speed up to meet this estimate.</p><div class="note">${s.terrain?'Elevation · '+s.ascent+' m up, '+s.descent+' m down':'Elevation unavailable'}<br>${s.use!=null?s.use.toFixed(1)+' kWh predicted at current cruise estimate':'Simulated energy use'}<br>${efficiencyText(s.efficiency,efficiencyChoice())} · ${Number(s.capacity.toFixed(2))} kWh usable</div><p>Cruise estimate is ${s.pace??70} ${s.metric?'km/h':'mph'}. The forecast uses i3 speed tests and your consumption. Wind, temperature, hills and traffic can change it. A lower ceiling means you may need to slow down where appropriate or charge.</p>`);
  if(!isTrip&&$('economy'))$('economy').onclick=economyClick;
@@ -241,7 +240,6 @@ function render(){
  if(modal==='review')drawReview();
  if(modal==='itinerary')drawPlan();
  if(modal==='trip')refreshRecalc();
- if(modal)refreshObdButtons();
  if(modal==='stops')refreshSites();
  if(modal==='detail')updateDetail();
  if(modal==='car' && isTrip){

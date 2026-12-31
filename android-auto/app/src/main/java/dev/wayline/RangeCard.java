@@ -244,7 +244,7 @@ final class RangeCard {
     private TextView batteryField;
     private final Runnable refreshLevel=new Runnable(){
         @Override public void run(){
-            if(!attached || drive.paused || drive.batteryProjection.remaining(drive.now())==0)return;
+            if(!attached || drive.batteryProjection.remaining(drive.now())==0)return;
             showMeasurements(drive.now());
             card.postDelayed(this,180);
         }
@@ -274,11 +274,11 @@ final class RangeCard {
         long now=drive.now();
         current=summary;
         card.removeCallbacks(refreshLevel);
-        boolean projecting=!drive.paused && drive.batteryProjection.remaining(now)>0;
+        boolean projecting=drive.batteryProjection.remaining(now)>0;
         boolean receiving=projecting && summary.charging && drive.chargeDetection.confirmed(now);
         boolean stale=drive.gotReading && now-drive.lastReading>=BatteryProjection.LEVEL_MS;
         org.json.JSONObject stats=state.optJSONObject("chargeStats");
-        chargeSession=summary.charging && !drive.paused && !stale && stats!=null &&
+        chargeSession=summary.charging && !stale && stats!=null &&
             (receiving || stats.optDouble("lastKw",0)>0)?stats.optLong("session"):0;
         showLevel=(projecting || chargeSession>0) && title.contains("%");
         batteryField=null;showRate=receiving;
@@ -291,7 +291,7 @@ final class RangeCard {
             liveBadge.setVisibility(View.VISIBLE);
         }else{
             blink.cancel();liveBadge.setAlpha(1f);liveBadge.setVisibility(View.GONE);
-            if(stale && !drive.paused)title+="\nSOC stale";
+            if(stale)title+="\nSOC stale";
         }
         if(!showLevel)textIfChanged(heading,title);
         if(receiving)readings.sample(now,drive.volts*drive.amps/1000,animate);

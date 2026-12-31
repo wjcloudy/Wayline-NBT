@@ -42,10 +42,10 @@ licences = [(p, "licences/toolchain/" + p.relative_to(tool).as_posix())
 if not licences:
     raise RuntimeError("Missing toolchain licences")
 assets = [Path("assets") / s for s in ("Runtime-NOTICE.txt", "Lato.txt", "MPL-2.0.txt", "NBTFoundry-NOTICE.txt", "i3-NOTICE.txt",
-                                       "Tabler-LICENSE.txt", "Readings-NOTICE.txt", "Map-NOTICE.txt", "Wayline-NOTICE.txt")]
+                                       "Tabler-LICENSE.txt", "Readings-NOTICE.txt", "Map-NOTICE.txt", "Height-NOTICE.txt", "Wayline-NOTICE.txt")]
 guides, references, headers, projection, auto = reference_files()
 terms = [Path(n) for n in ("LICENSE.md", "NOTICE.md", "release/ICON-LICENSE.md", "release/icon.svg", "release/icon.png")]
-common = (local(terms + [record] + guides + auto + references + headers) + projection
+common = (local(terms + [Path("android-auto/NETWORKS.md"), record] + guides + auto + references + headers) + projection
           + [(p, "licences/" + p.name) for p in assets] + licences)
 for label, package in packages.items():
     bundle(f"Wayline-EVO-{version}{label}.zip",
@@ -63,14 +63,17 @@ if len(alternate) != 3 or not all(re.fullmatch("[a-z0-9-]+", n) for n in labels)
 screens = [index] + [index.with_name(n + ".png") for n in labels + alternate]
 bundle(f"Wayline-{version}-Screens.zip", [(p, p.name) for p in screens]
        + [(p, p.relative_to(index.parent).as_posix()) for p in auto]
-       + local([Path("docs/Maps.md")]) + [(p, "licences/" + p.name) for p in assets])
+       + local([Path("docs/Maps.md"), Path("docs/Efficiency.md"), Path("docs/Drive.md"), Path("android-auto/NETWORKS.md")]) + [(p, "licences/" + p.name) for p in assets])
 
 files = [Path(s) for s in (
     "Makefile", ".gitattributes", ".gitignore", "README.md", "Launch Wayline.cmd", "run.sh",
     "build/wayline", "build/resources/wayline.bin", "build/m40.wlmap", "release/icon.png", "release/icon.svg", "release/ICON-LICENSE.md", "LICENSE.md", "NOTICE.md",
-    "docs/Community.md", "docs/Settings.md", ".github/workflows/build.yml",
+    "docs/Community.md", "docs/Settings.md", ".github/workflows/build.yml", ".github/workflows/chargers.yml",
+    "build/resources/ccs-uk.wlc", "build/resources/ccs-us.wlc", "build/resources/ccs-fr.wlc",
+    *("android-auto/app/src/main/assets/" + name for name in
+      ("ccs.jsonl", "us.jsonl", "fr.jsonl", "charger-editions.json", "irve-ports.json")),
     "android-auto/app/src/main/res/drawable-nodpi/i3_studio.png", "android-auto/app/src/main/assets/wayline-night.png", "android-auto/README.md", "android-auto/NETWORKS.md", "release/drive.png", "release/cabin.png",
-    f"release/notes/{version}.md", "maps/README.md", "maps/catalogue.txt", "docs/CockpitPlan.md",
+    f"release/notes/{version}.md", "maps/README.md", "maps/catalogue.txt", "maps/catalogue-v2.txt", "docs/CockpitPlan.md",
     "assets/i3.wl3", "assets/i3s.wl3", "build/resources/i3.wl3", "build/resources/i3s.wl3",
     "assets/english.wlvoice", "assets/instruments.wli", "assets/type.wli", "build/resources/english.wlvoice",
     "build/resources/Runtime-NOTICE.txt", "build/resources/Map-NOTICE.txt", "build/resources/Wayline-NOTICE.txt", "build/resources/MPL-2.0.txt",
@@ -83,7 +86,7 @@ files = [Path(s) for s in (
     "assets/i3-front.png", "assets/i3-nav.png", "assets/i3-side.png", "assets/i3-top.png",
     "assets/i3-markers.zip", "assets/i3s-markers.zip",
     "assets/replay/gb.wlx", "assets/replay/uk.wlc", "assets/replay/uk.wlv",
-    "assets/replay/route0.wlr", "assets/replay/updates.wlf", "tests/data/london-oxford.json", "tests/data/legacy-meter.txt",
+    "assets/replay/route0.wlr", "assets/replay/updates.wlf", "tests/data/london-oxford.json",
 )] + [guide, instructions, key, record] + guides + assets + screens + auto + headers
 for pattern in ("src/*.cpp", "src/*.hpp", "src/ui/*.inc", "tests/*.py", "tests/*.cpp",
                 "tests/*.java", "tests/*.cjs", "tests/*.sh", "tools/*.html", "tools/*.py",

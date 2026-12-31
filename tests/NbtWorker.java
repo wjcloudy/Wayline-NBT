@@ -33,14 +33,14 @@ public final class NbtWorker {
         try{NbtStorage.send(manager,256,zip,roads);throw new AssertionError("cap accepted");}
         catch(NbtStorage.Limit expected){check(p.storage().maps()==0);}
         NbtStorage sent=NbtStorage.send(manager,1536,zip,roads);
-        check(sent.count==(roads==null?8:9)&&sent.used<sent.quota);
-        check(sent.maps()==sent.bytes("uk.wlg")+sent.bytes("uk.wlc")+sent.bytes("uk.wlv")+sent.bytes("gb.wlx"));
+        check(sent.count==5+zip.files.size()+(roads==null?0:1)&&sent.used<sent.quota);
+        check(sent.maps()==sent.bytes("uk.wlg")+sent.bytes("uk.wlc")+sent.bytes("uk.wlv")+sent.bytes("gb.wlx")+sent.bytes("uk.wlh"));
         System.out.println("PASS Manager cap, preflight refusal, all files accounted for · "+sent.summary());
         if(roads!=null){
             check(sent.bytes("uk.wlg")==roads.find("uk.wlg").size);
             System.out.println("PASS signed UK routing upload, "+sent.bytes("uk.wlg")+" bytes");
         }
         try{p.put("other.bin",new byte[32]);throw new AssertionError();}catch(IllegalArgumentException expected){}
-        System.out.println("PASS unpaired refusal, code match, paired file list and eight signed uploads including the UK map and GB postcodes");
+        System.out.println("PASS unpaired refusal, code match, paired file list and signed uploads including the UK map and GB postcodes");
     }
 }

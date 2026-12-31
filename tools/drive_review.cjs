@@ -13,7 +13,7 @@ const screens=[
   ['A4','Panorama','Optional instruments with central speed and a wide power trace.']
 ]
 const settings=[
-  ['config-A1','Instruments','In Drive, jog Down to open Settings at Instruments.'],
+  ['config-A1','Instruments','For a preview, open OPTION and select Instruments.'],
   ['config-A4','Save Panorama','Press, turn to A4 and press to save. Press BACK to return to Drive.']
 ]
 const sizes={wide:1440,split:960}
@@ -135,7 +135,7 @@ async function render(){
         figcaption strong,figcaption b{font-size:24px}figcaption span{margin-left:auto}
         footer{border-top:1px solid var(--line);padding-top:18px;font-size:16px}</style>
         <header><h1>Drive</h1><small>BMW i3 &nbsp; · &nbsp; ${size==='wide'?'Full width':'Split screen'} &nbsp; · &nbsp; ${width} × 540</small></header>
-        ${content}<footer><span><b>Down</b> &nbsp; Instruments &nbsp; / &nbsp; Press to edit, turn to compare, press to save.</span><span>Simulated readings</span></footer></html>`
+        ${content}<footer><span><b>Down</b> &nbsp; Switch directly between Road and Panorama. &nbsp; <b>Right</b> &nbsp; Map.</span><span>Simulated readings</span></footer></html>`
       await grid.setContent(doc)
       await grid.evaluate(()=>Promise.all([...document.images].map(i=>i.decode())))
       if(!await grid.evaluate(w=>[...document.images].every(i=>i.clientWidth===w&&i.clientHeight===540),width))throw Error('Sheet scaling')

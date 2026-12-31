@@ -1,83 +1,62 @@
 Wayline for BMW i3   /   31 December 2026
-NBT 0.5.12, sequence 23, bridge 1.26   /   Android 0.85, versionCode 85
+NBT 0.5.13, sequence 24, Bridge 1.26   /   Android 0.86, versionCode 86
 
-Beta software for NBT Manager. Use at your own risk.
-Parked developer test. The checks below used local simulators, the Android
-test framework and a loopback NBT Manager. No real phone installation,
-vehicle test, live traffic key, Play submission or BMW firmware was used.
+Beta software for NBT Manager. Install and test while parked. Use at your
+own risk. These are simulated results with no BMW firmware, phone install,
+real diagnostic session, road test or approval for Android Auto projection.
 
-Current artefacts and SHA-256
-8659abc203b73f8548f038a70c2427acce0c8ed6f25b516b0d23565730cb4d7f  wayline-0.5.12.nbt  57303962 bytes
-cbe9b623817b85f172e4da61a395f58dd58d8f3eb87c255814b6ab91d37f6a16  Wayline-Auto-0.85.apk  68661922 bytes
-eef888862d7bd0c90ba6e08ed53d0411db440f4b36bd828b0eb2f1206a9a99ee  build/wayline.so
+Current files and SHA-256
+dd40250392d54e9d5f3124c22d61c4896e62cd0dffe9c2d402acbb9b4aef334d  wayline-0.5.13.nbt  57608794 bytes
+a6fa45e2776ebef7359a642dc372f262c12ad30a4dee6a1fc979a69e6c6af112  Wayline-Auto-0.86.apk  69201301 bytes
+9f7fc3b7604bde16ded7db1374162666b06f6607f897034847990cb878b405bd  build/wayline.so
 3a716bf54f7f16bfcf7095ecf98b533b11b22c3dbee09845c753f55c4abbf318  APK signing certificate
-17795089ba34ea035b972003df94429451ba5f723e21a80b8551afdf1e4dacb0  Wayline-UK-20261227-r1.zip
-a1d73a8da1ea0186ea357f33c97a8be89c813b64030d3bd002bbeccd54cd6011  Wayline-UK-20261227.zip
+89639c41120d62e0e0d8032ea7447d2df67fd09f45881ea8c6832623762a1de1  Wayline-UK-20261227-r2.zip
 dec49e610219c9d86adc53b4d74702aa079ecf3057e51a03bf67895e4fa21dea  uk.wlg
 
-Build and guide
-- Passed tools/ci/local.ps1 with Ubuntu in WSL, Android SDK 35, JDK 21,
-  Gradle 8.9, full UK and regional map inputs and local Chromium (Edge).
-  The ARM module checksum matched the signed build after recompiling.
-- Passed the throwaway signing and verification check and the 64 MiB
-  installer size check. Published NBT installer 54.65 MiB, compared
-  with 63.28 MiB in 0.5.9. Installed asset archive 86,200,320 bytes.
-- Manager 0.57.4 accepted the package. Missing controller access and
-  Manager 0.43.0 with bridge 1.23 were refused. Read-only access only.
-- The desktop gallery and Android tests exported 30 checked screenshots.
-  Composed both 2560-wide panels and verified repeat guide generation.
-  Built the six-page setup PDF and checked the page layout.
-- 112 Android tests passed. No skipped tests, failures or errors. Lint
-  reported four NestedWeights layout warnings in the three Android widget
-  layouts and no errors. APK signature and zip alignment verified.
-  The APK uses the same local debug certificate as the 0.84 phone build.
+Build and checks
+- Built the ARMv7 module against NBTFoundry SDK cc79fbdf. Verified ABI,
+  signed package and public key with the Manager tools. Tested under the
+  SDK Linux runner with QEMU ARM and the desktop viewer.
+- Ran the native, Android and guide checks in tools/ci/local.ps1 under
+  Windows and Ubuntu in WSL. Repeated the Android and guide stages after
+  correcting the QR screenshot width. Exercised the controller on both display widths, updated the illustrated guide and
+  checked the disposable packaging key separately from the release key.
+- Android SDK 35, Gradle 8.9 and JDK 21. All 117 tests passed with five
+  regional packs, including the full-size UK files. Lint reported no errors and four
+  nested layout weight warnings. Passed
+  APK signature, zip alignment, phone and Android Auto layout checks.
+  The live companion has the same development certificate as 0.85.
 
-Phone and head unit
-- Exercised the phone planner, car link, new-trip navigation preference,
-  cancellation, typed address fallback, multiple matches, nine settings
-  views and stale readings at 320 x 620, 360 x 740, 412 x 920 and 820 x 395.
-- Used simulated charge and tyre packets to check live values and chart
-  output. Checked route requests, explicit acceptance, expired data and
-  revocation in both foreground and service modes.
-- Advanced simulated time to 26 hours on the native and Android readers.
-  Verified that a file transfer can pause polling, hide stale readings and
-  leave the background link able to reconnect after the upload.
-- Rebuilt CCS indexes from Overpass and the national IRVE database. An
-  optional local schema replay matched 155 UK and 268 French Supercharger
-  sites, including 175 IRVE ID groups. This is a test snapshot, not a count
-  of available chargers. Operator snapshots stay out of the public build.
-- Paired the Android protocol with a real Manager test worker on loopback.
-  The unpaired request was refused. Verified eight signed uploads including
-  the UK map, GB postcodes and 905,141,716-byte road file, as well as the
-  storage checks. The phone reader also passed expiry, revocation and
-  shutdown tests. Hardware Keystore and vehicle Wi-Fi still need testing.
-- Checked Android route encoding with 1,200 points and 9 lane junctions,
-  300 energy comparisons, malformed archives and regional packs.
+Car data and controls
+- Verified handling of a missed sample, transient busy replies, stale
+  values, disconnection and recovery. Separate tests cover standstill,
+  displayed versus road speed, and a missing temperature feed.
+- The simulator sustained about 3.8 paired power updates per second with
+  10 ms replies. Fallback with separate requests gave about 2.8 per second.
+  Slower replies reduced both rates. These are simulated timings.
+- The service saved mileage, net energy and a slope-corrected observation
+  with the display closed. A low-power outlier kept the raw mileage and
+  made no change to the fitted estimate. Checked Off, Manager background
+  permission, restart and sharing while moving. No write requests to ECUs.
+- Tested repeated MAP and NAV, Down to switch Road and Panorama, left and
+  BACK, both map renderers, interrupted feeds and turn-by-turn guidance.
 
-Native simulator and ARM runner
-- Passed core, UI, route link, transfer and full-data tests including both
-  1440 and 960 widths, Left and BACK, menu, spoken-turn preferences, map
-  zoom, lane diagrams, Ice and Ember, controller rings, interrupted readings,
-  restore and the separate Drive instrument views. Tests use synthetic data.
-- Checked the ARM module under emulation with a desktop viewer, 18
-  read-only identifiers, manual fault reads, automatic local startup,
-  persisted Off and invalid preference handling. No diagnostic writes.
-- Simulated 8 hours, 384 miles, 96 kWh, 481 checkpoints and time rollover.
-  Learning continued with the window closed. Phone sharing stayed separate.
-- Simulated normal and faster power updates at 0.5 and 1 Hz. Live achieved
-  4 Hz with one request per pair and 3 Hz with separate reads in the
-  low-latency fixture. For 10, 40 and 85 ms replies, paired reads reached
-  3.83, 3.32 and 2.72 Hz. Separate reads reached 2.83, 2.37 and 1.83 Hz.
-  These measurements cannot predict timing on a real gateway.
+Terrain and maps
+- UK example on the public A537 in both directions. The route sampled 78
+  terrain intervals over 7.2 miles. The uphill estimate rose from 1.73 to
+  3.49 kWh. The reverse estimate fell from 1.72 to 0.29 kWh. The example
+  uses modelled energy. The car's actual consumption will vary.
+- Checked sign reversal, standstill, missing or damaged map data, stale
+  GPS and source changes. No double-counting of a phone energy profile.
+- The Android transfer test used a 64 MiB heap and a loopback Manager
+  worker. Checked the UK ZIP, GB postcodes, height data and routing file
+  by SHA-256, including the 1.5 GiB limit and failed quota checks.
+- Checked local CCS directories in London, New York and Paris. Rejected
+  damaged, older and wrong-region replacements while keeping valid data.
 
-Routing limits
-- UK dated 27 December 2026. 7,962 of 8,013 charging sites and 987 of
-  992 CCS sites had an eligible road within 120 metres. Of 992 test
-  pairs, 852 returned a route, 134 had no path, one start and five
-  destinations were too far from a road. Check entrances independently.
-- Luxembourg 8,817 m route with 14 turns and two right-traffic roundabouts
-  passed before and after resume. One region can be active on each device.
-- Offline files provide no current traffic or guaranteed charger availability.
-  The loopback test does not establish vehicle storage capacity, Wi-Fi
-  stability, battery scaling, projection support or sound mixing in the car.
-  Use approved navigation and vehicle instruments. See docs/ParkedTest.md.
+Still to check in a parked car
+- Camera scan, Wi-Fi join, six-digit approval and reconnection to Manager.
+- Controller events, audio focus and volume, car-dependent data support,
+  Manager permissions and background scheduling on real NBT EVO hardware.
+- Indicated speed, terrain and accuracy of energy forecasts require an
+  independent passenger or recorded comparisons on real journeys.

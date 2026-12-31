@@ -1,4 +1,5 @@
 #include "background.hpp"
+#include "height.hpp"
 #include "nbt/app/car_data.hpp"
 #include "nbt/app/clock.hpp"
 #include <poll.h>
@@ -71,10 +72,10 @@ void readTrace(const char* dir,const Reply& r,Sessions& log){
 }
 bool valid(const Reply& r){
     if(!r.powerHealth.valid(r.when)||r.nPower>8||!pointsOK(r.powerTail,r.nPower,r.when,true))return false;
-    if(!r.learning.valid()||r.automatic>1||r.consentError>1||(r.phoneMode==2&&r.automatic))return false;
+    if(!r.learning.valid()||r.automatic>1||r.consentError>1)return false;
     if(!r.peaks.power.valid(r.when)||!r.peaks.regen.valid(r.when))return false;
     if(!r.track.valid()||!r.codes.valid()||r.codes.at>r.when)return false;
-    if(r.sharing>1||r.phoneMode>2||(r.phoneMode==2&&(r.enabled||r.sharing))||!r.moving.valid()||!r.instance||r.nTail>8||r.status>8||!std::isfinite(r.kwh)||r.kwh<0||r.kwh>5000||
+    if(r.sharing>1||r.companionReady>1||!r.moving.valid()||!r.instance||r.nTail>8||r.status>8||!std::isfinite(r.kwh)||r.kwh<0||r.kwh>5000||
        r.lastPositive>r.when||r.start>r.when||r.event[24]||!pointsOK(r.tail,r.nTail,r.when))return false;
     for(const auto& row:r.climate)for(auto& b:row){
         if(!std::isfinite(b.kwh)||!std::isfinite(b.miles)||b.miles<0||b.miles>1e7||
@@ -159,21 +160,22 @@ bool Learning::checkpoint(const char* dir,Climate& p){
     count=0;++revision;
     return true;
 }
-void Learning::record(const char* dir,Climate& p,uint64_t now,const Sample& s,uint64_t last,double kph,double air){
+void Learning::record(const char* dir,Climate& p,uint64_t now,const Sample& s,uint64_t last,double kph,double air,double elevation,bool mapped){
     // Breaking either end of the sample pair must not earn distance on
     // resumption, including when the power timestamp hasn't advanced yet.
     if(!enabled||!s.powerAt||FineGrid::band(kph/1.609344)<0||FineGrid::temp(air)<0||
        !std::isfinite(s.pack.kw())||now<s.powerAt||now-s.powerAt>=5500)p.resetStep();
     else if(s.powerAt!=last){
-        int cell=p.step(s.powerAt,kph,s.pack.kw(),air,s.tempAt?s.pack.temp:NAN,s.auxAt?s.aux:NAN);
-        if(cell>=0){
-            unsigned i=unsigned(cell)/FineGrid::Speeds,j=unsigned(cell)%FineGrid::Speeds;
+        int cell=p.step(s.powerAt,kph,s.pack.kw(),air,s.tempAt?s.pack.temp:NAN,s.auxAt?s.aux:NAN,elevation,mapped);
+        if(cell>=0)for(unsigned i=0;i<FineGrid::Temps;i++)for(unsigned j=0;j<FineGrid::Speeds;j++){
+            if(!p.updated[i][j])continue;
+            p.updated[i][j]=false;
             unsigned k=0;
             while(k<count&&(changes[k].row!=i||changes[k].column!=j))++k;
             if(k<MaxChanges){
                 if(k==count)++count;
                 Change& c=changes[k];
-                c.row=i;c.column=j;c.bin=p.fine.bins[i][j];
+                c.row=i;c.column=j;c.bin=p.fine.bins[i][j];c.fit=p.fit[i][j];
                 memcpy(c.paired,p.fine.paired[i][j],sizeof c.paired);
             }
         }
@@ -189,7 +191,7 @@ bool Learning::valid()const{
     for(unsigned k=0;k<count;k++){
         const Change& c=changes[k];
         if(c.row>=FineGrid::Temps||c.column>=FineGrid::Speeds||
-           !FineGrid::validSample(c.bin,c.paired))return false;
+           !FineGrid::validSample(c.bin,c.paired)||!c.fit.valid(c.bin.miles))return false;
     }
     return true;
 }
@@ -197,6 +199,7 @@ void Learning::apply(Climate& p)const{
     for(unsigned k=0;k<count;k++){
         const Change& c=changes[k];
         p.fine.bins[c.row][c.column]=c.bin;
+        p.fit[c.row][c.column]=c.fit;
         memcpy(p.fine.paired[c.row][c.column],c.paired,sizeof c.paired);
     }
 }
@@ -273,8 +276,7 @@ void Client::tick(uint64_t now,RouteBook& book,Sample& s,Sessions& log,Climate& 
     }
     if(!awaiting&&now>=nextPing){nextPing=now+1500;send(alive?Present:Connect);}
     if(alive&&state.event[0])book.event(state.event,book.utc,now);
-    s=alive&&(state.enabled||state.phoneMode==2)?visible(state.sample,now):Sample();
-    if(state.phoneMode==2&&!s.powerAt)s=Sample();
+    s=alive&&state.enabled?visible(state.sample,now):Sample();
 }
 int serve(Lifecycle& life){
     const char* dir=life.data_dir();
@@ -285,6 +287,9 @@ int serve(Lifecycle& life){
     Car car;
     car.inputs.enabled=true;
     static Climate profile;
+    static atlas::Heights heights;
+    atlas::Signature vector;
+    uint64_t nextHeight=0;
     // One diagnostic reader at a time, even across viewer changes.
     static Sessions log;
     Reply reply{};
@@ -301,7 +306,6 @@ int serve(Lifecycle& life){
     if(profile.load(dir))reply.learning.revision=1;
     Companion phone;
     Board board;
-    BatteryRelay relay;
     if(phone.init())board.show(phone,Request());
     if(!life.send_ready())return 1;
     uint64_t seen=0,nextPublish=0,nextCDS=0;
@@ -336,7 +340,7 @@ int serve(Lifecycle& life){
                 // Revalidate the slow or consented actions at the point of use.
                 // A speed change can arrive between a foreground press and this poll.
                 auto atRest=[&](){
-                    if(car.connected)car.poll(cds,now,true,board.share.active(now));
+                    if(car.connected)car.poll(cds,now,true,board.share.active(now),0);
                     return car.speed(now)==0;
                 };
                 if(connect){
@@ -344,15 +348,11 @@ int serve(Lifecycle& life){
                     if(board.pending.id)board.show(phone,Request());
                     ++reply.history;
                     if(!writeTrace(dir,reply,log))reply.profileError=1;
-                }else if(c.action==AllowShare&&phone.available()&&!relay.active(now)&&atRest()){
+                }else if(c.action==AllowShare&&phone.available()){
                     board.share.allow(now);nextCDS=0;
                 }else if(c.action==StopShare){
                     board.revoke(phone);
-                }else if(c.action==AllowRelay&&phone.available()&&!reply.automatic&&!monitor.active()&&!board.share.active(now)&&atRest()){
-                    relay.allow(now,utcNow());nextCDS=0;
-                }else if(c.action==StopRelay&&relay.active(now)){
-                    relay.stop();log.peaks.clear();
-                }else if((c.action==Enable||c.action==LearnOnStart)&&reply.available&&car.connected&&!relay.active(now)){
+                }else if((c.action==Enable||c.action==LearnOnStart)&&reply.available&&car.connected){
                     // Saving the preference is independent of starting a read.
                     // Only the fresh speed poll below may start the monitor.
                     reply.consentError=!saveLocalReads(dir,true);
@@ -374,7 +374,7 @@ int serve(Lifecycle& life){
                 }else if(c.action==ReadCodes&&c.codeTicket&&c.unitIndex<unitCount&&now>=c.when&&now-c.when<2000){
                     unsigned index=c.unitIndex;
                     const bool parked=atRest();
-                    if(parked&&monitor.active()&&!relay.active(now)&&monitor.readFaults(
+                    if(parked&&monitor.active()&&monitor.readFaults(
                        c.codeTicket,int(index),car.fields[Car::Speed].at+4000)){
                         reading=c.codeTicket;
                     }else{
@@ -401,10 +401,6 @@ int serve(Lifecycle& life){
                 if(!strcmp(event.id,"desk")&&board.receipt.parse(event.value,utcNow())){
                     reply.receipt=board.receipt;pending=true;continue;
                 }
-                if(!strcmp(event.id,"battery")){
-                    if(relay.accept(event.value,now,utcNow()))pending=true;
-                    continue;
-                }
                 size_t n=strlen(event.value);
                 if(strcmp(event.id,"progress")||(n!=22&&n!=24))continue;
                 // Only the foreground route reader may interpret a progress event.
@@ -421,24 +417,31 @@ int serve(Lifecycle& life){
         if(collecting&&!collect){
             if(monitor.active())monitor.pause();
             if(board.share.began)board.revoke(phone);
-            if(relay.began)relay.stop();
             log.pause();log.peaks.clear();reply.moving.pause();profile.resetStep();
             reply.learning.checkpoint(dir,profile);
             reading=0;lastRoadSignal=retryStart=nextCDS=0;
             car.polled=car.heartbeat=0;
         }
         collecting=collect;
-        if(reply.phoneMode==2&&!relay.active(now)){
-            relay.stop();log.pause();log.peaks.clear();reply.moving.pause();profile.resetStep();
-            reply.learning.checkpoint(dir,profile);pending=true;
-        }
-        bool fromPhone=relay.active(now);
-        reply.phoneMode=fromPhone?2:phone.available()?1:0;
+        reply.companionReady=phone.available();
         bool exporting=board.share.active(now);
-        if(collect&&(reply.automatic||monitor.active()||fromPhone||exporting)&&car.connected&&now>=nextCDS){
-            car.poll(cds,now,true,exporting);nextCDS=now+(now<fastUntil?100:450);
+        if(collect&&(reply.automatic||monitor.active()||exporting)&&car.connected&&now>=nextCDS){
+            unsigned feeds=0;
+            if(reply.learning.enabled&&monitor.active()){
+                feeds=ReadingPlan::Altitude;
+                if(now>=nextHeight){
+                    const char* files=life.files_dir();
+                    bool changed=vector.changed(files,"uk.wlv");
+                    const auto* r=atlas::identify(vector.header,'V');
+                    if(heights.refresh(files,changed,r,r?le32(vector.header+8):0))
+                        profile.resetStep();
+                    nextHeight=now+15000;
+                }
+                if(heights.open())feeds|=ReadingPlan::MapHeight;
+            }
+            car.poll(cds,now,true,exporting,feeds);nextCDS=now+(now<fastUntil?100:450);
             if(std::isfinite(car.speed(now)))lastRoadSignal=now;
-            if(reply.automatic&&now>=retryStart&&!monitor.active()&&!fromPhone&&car.heartbeat==now){
+            if(reply.automatic&&now>=retryStart&&!monitor.active()&&car.heartbeat==now){
                 reply.failed=!monitor.start();retryStart=reply.failed?now+5000:0;pending=true;
             }
             if(reply.automatic&&monitor.active()&&lastRoadSignal&&now-lastRoadSignal>15000){
@@ -457,14 +460,14 @@ int serve(Lifecycle& life){
         }
         int status=0;
         monitor.backgroundReads(reply.learning.enabled,log.firstPositive||log.charging(now),exporting,car.speedWindow(now));
-        Sample sample=fromPhone?relay.sample(now):monitor.snapshot(now,&status,&reply.powerHealth);
-        now=monotonic_ms();
-        if(fromPhone&&board.share.began)board.revoke(phone);
-        if(!fromPhone)board.refresh(phone,now,utcNow(),car,sample);
+        Sample sample=monitor.snapshot(now,&status,&reply.powerHealth);
+        board.refresh(phone,now,utcNow(),car,sample);
         if(reply.sharing!=unsigned(board.share.active(now)))pending=true;
         reply.sharing=board.share.active(now);
-        if(monitor.active()||fromPhone){
-            reply.learning.record(dir,profile,now,sample,log.last,car.speed(now),car.outside(now));
+        if(monitor.active()){
+            double h=reply.learning.enabled?heights.atCar(car,now):NAN;
+            reply.learning.record(dir,profile,now,sample,log.last,car.speed(now),car.outside(now),
+                                  std::isfinite(h)?h:car.altitude.fresh(now),std::isfinite(h));
             reply.moving.step(sample.powerAt,car.speed(now),sample.pack.kw());
             log.step(sample,car.speed(now),now);
 

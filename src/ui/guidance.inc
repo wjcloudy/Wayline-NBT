@@ -268,8 +268,8 @@ void chargers(const State& t){
     int start=std::max(0,std::min(n-4,t.site-1));
     if(!n){
         glass(53,205,735,178);
-        text(87,270,7,white,!t.sites.count?"Charger pack needed":located?"No sites found":"Choose a location");
-        text(87,329,2,dim,!t.sites.count?"Import uk.wlc in Wayline Files.":t.canPick()?"Press to search near a GB postcode.":"Use a fresh GPS fix or choose a place.");
+        text(87,270,7,white,!t.chargerCount()?"Charger pack needed":located?"No sites found":"Choose a location");
+        text(87,329,2,dim,!t.chargerCount()?"Import uk.wlc in Wayline Files.":t.canPick()?"Press to search near a GB postcode.":"Use a fresh GPS fix or choose a place.");
     }
     if(n)focusBand(49,161+motion.dy(76),741,67);
     for(int i=start;i<n&&i<start+4;i++){
@@ -290,16 +290,20 @@ void chargers(const State& t){
         }else value(-769,y+43,3,accent,distance,1," mi");
     }
     if(n)cue(55,479,Control::Turn,"Browse");
-    if(n||t.sites.count||t.phoneSite(0))cue(n?220:55,479,Control::Down,t.chargerAction());
+    if(n||t.chargerCount()||t.phoneSite(0))cue(n?220:55,479,Control::Down,t.chargerAction());
     if(n&&t.canPick())cue(558,479,Control::Right,t.byPin?"Change postcode":"Postcode");
-    text(56,518,0,dim,local?"~ OpenStreetMap contributors":
-         t.book.ready(t.now)?"Along-route distance":"Distance from route start");
+    if(local&&n){
+        const auto& entry=t.near[t.site%12];
+        bool irve=entry.directory&&entry.source&&!strcmp(entry.source->code,"FR");
+        text(56,518,0,dim,"%s   /   %02u.%02u.%04u",irve?"IRVE - Licence Ouverte 2.0":"~ OpenStreetMap contributors",
+             entry.edition%100,entry.edition/100%100,entry.edition/10000);
+    }else if(!local)text(56,518,0,dim,t.book.ready(t.now)?"Along-route distance":"Distance from route start");
     if(n)cue(477,518,Control::Press,t.stationAction());
-    else cue(478,518,Control::Press,!t.sites.count?"Map files":t.canPick()?"Search postcode":"Places");
+    else cue(478,518,Control::Press,!t.chargerCount()?"Map files":t.canPick()?"Search postcode":"Places");
     if(!n){
         title(Plug,"Offline database");
-        text(910,260,14,white,"%u",t.sites.count);
-        rowLabel(Mark::Station,312,3,dim,"Offline charger locations");
+        text(910,260,14,white,"%u",t.chargerCount());
+        rowLabel(Mark::Station,312,3,dim,"Offline charger records");
         rowLabel(Mark::Wireless,402,2,dim,"No live availability offline.");
         return;
     }
@@ -323,7 +327,9 @@ void chargers(const State& t){
     stat(305,Mark::Power,"Site rating",kw?double(kw):NAN,0," kW");
     if(local){
         const unsigned flags=place.flags;
-        statusLine(359,Mark::Plug,"Connector",(flags&3)==3?"CCS / Type 2":flags&1?"CCS":flags&2?"Type 2":"Unknown");
+        const auto* area=t.near[t.site%12].source;
+        bool usa=area&&!strcmp(area->code,"US");
+        statusLine(359,Mark::Plug,"Connector",(flags&3)==3?"CCS / Type 2":flags&1?(usa?"CCS1":"CCS2"):flags&2?"Type 2":"Unknown");
         statusLine(413,Mark::Wireless,"Availability","No live data",dim);
     }else{
         if(stop->known(t.book.utc)){

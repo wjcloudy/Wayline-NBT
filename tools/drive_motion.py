@@ -150,15 +150,8 @@ def record(d, sim, output):
             if name == 'M1':
                 d.push(2048)
             if name == 'A4':
-                d.push(1024)
-                time.sleep(.7)
+                # Down switches from Map directly to the other instrument layout.
                 d.push(512)
-                time.sleep(.7)
-                d.push()
-                d.turn(1)
-                time.sleep(.85)
-                d.push()
-                d.push(4)
             time.sleep(seconds)
             assert not sim.errors, sim.errors
             d.shot('drive-live-' + name, 15, 0)
@@ -190,6 +183,9 @@ def main():
             track = [struct.unpack_from('<iiI', r, 43+r[42]+i*12) for i in range(count)]
             sim = Simulator(root, bus, track)
             (root / 'uk.wlv').symlink_to((replay / 'uk.wlv').resolve())
+            heights = Path('build/pack/uk.wlh')
+            if heights.is_file():
+                (root / 'uk.wlh').symlink_to(heights.resolve())
             with run(root, demo=False, diag=channel, files=root) as d:
                 threads = [threading.Thread(target=f, daemon=True) for f in [sim.reply, sim.data]]
                 for task in threads:

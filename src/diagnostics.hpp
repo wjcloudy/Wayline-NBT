@@ -3,6 +3,7 @@
 #include "reading_plan.hpp"
 #include "wire.hpp"
 #include "nbt/app/diag.hpp"
+#include "nbt/app/clock.hpp"
 #include "faults.hpp"
 #include <pthread.h>
 
@@ -114,6 +115,9 @@ struct BusReadings:ReadingPlan {
     uint64_t stamp[Count]={};
     Sample data;
     double volts=NAN;
+    static bool waiting(const uint8_t* b,size_t n){
+        return b&&n==3&&b[0]==0x7f&&b[1]==0x22&&(b[2]==0x21||b[2]==0x22||b[2]==0x78);
+    }
     bool acceptPair(const uint8_t* b,size_t n,uint64_t at){
         // One UDS ReadDataByIdentifier response, both identifiers in the
         // requested order. Commit only after both values pass the same
@@ -128,6 +132,12 @@ struct BusReadings:ReadingPlan {
     }
     bool accept(int i,const uint8_t* b,size_t n,uint64_t at){
         if(i<0||i>=Count)return false;
+        // Pending, busy and conditions-not-met carry no new measurement.
+        // Never refresh its age, nor reuse a half-completed power pair.
+        if(waiting(b,n)){
+            if(i==Voltage||i==Current)stamp[Voltage]=0;
+            return false;
+        }
         stamp[i]=0;
         if(!b || n<3 || b[0]!=0x62 || Pack::word(b+1)!=did(i))return false;
         const uint8_t* d=b+3;
@@ -309,8 +319,11 @@ public:
     FaultResult faultSnapshot(){
         pthread_mutex_lock(&lock_);FaultResult r=lastScan_;pthread_mutex_unlock(&lock_);return r;
     }
-    Sample snapshot(uint64_t now,int* status,PowerHealth* health=nullptr){
+    Sample snapshot(uint64_t& now,int* status,PowerHealth* health=nullptr){
         pthread_mutex_lock(&lock_);
+        // A reply can land during an earlier CDS read. Take the frame
+        // timestamp under the same lock as the snapshot, including its age.
+        if(enabled_)now=nbt::app::monotonic_ms();
         Sample s=enabled_?readings_.view(now):Sample();
         if(health)*health=health_;
         *status=!s.powerAt&&powerStatus_!=Bus::kOk?powerStatus_:status_;

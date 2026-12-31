@@ -153,7 +153,7 @@ public class Main extends Activity {
             SharedPreferences cache=getSharedPreferences("tesla-access",MODE_PRIVATE);
             TeslaAccess access=TeslaAccess.cached(cache);
             OperatorDirectory operators=new OperatorDirectory(getSharedPreferences("operators",MODE_PRIVATE));
-            for(String file:new String[]{"ccs","fr","tesla"}){
+            for(String file:new String[]{"ccs","fr","us","tesla"}){
                 if(isDestroyed())return;
                 ChargerDirectory.read(file.equals("tesla")?access.rows():operators.merge(file,getAssets().open(file+".jsonl")),brands,file.equals("tesla")?access:null,rows->emit("mapSites",rows));
             }
@@ -462,7 +462,6 @@ public class Main extends Activity {
                 else startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));
             }catch(RuntimeException e){emit("scanError","Open settings on your phone.");}
         });}
-        @JavascriptInterface public boolean obdPaused(){return false;}
         @JavascriptInterface public void projectedProfile(String prefs){AutoProfile.save(Main.this,prefs);}
         @JavascriptInterface public String huStatus(){return HeadUnitFeed.status(Main.this);}
         @JavascriptInterface public String huDashboard(){

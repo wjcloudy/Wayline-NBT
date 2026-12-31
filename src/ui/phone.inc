@@ -168,10 +168,10 @@ void destinationDetail(const State& t){
     }else if(t.placeNeedsLink()){
         rowLabel(Mark::Phone,405,2,white,t.manager.source==State::Manager::Phone?"Routes need Wayline Auto":"Use the phone or add uk.wlg");
         text(910,448,2,accent,"Press for phone setup");
-        if(c.mode==Controls::Preview&&c.local&&t.sites.count)cue(911,499,Control::Right,"Chargers near here");
+        if(c.mode==Controls::Preview&&c.local&&t.chargerCount())cue(911,499,Control::Right,"Chargers near here");
         else text(910,499,1,dim,c.mode==Controls::Preview?"BACK to matches":"Tilt right to see the map");
     }else{
-        if(c.mode==Controls::Preview&&c.local&&t.sites.count)cue(911,408,Control::Right,"Chargers near here");
+        if(c.mode==Controls::Preview&&c.local&&t.chargerCount())cue(911,408,Control::Right,"Chargers near here");
         else text(910,408,2,white,c.mode==Controls::Preview?"BACK to matches":"Tilt right to see the map");
         rowLabel(Mark::RouteOn,451,2,accent,t.canRequestRoute(p.p)?"Press to calculate route":
              t.reviewOnly()?"Press to review on your phone":replyText(t.routeRequirement(p.p)));
@@ -270,7 +270,7 @@ void places(State& t){
         rule(365);rowLabel(Mark::Settings,415,2,dim,"Use Settings / Stored routes");
         text(948,455,2,dim,"to follow the latest phone trip.");
     }else if(c.home==Controls::Nearby){
-        rowLabel(Mark::Location,275,5,white,"%u locations",t.sites.count);
+        rowLabel(Mark::Location,275,5,white,"%u records",t.chargerCount());
         rowLabel(Mark::Station,324,2,dim,"Offline charger directory");
         rule(365);rowLabel(Mark::Road,415,2,dim,"Distances are straight line.");
         rowLabel(Mark::Wireless,455,2,dim,"Check availability on the phone.");

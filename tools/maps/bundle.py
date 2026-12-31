@@ -9,7 +9,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 PROFILES = dict(re.findall(r'\{"([A-Z]{2})","([^"]+)",', (ROOT / "src/regions.hpp").read_text()))
-LEGACY = {"V": b"WLUKV001", "C": b"WLPOI001", "R": b"WLRNET01", "X": b"WLPOST01"}
+LEGACY = {"H": b"WLUKH002", "V": b"WLUKV001", "C": b"WLPOI001", "R": b"WLRNET01", "X": b"WLPOST01"}
 
 
 def header(data, part):
@@ -25,7 +25,7 @@ def header(data, part):
     return code, number
 
 
-def credit(code, day, revision, postal=0):
+def credit(code, day, revision, postal=0, heights=False):
     note = f"""Wayline {code} {day} r{revision} · {PROFILES[code]}
 Map, roads and charging locations © OpenStreetMap contributors.
 https://www.openstreetmap.org/copyright
@@ -42,17 +42,19 @@ Contains Royal Mail data © Royal Mail copyright and database right {year}.
 Contains National Statistics data © Crown copyright and database right {year}.
 https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
 """
+    if heights:
+        note += "\n"+(ROOT/"assets/Height-NOTICE.txt").read_text(encoding="utf-8")
     return note
 
 
 def bundle(folder, dest=None, revision=1):
     if not 1 <= revision <= 9999:
         raise ValueError("Invalid revision")
-    files = {"uk.wlc": "C", "gb.wlx": "X", "uk.wlv": "V"}
+    files = {"uk.wlc": "C", "gb.wlx": "X", "uk.wlh": "H", "uk.wlv": "V"}
     info = {}
     for name, part in files.items():
         source = folder / name
-        if part == "X" and not source.exists():
+        if part in ("X","H") and not source.exists():
             continue
         with source.open("rb") as f:
             info[name] = header(f.read(12), part)
@@ -60,6 +62,8 @@ def bundle(folder, dest=None, revision=1):
     postal = info.get("gb.wlx", ("", 0))[1]
     if info["uk.wlc"] != (code, date) or (code != "UK" and postal):
         raise ValueError("Mixed region or extract dates")
+    if "uk.wlh" in info and info["uk.wlh"] != (code, date):
+        raise ValueError("Elevation layer and map disagree")
     if (folder / "uk.wlg").is_file():
         with (folder / "uk.wlg").open("rb") as f:
             if header(f.read(12), "R") != (code, date):
@@ -70,7 +74,7 @@ def bundle(folder, dest=None, revision=1):
     with zipfile.ZipFile(tmp, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=4) as out:
         # Manager allows only known pack members. Use the standard archive
         # comment so copying the ZIP preserves its credits and release version.
-        out.comment = credit(code, date, revision, postal).encode("utf-8")
+        out.comment = credit(code, date, revision, postal, "uk.wlh" in info).encode("utf-8")
         for name, (_, day) in info.items():
             dt = datetime.strptime(str(day), "%Y%m%d")
             z = zipfile.ZipInfo(name, dt.timetuple()[:6])

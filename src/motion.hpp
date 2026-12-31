@@ -130,7 +130,11 @@ struct Motion {
             direction=t.direction<0?-1:1;
         }
         bool tracking=(t.page==Journey||t.driveMap())&&!t.book.active()&&t.course.known();
-        if(tracking)course.target(t.course.radians,now,!haveCourse||changed,410);
+        if(tracking){
+            if(!haveCourse&&!changed)course.target(0,now,true);
+            course.instrument=true;
+            course.target(t.course.radians,now,changed,haveCourse?410:660);
+        }
         haveCourse=tracking;
         if(!t.directory&&!t.controlsVisible&&!t.carView.open&&
            ((t.page==Drive&&!t.tripView)||t.page==Battery||t.page==Charge))plot(t,changed);

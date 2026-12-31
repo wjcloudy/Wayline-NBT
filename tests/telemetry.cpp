@@ -79,6 +79,22 @@ static void thermalTests(){
     assert(FineGrid::band(29.9)==4&&FineGrid::band(30)==5&&FineGrid::band(100)==18);
     assert(FineGrid::band(100.1)<0&&FineGrid::band(4.9)<0&&FineGrid::temp(-6.1)==0);
     assert(FineGrid::temp(-6)==1&&FineGrid::temp(34)==21&&FineGrid::temp(16)==FineGrid::Reference);
+    // A v3 installation has raw 5 mph observations and no learned fit.
+    static uint8_t v3[Climate::V3]={};
+    memcpy(v3,"WLCLIM03",8);memcpy(v3+12,h.bins,sizeof h.bins);
+    memcpy(v3+Climate::V1,h.paired,sizeof h.paired);
+    memcpy(v3+Climate::V2,&h.fine,sizeof h.fine);
+    uint32_t v3sum=crc(v3+12,sizeof v3-12);memcpy(v3+8,&v3sum,4);
+    assert(storeFile(dir,"climate.bin",v3,sizeof v3)&&restored.load(dir));
+    assert(fabs(restored.fine.total()-miles)<1e-5&&restored.validFits());
+    static uint8_t upgraded[Climate::V4];
+    restored.step(2000,45,-11,12,23,.65,40);
+    restored.step(3000,45,-11,12,23,.65,40);
+    assert(restored.dirty&&restored.save(dir));
+    assert(readFile(dir,"climate.bin",upgraded,sizeof upgraded)==sizeof upgraded&&!memcmp(upgraded,"WLCLIM04",8));
+    assert(restored.load(dir)&&restored.validFits()&&restored.fine.total()>miles);
+    v3[sizeof v3-1]^=1;
+    assert(storeFile(dir,"climate.bin",v3,sizeof v3)&&!restored.load(dir));
     // Do not fan coarse legacy miles out across unmeasured fine cells.
     uint8_t v2[Climate::V2]={};
     memcpy(v2,"WLCLIM02",8);
@@ -102,6 +118,69 @@ static void thermalTests(){
     old[18]^=1;assert(storeFile(dir,"climate.bin",old,sizeof old)&&!restored.load(dir));
     assert(restored.total()==miles);
     puts("PASS air/cell matched comparisons, confidence, auxiliary energy, old profiles and corruption");
+}
+static void learningModelTests(){
+    Moving m;
+    assert(!m.showEfficiency()&&std::isnan(m.reading()));
+    m.step(1000,80,5);m.step(2000,80,12);
+    assert(!m.showEfficiency()&&m.reading()<0&&!strcmp(m.unit()," kWh"));
+    for(int j=3;j<=40;++j)m.step(j*1000,80,-15);
+    assert(m.showEfficiency()&&m.reading()>3&&!strcmp(m.unit()," mi/kWh"));
+    Climate p;
+    for(int i=0;i<FineGrid::Temps;i++)for(int j=0;j<FineGrid::Speeds;j++){
+        auto cell=p.estimate(i,j);
+        assert(cell.direct==0&&cell.nearby==0&&cell.efficiency()>1&&cell.efficiency()<8);
+    }
+    assert(p.fine.total()==0&&p.total()==0&&!p.dirty);
+    int i=FineGrid::temp(11),j=FineGrid::band(52);
+    const double start=p.estimate(i,j).efficiency(),near=p.estimate(i+1,j).efficiency();
+    const double far=p.estimate(i+4,j).efficiency();
+    assert(p.estimate(i-7,j).efficiency()<start&&p.estimate(i,j+5).efficiency()<start);
+    const double actual=1.24*RoadModel::prior(52,11);
+    for(unsigned n=0;n<=1800;n++)p.step(1000+1000*n,52*1.609344,-52*actual,11,20,.8,225);
+    assert(p.validFits()&&p.estimate(i,j).direct>.74&&p.estimate(i,j).efficiency()<start*.86);
+    assert(p.fine.bins[i+1][j].miles==0&&p.estimate(i+1,j).efficiency()<near);
+    assert(p.estimate(i+1,j).nearby<=.50&&p.estimate(i+1,j).direct==0);
+    assert(p.estimate(i+4,j).efficiency()==far&&fabs(p.total()-26)<1e-6);
+    const auto earlier=p.fit[i][j];
+    p.step(1802000,52*1.609344,90,11,20,.8,226);
+    p.step(1832000,52*1.609344,-100,11,20,.8,225);
+    assert(p.fit[i][j].miles==earlier.miles&&!p.window.count);
+    p.clear();assert(!p.total()&&!p.fit[i][j].miles&&p.estimate(i,j).efficiency()==start);
+    // Equivalent flat-road draw should be invariant to acceleration and
+    // elevation when the pack sees exactly the corresponding mechanical work.
+    const double aux=.7;
+    for(double dv:{-16.,0.,16.})for(double hill:{-9.,0.,9.}){
+        RoadModel::Window w;
+        const double a=50.-dv/2,b=50.+dv/2,seconds=10.,hours=seconds/3600.;
+        const double road=RoadModel::prior(50,14)*50;
+        const double wheel=(road-aux)*.87+(RoadModel::kinetic(a,b)+RoadModel::hill(hill))/hours;
+        const double pack=aux+(wheel>=0?wheel/.87:wheel*.65);
+        w.add(0,seconds,a,b,14,-pack,-pack,aux,100);
+        double weight;
+        assert(w.ready()&&fabs(w.residual(b,100+hill,weight)-1)<1e-8&&weight>0);
+    }
+    // A sustained climb at an implausibly low draw still earns raw miles.
+    // It must not teach the model to expect that much range on level roads.
+    for(const double draw:{15.12,20.50}){
+        Climate hill;
+        for(unsigned n=0;n<=5;++n)hill.step(1000+n*2000,88,-draw,27,24,.75,26.4+1.14*n,true);
+        const int row=FineGrid::temp(27),col=FineGrid::band(88/1.609344);
+        assert(hill.fine.bins[row][col].miles>.15);
+        const auto& fit=hill.fit[row][col];
+        if(draw<16)assert(!fit.miles);
+        else assert(fit.miles>.14&&fit.ratio()>.74&&fit.ratio()<.80);
+    }
+    RoadModel::Window outlier;
+    outlier.add(0,10,55,55,8,45,45,.6,100);
+    double confidence;
+    outlier.residual(55,900,confidence);assert(confidence==0);
+    assert(Elevation::parse(R"({"GPSExtendedInfo":{"speed":50,"quality":2,"altitude":-21,"heading":54.8}})")==-21);
+    for(auto invalid:{"",R"({"GPSExtendedInfo":{"speed":32768,"quality":443,"altitude":65530,"heading":144}})",
+        R"({"GPSExtendedInfo":{"speed":55,"quality":0,"altitude":95,"heading":144}})",
+        R"({"GPSExtendedInfo":{"speed":55,"quality":2,"altitude":95,"altitude":44}})"})
+        assert(std::isnan(Elevation::parse(invalid)));
+    puts("PASS 418 estimates, residual convergence, unfilled mileage, temperature borrowing, grade, kinetic work, regen, gaps and GPS sentinels");
 }
 static void accelerationTests(){
     const char* first=R"({"acceleration":{"lateral":-1.96,"longitudinal":0.98}})";
@@ -163,7 +242,7 @@ static void bodyTests(){
     puts("PASS body door states, independent timeouts, duplicate odometer, auxiliary load and pedal fields");
 }
 int main(int argc,char** argv){
-    powerHealthTests();peakTests();thermalTests();bodyTests();accelerationTests();
+    powerHealthTests();peakTests();thermalTests();learningModelTests();bodyTests();accelerationTests();
     {
         Car car;Sample sample;
         car.fields[Car::Reported].receive("{\"SOCBatteryHybrid\":44.2}","sensors.SOCBatteryHybrid",0,100,1,7000);
@@ -305,6 +384,18 @@ int main(int argc,char** argv){
     assert(r.accept(R::Voltage,volt,sizeof volt,3500));
     assert(r.accept(R::Current,amp,sizeof amp,3600));
     assert(r.view(3600).pack.kw()>25&&!std::isfinite(r.view(9600).pack.kw()));
+    const uint8_t level[]={0x62,0xdd,0xbc,2,161,3,197,0,80};
+    assert(r.accept(R::Level,level,sizeof level,3700));
+    for(uint8_t why:{0x21,0x22,0x78}){
+        const uint8_t pending[]={0x7f,0x22,why};
+        assert(!r.accept(R::Level,pending,sizeof pending,3800));
+        assert(r.accept(R::Voltage,volt,sizeof volt,3800));
+        assert(!r.accept(R::Current,pending,sizeof pending,3810));
+        assert(!r.stamp[R::Voltage]&&r.view(3811).powerAt==3600);
+        assert(r.view(18699).levelAt==3700&&r.view(18700).levelAt==0);
+        assert(!r.view(9600).powerAt);
+    }
+    puts("PASS transient ECU replies preserve valid charge and paired power until their original expiries");
     assert(!r.accept(R::Current,amp,sizeof amp,3900));
     assert(r.accept(R::Spread,cells,sizeof cells,100));
     assert(r.view(200).pack.delta()==11);
@@ -327,6 +418,24 @@ int main(int argc,char** argv){
              "{\"GPSPosition\":{\"latitude\":1,\"latitude\":5}}","{\"latitude\":50,\"longitude\":0}",
              "{\"GPSPosition\":{\"latitude\":1,\"longitude\":1}} garbage"})
         {f.receive(bad,seq++,9500);assert(!f.valid(9600));}
+    for(bool imperial:{false,true}){
+        Car car;Reading& road=car.fields[Car::Speed];road.value=96;
+        for(unsigned i=1;i<=2;i++){
+            const unsigned now=1000*i;road.at=car.dial.raw.at=now;
+            car.dial.raw.value=imperial?62:100;
+            car.dial.observe(road,now);
+            if(i==1)assert(std::isnan(car.displayMph(now)));
+        }
+        assert(std::round(car.displayMph(2200))==62&&car.speed(2200)==96);
+        for(unsigned i=3;i<=30;i++){road.at=i*1000;car.dial.observe(road,road.at);}
+        assert(std::round(car.displayMph(30000))==62);
+        assert(std::isnan(car.displayMph(31700)));
+        road.value=0;
+        assert(std::isnan(car.displayMph(30100)));
+        road.value=40;
+        assert(std::isnan(car.displayMph(30100)));
+    }
+    puts("PASS indicated mph and km/h require confirmation, remain separate from road speed and expire");
     struct Steady {
         uint64_t seconds=0;
         bool temp=true;

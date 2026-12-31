@@ -15,6 +15,52 @@ struct Summary {
 int main(int argc,char** argv){
     using namespace atlas;
     if(argc!=2 && argc!=3)return 2;
+    if(argc==3&&!strcmp(argv[1],"--directories")){
+        FastChargers sets;
+        sets.assets=argv[2];
+        assert(sets.refresh(nullptr,true)&&!sets.rejected()&&sets.count()>11500);
+        // Public city centres, never a recorded journey.
+        const Geo cities[]={Geo::degrees(-.13,51.51),Geo::degrees(-74,40.72),Geo::degrees(2.35,48.86)};
+        for(unsigned i=0;i<3;i++){
+            Nearby nearest[12]={};
+            assert(sets.append(cities[i],nearest,12,0)==12&&nearest[0].dist<15000);
+            for(int k=0;k<12;k++){
+                assert(nearest[k].source==sets.country[i].region&&nearest[k].directory);
+                assert(nearest[k].place.flags==1&&nearest[k].edition==sets.country[i].date);
+                if(k)assert(nearest[k-1].dist<=nearest[k].dist);
+            }
+        }
+        Nearby far[2]={};
+        assert(!sets.append(Geo::degrees(0,0),far,2,0));
+        // A torn upload, old copy or renamed foreign database must not
+        // displace an installed working country or hide neighbouring sites.
+        char folder[]="/tmp/wayline-ccs-XXXXXX",path[512];
+        assert(mkdtemp(folder));
+        const char* slot="ccs-uk.wlc";
+        const unsigned bundled=sets.country[0].date,total=sets.count();
+        static uint8_t file[20+56*maxPlugs];
+        size_t len=readFile(argv[2],slot,file,sizeof file);
+        assert(len>20&&len<sizeof file);
+        auto install=[&](unsigned day,bool accepted){
+            memcpy(file+8,&day,4);
+            assert(storeFile(folder,slot,file,len));
+            assert(sets.refresh(folder,false)&&sets.rejected()!=accepted);
+            assert(sets.count()==total&&sets.country[0].count);
+        };
+        install(20990101,true);
+        assert(sets.country[0].date==20990101&&!sets.refresh(folder,false));
+        install(20200101,false);
+        file[len-1]^=1;
+        install(20990102,false);
+        len=readFile(argv[2],"ccs-fr.wlc",file,sizeof file);
+        assert(len>20&&len<sizeof file);
+        install(20990103,false);
+        assert(sets.country[0].date==20990101);
+        assert(fileName(path,sizeof path,folder,slot)&&!unlink(path)&&!rmdir(folder));
+        assert(sets.refresh(folder,false)&&!sets.rejected()&&sets.country[0].date==bundled);
+        puts("PASS offline CCS in London, New York and Paris, replacement and rollback");
+        return 0;
+    }
     Tiles m;
     Chargers c;
     assert(m.open(argv[1])&&!m.rejected);

@@ -1,13 +1,13 @@
 """Use only the SDK project's disposable localhost worker, never a head unit."""
 from pathlib import Path
-import hashlib,os,subprocess as sp,sys
+import hashlib,os,subprocess as sp,sys,zipfile
 sys.path.insert(0,os.environ.get('WAYLINE_MANAGER','deps/manager')+'/tests')
 from test_files import PhoneFilesTests
 t=PhoneFilesTests()
 try:
     t.setUp()
     assert t.host.startswith("127.0.0.1:")
-    t.install('wayline','bridge=1.5\nbridge-uses=show,files\nbridge-optional=\nbridge-files=wlmap,wltraf,wlr,wlf,wlv,wlc,wlp,wlx,wlg|1024|1536\n')
+    t.install('wayline','bridge=1.5\nbridge-uses=show,files\nbridge-optional=\nbridge-files=wlmap,wltraf,wlr,wlf,wlv,wlc,wlp,wlx,wlg,wlh|1024|1536\n')
     (t.root/'trust/apps/wayline.conf').chmod(0o600)
     (t.root/'state/wayline/installed').chmod(0o600)
     assert t.command('PHONE OPEN')=='OK'
@@ -25,7 +25,10 @@ try:
         out=phone.communicate("y",timeout=480)[0]
         assert phone.returncode==0
         print(out.strip())
-    for name in ['route0.wlr','updates.wlf','places.wlp','preview.wlr','preview.wlf','uk.wlc','gb.wlx','uk.wlv']+(['uk.wlg'] if extra else []):
+    with zipfile.ZipFile(sys.argv[2]) as pack:
+        heights=["uk.wlh"] if "uk.wlh" in pack.namelist() else []
+        assert bool(heights)==(t.files/"files/wayline/uk.wlh").exists()
+    for name in ['route0.wlr','updates.wlf','places.wlp','preview.wlr','preview.wlf','uk.wlc','gb.wlx','uk.wlv']+heights+(['uk.wlg'] if extra else []):
         origin=Path('build/pack' if name.startswith(('uk.','gb.')) else 'build/link')/name
         if name=='uk.wlg':origin=graph
         with (t.files/'files/wayline'/name).open('rb') as actual,origin.open('rb') as expected:

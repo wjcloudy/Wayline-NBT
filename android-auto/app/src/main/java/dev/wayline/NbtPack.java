@@ -64,7 +64,7 @@ final class NbtPack {
                     while((item=zip.getNextEntry())!=null){
                         String name=item.getName();
                         boolean gb=name.equals("gb.wlx");
-                        check((gb||name.equals("uk.wlv")||name.equals("uk.wlc"))&&seen.add(name)&&!item.isDirectory());
+                        check((gb||name.equals("uk.wlh")||name.equals("uk.wlv")||name.equals("uk.wlc"))&&seen.add(name)&&!item.isDirectory());
                         Part p=read(zip);
                         check(p.name.equals(name)&&(files.isEmpty()||p.region==region()));
                         if(!gb){
@@ -134,6 +134,31 @@ final class NbtPack {
                 if((p&1023)==0||p+1==pages)progress.show(name,64L+8196L*(p+1),total);
             }
             check(in.read()==-1);
+        }else if((region=MapRegion.identify(magic,'H'))!=null){
+            name="uk.wlh";
+            check(count<=120000);in.readFully(header,20,4);
+            int size=word(header,20);
+            check(size<=256*1024*1024&&size>=1048+count*16);
+            in.readFully(buffer,0,1024);
+            String notice=new String(buffer,0,1024,StandardCharsets.UTF_8);
+            check(notice.contains("Copernicus WorldDEM")&&notice.contains("do not incur any liability"));
+            byte[] index=new byte[16*count];
+            in.readFully(index);crc.update(index);
+            check((int)crc.getValue()==checksum);
+            int end=1048+index.length,previous=-1;
+            for(int pos=0;pos<index.length;pos+=16){
+                int key=word(index,pos),offset=word(index,pos+4),bytes=word(index,pos+8);
+                check(key>previous&&key<7200*3600&&offset==end&&bytes>=184&&bytes<=7204&&bytes<=size-end);
+                int x=(key%7200-3600)*50000,y=(1800-key/7200)*50000;
+                check(region.contains(x,y)&&region.contains(x+50000,y-50000));
+                block(in,bytes,crc);
+                int width=buffer[0]&255,format=buffer[1]&255;
+                check((int)crc.getValue()==word(index,pos+12)&&width>=3&&width<=60&&
+                        (format==1||format==2)&&bytes==4+60*width*format);
+                end+=bytes;previous=key;
+                if((pos&8191)==0)progress.show(name,end,size);
+            }
+            check(end==size&&in.read()==-1);total=end;
         }else if((region=MapRegion.identify(magic,'V'))!=null){
             name="uk.wlv";
             check(count<=100000);in.readFully(header,20,4);

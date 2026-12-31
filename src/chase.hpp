@@ -35,6 +35,76 @@ struct TravelCourse {
     }
     bool known()const{return std::isfinite(radians);}
 };
+// Render-time tracking, isolated from route matching, instructions and the
+// trip log. On a route interpolate chainage so the marker follows bends.
+// In free drive interpolate in the local tangent plane of the latest fix.
+struct MapTrack {
+    uint64_t frame=0,fix=0;
+    uint32_t revision=0;
+    bool guided=false;
+    double x=0,y=0,mx=0,my=0,vx=0,vy=0,yaw=NAN;
+    double elapsed=0;
+    // Continue through the usual interval between fixes, then coast to a
+    // stop. This pose never updates a sensor timestamp.
+    static double coast(double age){
+        double tail=limit(age-.75,0.,.50);
+        return std::min(age,.75)+tail*(1-tail);
+    }
+    void step(uint64_t now,uint64_t sample,uint32_t routeVersion,bool onRoute,
+              double a,double b,double sx,double sy,double kph,double ceiling=INFINITY){
+        const double gap=sample>=fix?(sample-fix)*.001:0;
+        const double dx=a-mx,dy=b-my,travel=hypot(dx*sx,dy*sy);
+        const bool reset=!frame||now<frame||now-frame>1200||sample<fix||
+            gap>3.5||revision!=routeVersion||onRoute!=guided||
+            (sample!=fix&&(travel>18.+65.*gap||(onRoute&&dx< -3)));
+        elapsed=reset?0:(now-frame)*.001;
+        frame=now;guided=onRoute;revision=routeVersion;
+        if(reset){
+            x=mx=a;y=my=b;vx=vy=0;fix=sample;yaw=NAN;return;
+        }
+        const bool stopped=kph>=0&&kph<1.8;
+        if(sample!=fix){
+            if(stopped&&!onRoute&&travel<5){vx=vy=0;fix=sample;return;}
+            // Reject a zero-time derivative and GPS jitter. Road speed
+            // constrains the short prediction without overriding the fix.
+            double speed=gap>=.12?travel/gap:0;
+            if(stopped||speed<.8||speed>65||travel<.45)speed=0;
+            else if(std::isfinite(kph)&&kph>=0)
+                speed=limit(.65*speed+.35*kph/3.6,0.,std::min(kph/3.6+3.,1.4*speed));
+            const double rate=travel>0?std::min(36.,speed)/travel:0;
+            vx=dx*rate;vy=dy*rate;
+            mx=a;my=b;fix=sample;
+        }
+        if(stopped)vx=vy=0;
+        const double age=now>=fix?(now-fix)*.001:0;
+        const double lead=coast(age),gain=1.-exp(-elapsed/.22);
+        const double tx=std::min(mx+lead*vx,ceiling),ty=my+lead*vy;
+        x+=(tx-x)*gain;y+=(ty-y)*gain;
+    }
+    double route(uint64_t now,const RouteBook& book,double kph){
+        const Route& r=*book.active();
+        const double m=book.progress;
+        double end=r.length;
+        // Never lead the confirmed position through a junction or arrival.
+        if(r.nTurns){
+            const int next=r.next(m);
+            if(next>0&&r.turns[next-1].at>m)end=r.turns[next-1].at;
+            else end=std::max(m,double(r.turns[next].at));
+        }
+        step(now,book.fixAt,book.rev,true,m,0,1,1,kph,end);
+        return limit(x,0.,double(r.length));
+    }
+    Geo free(uint64_t now,const Fix& f,Geo here,double kph){
+        step(now,f.at,0,false,here.lon,here.lat,.111195*here.scale(),.111195,kph);
+        return {int32_t(lround(limit(x,-180e6,180e6))),int32_t(lround(limit(y,-85e6,85e6)))};
+    }
+    double turn(double target){
+        if(!std::isfinite(target))return yaw=NAN;
+        if(!std::isfinite(yaw))return yaw=target;
+        yaw+=atan2(sin(target-yaw),cos(target-yaw))*(1.-exp(-elapsed/.14));
+        return yaw;
+    }
+};
 // Camera above the route tangent. Coordinates on the ground are the worker's
 // local map pixels, increasing east and south. Projection and its inverse use
 // the same parameters on the CPU and the GLES 2 path.

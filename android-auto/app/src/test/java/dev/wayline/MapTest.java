@@ -412,11 +412,17 @@ public class MapTest {
 
     @Test public void importNationalUKPack()throws Exception{
         String path=System.getProperty("wayline.uk.zip");
-        Assume.assumeTrue("Supply -PwaylineUk=/absolute/path/to/Wayline-UK-20261227.zip",path!=null);
+        Assume.assumeTrue("Supply -PwaylineUk=/absolute/path/to/Wayline-UK-20261227-r2.zip",path!=null);
         Context app=RuntimeEnvironment.getApplication();
         NbtPack pack=new NbtPack(()->new FileInputStream(path),(file,sent,total)->{});
-        assertEquals(3,pack.files.size());
+        assertEquals(4,pack.files.size());
+        assertNotNull(pack.find("uk.wlh"));
         AutoPack.install(app,pack);
+        try(AutoPack.Reader heights=new AutoPack.Reader(app,"uk.wlh")){
+            assertEquals(pack.find("uk.wlh").size,heights.size);
+            assertTrue(new String(heights.read(24,1024),java.nio.charset.StandardCharsets.UTF_8)
+                .contains("Copernicus WorldDEM"));
+        }
         assertEquals(20261227,AutoPack.date(app));
         assertTrue(AutoPack.status(app).contains("27 Dec 2026"));
         assertTrue(AutoPack.status(app).contains("Left-hand traffic"));
@@ -578,6 +584,34 @@ public class MapTest {
             }
         }
     }
+    @Test public void cameraFollowsGpsCadenceAcrossRedrawsAndStopsAtTheLastFix()throws Exception{
+        Road road=oxford();Rect rect=new Rect(0,0,1280,480);
+        JSONObject s=CarSessionTest.road().put("speedFresh",true).put("speed",65).put("gpsTime",1000);
+        AutoRenderer.Frame a=new AutoRenderer.Frame(road,road.line[0],1,s,rect,1,0,0,true);
+        JSONObject p=new JSONObject(s.toString()).put("gpsTime",2000);
+        AutoRenderer.Frame b=new AutoRenderer.Frame(road,road.line[0],1.01,p,rect,1,0,0,true);
+        AutoMap.Motion m=new AutoMap.Motion();
+        assertSame(a,m.frame(a,0));
+        assertEquals(1,m.frame(b,1000).progress,1e-7);
+        for(int i=1;i<=8;i++)
+            assertEquals(1+i*.001,m.frame(b.withProgress(b.progress),1000+i*100).progress,1e-7);
+        JSONObject q=new JSONObject(s.toString()).put("gpsTime",2800);
+        AutoRenderer.Frame c=new AutoRenderer.Frame(road,road.line[0],1.018,q,rect,1,0,0,true);
+        assertEquals(1.008,m.frame(c,1800).progress,1e-7);
+        assertEquals(1.013,m.frame(c,2200).progress,1e-7);
+        assertTrue(m.moving());assertSame(c,m.frame(c,2600));assertFalse(m.moving());
+        assertSame(c,m.frame(c,3400));
+        JSONObject stopped=new JSONObject(q.toString()).put("gpsTime",3800).put("speed",0);
+        AutoRenderer.Frame d=new AutoRenderer.Frame(road,road.line[0],1.023,stopped,rect,1,0,0,true);
+        assertSame(d,m.frame(d,3800));assertFalse(m.moving());
+        for(String k:new String[]{"motionBlocked","speedFresh","valid","positionFresh"}){
+            JSONObject f=new JSONObject(p.toString()).put(k,k.equals("motionBlocked"));
+            AutoRenderer.Frame stale=new AutoRenderer.Frame(road,road.line[0],b.progress,f,rect,1,0,0,true);
+            m.reset();m.frame(a,0);m.frame(b,1000);
+            assertSame(stale,m.frame(stale,1200));assertFalse(m.moving());
+        }
+    }
+
     @Test public void cameraAndInterpolationRespectTurnsAndSplitChanges()throws Exception{
         Road r=oxford();Rect rect=new Rect(420,0,1300,500);
         JSONObject state=CarSessionTest.road().put("speedFresh",true).put("speed",100).put("gpsTime",1200).put("metres",2000);
@@ -585,10 +619,13 @@ public class MapTest {
         assertTrue(AutoMap.scaleFor(state.put("metres",50),true,1)>fast);
         assertEquals(1,AutoMap.scaleFor(state,false,1),0);
         AutoRenderer.Frame a=new AutoRenderer.Frame(r,r.line[0],1,state,rect,1,0,0,true);
-        assertTrue(AutoMap.canBlend(a,a.withProgress(1.01)));
-        assertFalse(AutoMap.canBlend(a,a.withProgress(1.16)));
-        assertFalse(AutoMap.canBlend(a,new AutoRenderer.Frame(r,r.line[0],1.01,state,new Rect(0,0,458,300),1,0,0,true)));
-        assertFalse(AutoMap.canBlend(a,new AutoRenderer.Frame(r,r.line[0],1.01,state,rect,1,0,0,true,false,AutoMap.NORTH)));
+        JSONObject later=new JSONObject(state.toString()).put("gpsTime",2200);
+        AutoRenderer.Frame matched=new AutoRenderer.Frame(r,r.line[0],1.01,later,rect,1,0,0,true);
+        assertTrue(AutoMap.canBlend(a,matched));
+        assertFalse(AutoMap.canBlend(a,a.withProgress(1.01)));
+        assertFalse(AutoMap.canBlend(a,matched.withProgress(1.16)));
+        assertFalse(AutoMap.canBlend(a,new AutoRenderer.Frame(r,r.line[0],1.01,later,new Rect(0,0,458,300),1,0,0,true)));
+        assertFalse(AutoMap.canBlend(a,new AutoRenderer.Frame(r,r.line[0],1.01,later,rect,1,0,0,true,false,AutoMap.NORTH)));
         assertTrue(AutoDriveHud.eventText(state.put("traffic",new JSONObject().put("age",0).put("delay",8).put("items",
             new JSONArray().put(new JSONObject().put("matched",true).put("distance",.3).put("text","Roadworks"))))).contains("+8 min"));
         state.getJSONObject("traffic").put("age",Traffic.EXPIRE/1000);

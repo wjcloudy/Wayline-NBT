@@ -1,6 +1,6 @@
 # Phone and destination setup
 
-Follow [the current installation guide](Drive.md) for pairing, background collection and controls. The phone companion and projected navigation app are the same **Wayline-Auto-0.85.apk**. The NBT package supplies the car data. The Manager app installs packages and manages grants. You can search on your phone and send a route to the native display without running the Android Auto receiver.
+Follow [the current installation guide](Drive.md) for pairing, background collection and controls. The phone companion and projected navigation app are the same **Wayline-Auto-0.86.apk**. The NBT package supplies the car data. The Manager app installs packages and manages grants. You can search on your phone and send a route to the native display without running the Android Auto receiver.
 
 ## Choose how to send a route
 
@@ -24,8 +24,8 @@ Automatic updates use phone progress when appropriate, alongside the vehicle pos
 - **Data vanishes when opening the receiver.** Confirm Manager granted Service, enable Start with the car and Background car readings, and choose Minimise from the native menu. The phone never enables sharing automatically. Check **Send car data** on the car and **Read from iDrive** on the phone.
 - **Missing phone readings.** Check the vehicle Wi-Fi mode, pairing and the active Send car data session. Use **Keep widget live** to keep the phone poller running without an open planner or active route. Check the link again with projection running. Shared wireless access needs a test on your own receiver.
 - **Can read but cannot send destinations.** The local EV feed uses Companion. Route transfer also needs Files. Check **Car link → Car connection → Check file access**, the route's phone fix and the app's automatic transfer setting.
-- **A charger sends me to setup.** Start iDrive navigation on the 0.85 phone app or install **uk.wlg** in the head unit and use Manager Route source **auto**. A map ZIP alone has no turn network. Check GPS and the message next to Navigate.
+- **A charger sends me to setup.** Start iDrive navigation on the 0.86 phone app or install **uk.wlg** in the head unit and use Manager Route source **auto**. A map ZIP alone has no turn network. Check GPS and the message next to Navigate.
 - **Blank map or missing postcode search.** Check the active region and [installed files](Maps.md). In **Offline maps** update the phone and optionally send to iDrive. For a file on this phone, tap **Choose map files** and use **Install on this phone** or **Send to iDrive**. Local postcode lookup is limited to GB.
 - **Phone app installed but absent on the car launcher.** Check [projection requirements](AndroidAuto.md). Installing a local APK and installing an NBT app do not create a trusted Android Auto navigation install.
 
-For a parked test, use [the checklist](ParkedTest.md). Historical 0.76 OBD phone instructions are in [the previous release](https://github.com/wjcloudy/Wayline-NBT/blob/v0.5.3/docs/Setup.md). That phone reader is unnecessary for this i3 setup.
+For a parked test, use [the checklist](ParkedTest.md).

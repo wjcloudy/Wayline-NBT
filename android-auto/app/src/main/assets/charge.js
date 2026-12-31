@@ -83,7 +83,6 @@ function openCharge(){
  if(!isTrip)render();
  openSheet('charge','Charge status',`${!isTrip?'<label>Simulate charging · battery level<input id="demoCharge" type="range" min="0" max="100" step="1" value="'+Math.round(state.soc)+'"></label>':''}
  <div id="chargeBody"></div>
- ${obdControl()}
  <label>Estimated net rate without a live reading<select id="chargePower">
  <option value="0">Automatic estimate</option><option value="3.5">3.5 kW</option><option value="6.5">6.5 kW</option><option value="10">10 kW</option><option value="20">20 kW</option><option value="30">30 kW</option><option value="42">42 kW</option></select></label>
  <button id="updateBattery" class="secondary">Update battery level</button>
@@ -199,10 +198,10 @@ function batteryPowerCard(data,soc,points,temp,thermal,car=data){
 }
 // Arrival and the session grace period can both outlast actual charge input.
 function heldCharge(s){
- return isTrip&&!s.review&&!s.obdPaused&&s.speed<3.6&&s.chargeStats?.lastKw>0?s.chargeStats.lastKw:0;
+ return isTrip&&!s.review&&s.speed<3.6&&s.chargeStats?.lastKw>0?s.chargeStats.lastKw:0;
 }
 function receivingCharge(s){
- return !!(isTrip&&!s.review&&!s.obdPaused&&s.speed<3.6&&s.chargeStats?.receiving&&
+ return !!(isTrip&&!s.review&&s.speed<3.6&&s.chargeStats?.receiving&&
    s.powerLive&&Number.isFinite(s.kw)&&s.kw>=.3);
 }
 function chargeScale(){
@@ -251,7 +250,7 @@ let dashboardClock;
 function dashboardLevel(s){
  clearTimeout(dashboardClock);
  const el=$('car').querySelector('b');
- if(!el||!isTrip||s.obdPaused){tripLevel.key=null;return}
+ if(!el||!isTrip){tripLevel.key=null;return}
  const p=s.powerLive&&!heldCharge(s)?s.projection:null;
  function update(){
    if(s!==state||!el.isConnected||document.hidden)return;
@@ -336,7 +335,7 @@ function drawCharge(){
  const s=state,at=s.chargingNow?activePlan()?.rows[0]:null;
  const future=activePlan()?.rows.slice(at?1:0)||[];
  const held=heldCharge(s);
- const live=!held&&!s.obdPaused&&(s.powerLive??s.live)&&Number.isFinite(s.kw);
+ const live=!held&&(s.powerLive??s.live)&&Number.isFinite(s.kw);
  const net=held||(live?Math.max(0,s.kw):s.live?s.chargeRate:0);
  const max=at?siteLimit(at):carLimit();
  // A missing reading during a measured session must not imply full speed.
@@ -378,7 +377,7 @@ function drawCharge(){
      ${choose?`<button class="link" data-next-charger="${escapeText(x.id)}">Choose as next charger ${icon('next',16)}</button>`:''}</div>`;
  };
  const pending=!s.valid||!next;
- const stale=s.headUnit&&!s.live&&s.readingAge>=60&&!s.obdPaused;
+ const stale=s.headUnit&&!s.live&&s.readingAge>=60;
  const status=stale?'SOC stale':pending&&!s.chargeStats?.target?'Check onward route':!Number.isFinite(goal)?'Another stop needed':blocked?'Next site full':needed===0&&!ready?'Check next leg':ready?(s.live?'Target reached':'Verify on dashboard'):!rate?'Waiting for power':'~'+duration(needed);
  const help=stale?'Check the battery level on the dashboard.':pending?'Check the onward route before leaving.':!blocked&&s.decision?.why?escapeText(s.decision.why):s.plan?.possible===false&&!blocked?'Check the charge plan before leaving.':
    topUp&&!blocked?`${clock&&needed>0?'Target around '+clock+' · ':''}${canLeave(next)?escapeText(next.name)+' in reach':'Check the next leg before leaving.'}`:!Number.isFinite(goal)?'Check closer chargers before driving.':blocked?escapeText(next.name)+' · Check alternatives before leaving.':`${clock&&!ready?'Ready around '+clock+' · ':''}${escapeText(next.name)}`;

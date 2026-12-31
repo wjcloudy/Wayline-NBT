@@ -1,41 +1,10 @@
 #include "estimate.hpp"
-#include "battery_relay.hpp"
 #include <cassert>
 #include <cstdio>
 using namespace wayline;
 static RouteBook book;
 static Route route;
 static uint8_t bytes[Route::FileLimit];
-static void testMeter(){
-    FILE* file=fopen("build/link/meter.txt","rb");
-    char a[25]={},b[25]={};
-    assert(file&&fscanf(file,"%24s %24s",a,b)==2);
-    fclose(file);
-    const int64_t t=1800000000;
-    BatteryRelay r;
-    assert(!r.accept(a,10000,t));
-    r.allow(10000,t);
-    assert(!r.accept("not-a-reading",10000,t));
-    assert(!r.accept(a,10000,t-1)&&!r.accept(a,10000,t+4));
-    assert(r.accept(a,10000,t)&&!r.accept(a,10500,t));
-    Pack p=r.sample(10001).pack;
-    assert(fabs(p.volts-369.24)<.001&&fabs(p.amps-111.3)<.01&&fabs(p.soc-67.3)<.01);
-    assert(fabs(p.low-19.2)<.01&&fabs(p.high-21.1)<.01&&fabs(p.temp-20.2)<.01);
-    assert(p.delta()==15&&p.minMv==3836&&p.maxMv==3851);
-    assert(!r.sample(16000).powerAt&&std::isnan(r.sample(16000).pack.soc));
-    assert(r.accept(b,12000,t+1));
-    p=r.sample(12001).pack;
-    assert(fabs(p.amps+122.8)<.01&&p.kw()<0&&std::isnan(p.temp)&&std::isnan(p.delta())&&std::isnan(p.soc));
-    assert(!r.accept(a,13000,t+1)&&r.active(7210000)&&r.active(28810000));
-    assert(!r.sample(7210000).powerAt&&!r.active(9999));
-    r.stop();assert(!r.active(28810000)&&!r.sample(12001).powerAt);
-    r.allow(14000,t+1);assert(!r.accept(a,14000,t+1));
-    for(size_t i=0;i<24;i++){
-        char save=b[i];b[i]='!';assert(!r.accept(b,14000,t+1));b[i]=save;
-    }
-    r.stop();
-    puts("PASS Android battery meter decoder, consent, precision, sign, 8-hour session, stale sample, out-of-order and malformed events");
-}
 static void parallelRoads(){
     book.reset();
     book.selected=0;
@@ -59,7 +28,6 @@ static void parallelRoads(){
     puts("PASS NBT parallel-road continuity, reordered GPS and confirmed long-gap recovery");
 }
 int main(){
-    testMeter();
     size_t n=readFile("build/link","route0.wlr",bytes,sizeof bytes);
     assert(n>1000);
     for(size_t i=0;i<n;i+=379)assert(!route.parse(bytes,i));

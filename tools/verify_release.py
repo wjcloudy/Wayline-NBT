@@ -17,12 +17,12 @@ ROOT = Path("release")
 NATIVE = next(line.split()[-1] for line in Path("Makefile").read_text().splitlines() if line.startswith("VER := "))
 LIVE = f"Wayline-Auto-{ANDROID}-Live-i3.zip"
 PARKED = f"Wayline-i3-{NATIVE}-Auto-{ANDROID}-Parked.zip"
-UK_DIGEST = "a1d73a8da1ea0186ea357f33c97a8be89c813b64030d3bd002bbeccd54cd6011"
+UK_DIGEST = "89639c41120d62e0e0d8032ea7447d2df67fd09f45881ea8c6832623762a1de1"
 KIT = f"Wayline-Auto-{ANDROID}.zip"
 SOURCE = f"Wayline-Android-{ANDROID}-Auto-Source.zip"
 DESKTOP = f"Wayline-{NATIVE}-Desktop-Source.zip"
 SCREENS = f"Wayline-{NATIVE}-Screens.zip"
-UK = "Wayline-UK-20261227.zip"
+UK = "Wayline-UK-20261227-r2.zip"
 PHONE = f"Wayline-{ANDROID}-Auto-debug"
 PHONE_DRIVE = f"phone/Wayline-Auto-{ANDROID}.apk"
 HTML = ROOT / f"Wayline-Auto-{ANDROID}.html"
@@ -71,7 +71,7 @@ STUDIO = ("i3-NOTICE.txt", "i3.wl3", "i3s.wl3", "cabin.wl3", "cabins.wl3", "engl
 def native_assets_digest():
     """Recreate Manager's USTAR order and permissions from the installed resources."""
     base = Path("build/resources")
-    names = sorted((*STUDIO, "wayline.bin"))
+    names = sorted((*STUDIO, "wayline.bin", "ccs-uk.wlc", "ccs-us.wlc", "ccs-fr.wlc"))
     require(sorted(p.name for p in base.iterdir()) == names, "Unexpected native resources")
     for name in STUDIO:
         require(sha_file(base / name) == sha_file(Path("assets") / name), "Stale studio file " + name)
@@ -168,10 +168,14 @@ def verify_kit(name):
                       (ROOT / (PHONE + ".apk"), PHONE_DRIVE), (ROOT / full, full),
                       (ROOT / "wayline-public.pem", "wayline-public.pem"),
                       (ROOT / "INSTALL.txt", "INSTALL.txt"), (ROOT / "results.txt", "results.txt"),
-                      (Path("docs/Drive.md"), "docs/Drive.md"), (Path("docs/Maps.md"), "docs/Maps.md")]
+                      (Path("docs/Drive.md"), "docs/Drive.md"), (Path("docs/Maps.md"), "docs/Maps.md"),
+                      (Path("docs/Efficiency.md"), "docs/Efficiency.md"),
+                      (Path("docs/Settings.md"), "docs/Settings.md"),
+                      (Path("docs/screens/settings.png"), "docs/screens/settings.png"),
+                      (Path("android-auto/NETWORKS.md"), "android-auto/NETWORKS.md")]
             for file in ("NOTICE.md", "LICENSE.md", "release/ICON-LICENSE.md", "release/icon.png", "release/icon.svg"):
                 inputs.append((Path(file), file))
-            for file in ("Wayline-NOTICE.txt", "Map-NOTICE.txt", "Readings-NOTICE.txt", "i3-NOTICE.txt",
+            for file in ("Wayline-NOTICE.txt", "Map-NOTICE.txt", "Height-NOTICE.txt", "Readings-NOTICE.txt", "i3-NOTICE.txt",
                          "NBTFoundry-NOTICE.txt", "Tabler-LICENSE.txt", "Runtime-NOTICE.txt", "Lato.txt", "MPL-2.0.txt"):
                 inputs.append((Path("assets") / file, "licences/" + file))
             inputs.append((Path("android-auto/app/src/main/assets/credits/checker-mit.txt"),
@@ -202,6 +206,7 @@ def verify_kit(name):
         if name == DESKTOP:
             for path in [Path("Makefile"), Path("build/resources/wayline.bin"), Path("build/wayline"),
                          *(Path(p) / f for p in ("assets", "build/resources") for f in STUDIO),
+                         *(Path("build/resources") / f"ccs-{code}.wlc" for code in ("uk", "us", "fr")),
                          *Path("tools/studio").glob("*.py"), *Path("tools/studio").glob("*.cjs"),
                          Path("assets/i3-markers.zip"), Path("assets/i3s-markers.zip"),
                          Path("tools/studio/README.md"),
@@ -212,7 +217,9 @@ def verify_kit(name):
         if name == SCREENS:
             require(sum(f.endswith(".png") and "/" not in f for f in names) == 62, name)
         if name == UK:
-            require(names == {"uk.wlv", "uk.wlc", "gb.wlx"}, name)
+            require(names == {"uk.wlv", "uk.wlc", "gb.wlx", "uk.wlh"}, name)
+            with z.open("uk.wlh") as heights:
+                require(b"Copernicus WorldDEM" in heights.read(1048), "Missing height notice")
         print(f"PASS {name} ({len(names)} entries)", flush=True)
 
 

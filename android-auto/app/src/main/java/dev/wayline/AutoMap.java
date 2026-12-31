@@ -27,9 +27,8 @@ final class AutoMap implements SurfaceCallback,LocationListener {
     private boolean watching,stopped,panning,overview;
     private float zoom=1.1f,x,y;
     private boolean manual;
-    private AutoRenderer.Frame previous;
-    private long motionStart;
-    private double motionFrom;
+    private static final long FRAME_MS=34;
+    private final Motion motion=new Motion();
     private Location last;
     private JSONObject state;
     private AutoPreview.Page panel;
@@ -40,7 +39,7 @@ final class AutoMap implements SurfaceCallback,LocationListener {
     }
     private volatile AutoRenderer.Frame pending;
     void followRoot(){if(panel!=null)preview(panel,null);}
-    private long lastDraw;
+    private volatile long lastDraw;
     AutoMap(Context c){
         app=c.getApplicationContext();thread.start();render=new Handler(thread.getLooper());
     }
@@ -80,13 +79,14 @@ final class AutoMap implements SurfaceCallback,LocationListener {
         if(stopped){if(incoming!=null)incoming.release();return;}
         render.post(()->{
             if(surface!=null&&surface!=incoming)surface.release();
-            surface=incoming;draw.run();
+            if(surface!=incoming)motion.reset();
+            surface=incoming;render.removeCallbacks(draw);draw.run();
         });
     }
     @Override public void onSurfaceDestroyed(SurfaceContainer sc){
         if(stopped)return;
         render.removeCallbacks(draw);
-        render.post(()->{if(surface!=null)surface.release();surface=null;});
+        render.post(()->{if(surface!=null)surface.release();surface=null;motion.reset();});
     }
     @Override public void onVisibleAreaChanged(Rect r){area=new Rect(r);queue();}
     @Override public void onStableAreaChanged(Rect r){stable=new Rect(r);queue();}
@@ -140,35 +140,58 @@ final class AutoMap implements SurfaceCallback,LocationListener {
         pending=new AutoRenderer.Frame(road,d==null?null:d.here,d==null?0:d.progress,state,
             area.isEmpty()?stable:area,scale,preview==null?x:0,preview==null?y:0,(!panning||preview!=null)&&!fit,fit,cameraMode(),preview);
         render.removeCallbacks(draw);
-        render.postAtTime(draw,Math.max(SystemClock.uptimeMillis(),lastDraw+70));
+        render.postAtTime(draw,Math.max(SystemClock.uptimeMillis(),lastDraw+FRAME_MS));
     }
-    // Tween only two known, matched fixes. Never extrapolate past a reported fix.
-    static boolean canBlend(AutoRenderer.Frame old,AutoRenderer.Frame f){
-        return old!=null&&old.follow&&f.follow&&old.road!=null&&old.road==f.road&&
-            old.view==f.view&&old.visible.equals(f.visible)&&AutoJourney.fresh(old.state)&&AutoJourney.fresh(f.state)&&
+    // The camera follows matched road distance. Navigation, prompts and speed still
+    // use the latest GPS fix. A new surface, reroute or lost match snaps immediately.
+    private static boolean tracking(AutoRenderer.Frame f){
+        return f!=null&&f.follow&&!f.overview&&f.preview==null&&f.road!=null&&AutoJourney.fresh(f.state)&&
             !f.state.optBoolean("motionBlocked")&&f.state.optBoolean("speedFresh")&&
-            old.state.optLong("gpsTime")<=f.state.optLong("gpsTime")&&
-            f.state.optLong("gpsTime")-old.state.optLong("gpsTime")<2500&&
-            f.progress>old.progress+1/Road.METRES&&f.progress-old.progress<65/Road.METRES;
+            f.state.optLong("gpsTime")>0&&f.state.optDouble("speed",0)>1;
+    }
+    private static boolean sameCamera(AutoRenderer.Frame old,AutoRenderer.Frame f){
+        return tracking(old)&&tracking(f)&&old.road==f.road&&old.view==f.view&&old.visible.equals(f.visible);
+    }
+    static boolean canBlend(AutoRenderer.Frame old,AutoRenderer.Frame f){
+        if(!sameCamera(old,f))return false;
+        long elapsed=f.state.optLong("gpsTime")-old.state.optLong("gpsTime");
+        return elapsed>0&&elapsed<2500&&f.progress>old.progress+1/Road.METRES&&
+            f.progress-old.progress<65/Road.METRES;
+    }
+    static final class Motion {
+        private AutoRenderer.Frame target;
+        private long start,duration;
+        private double from;
+        void reset(){target=null;duration=0;}
+        boolean moving(){return duration>0;}
+        private double sample(long now){
+            if(now-start>=duration||duration==0){duration=0;return target.progress;}
+            double t=Math.max(0,now-start)/(double)duration;
+            return from+(target.progress-from)*t;
+        }
+        AutoRenderer.Frame frame(AutoRenderer.Frame fix,long now){
+            if(fix!=target){
+                if(canBlend(target,fix)){
+                    // Retarget from the displayed pose even when GPS updates arrive
+                    // early. Battery and traffic redraws do not restart the clock.
+                    from=sample(now);start=now;
+                    long period=fix.state.optLong("gpsTime")-target.state.optLong("gpsTime");
+                    duration=fix.progress-from>80/Road.METRES?0:Math.max(150,Math.min(1200,period));
+                }else if(!sameCamera(target,fix)||target.progress!=fix.progress||
+                         target.state.optLong("gpsTime")!=fix.state.optLong("gpsTime"))duration=0;
+                target=fix;
+            }
+            double at=sample(now);
+            return duration==0?fix:fix.withProgress(at);
+        }
     }
     private final Runnable draw=new Runnable(){
         public void run(){
             AutoRenderer.Frame frame=pending;
             if(surface==null||!surface.isValid()||frame==null)return;
             lastDraw=SystemClock.uptimeMillis();
-            if(previous!=frame){
-                if(canBlend(previous,frame)){
-                    motionStart=lastDraw;motionFrom=previous.progress;
-                }else if(previous==null||!frame.follow||frame.road!=previous.road||frame.progress!=previous.progress||
-                        !AutoJourney.fresh(frame.state)||!frame.visible.equals(previous.visible)||frame.view!=previous.view)motionStart=0;
-                previous=frame;
-            }
-            boolean moving=motionStart>0&&lastDraw-motionStart<500;
-            if(moving){
-                double t=Math.min(1,(lastDraw-motionStart+60)/500.0);
-                double distance=motionFrom+(frame.progress-motionFrom)*t;
-                frame=frame.withProgress(distance);
-            }else motionStart=0;
+            AutoRenderer.Frame fix=frame;
+            frame=motion.frame(fix,lastDraw);
             String v=AutoPack.revision(app,"uk.wlv");
             if(!v.equals(revision)){
                 if(tiles!=null)try{tiles.close();}catch(IOException ignored){}
@@ -181,7 +204,7 @@ final class AutoMap implements SurfaceCallback,LocationListener {
                 catch(RuntimeException unsupported){c=surface.lockCanvas(null);}
                 painter.setCarMarker(app,carMarker());
                 painter.draw(c,frame,tiles);
-                if(moving&&previous==pending)render.postAtTime(this,lastDraw+70);
+                if(motion.moving()&&fix==pending)render.postAtTime(this,lastDraw+FRAME_MS);
             }catch(RuntimeException detached){android.util.Log.w("Wayline","Map surface unavailable");}
             finally{
                 if(c!=null)try{surface.unlockCanvasAndPost(c);}catch(RuntimeException ignored){}
@@ -196,7 +219,7 @@ final class AutoMap implements SurfaceCallback,LocationListener {
         render.post(()->{
             if(surface!=null)surface.release();
             if(tiles!=null)try{tiles.close();}catch(IOException ignored){}
-            tiles=null;pending=null;previous=null;surface=null;
+            tiles=null;pending=null;motion.reset();surface=null;
         });
         thread.quitSafely();
     }

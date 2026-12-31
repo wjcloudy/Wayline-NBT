@@ -21,7 +21,7 @@ with tempfile.TemporaryDirectory(dir=pack.parent) as d:
     folder=Path(d)
     data=folder/'private'
     data.mkdir()
-    for name in ('uk.wlc','uk.wlv','gb.wlx'):
+    for name in ('uk.wlc','uk.wlv','gb.wlx','uk.wlh'):
         os.link(pack/name,folder/name)
     for name in ('route0.wlr','updates.wlf'):
         (folder/name).write_bytes((root/'assets/replay'/name).read_bytes())

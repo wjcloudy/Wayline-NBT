@@ -8,6 +8,18 @@ https://opendatacommons.org/licenses/odbl/1-0/
 https://download.geofabrik.de/europe.html
 https://github.com/wjcloudy/Wayline-NBT/tree/main/maps
 
+Offline elevation
+
+This independent elevation layer is derived from the Copernicus GLO-90 digital surface model distributed on AWS.
+https://registry.opendata.aws/copernicus-dem/
+
+produced using Copernicus WorldDEM™-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
+
+The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM™-90.
+
+Redistribution is subject to the GLO-90 licence, including Article 6. Pass these notices and obligations on with every copy. No endorsement is implied.
+https://dataspace.copernicus.eu/sites/default/files/media/files/2025-06/copernicus_contributing_mission_data_access_v2_cop_dem_licenses.pdf#page=19
+
 GB postcode centres
 
 OS Code-Point Open, 19 October 2026. Converted to geographic coordinates under the Open Government Licence v3.0.
@@ -20,12 +32,12 @@ Contains National Statistics data © Crown copyright and database right 2026.
 
 Phone planner and examples
 
-OSM charger data via Overpass on 19 December 2026 and service area polygons on 24 December 2026. © OpenStreetMap contributors, ODbL 1.0. Routes use OSRM. Online map tiles use OpenFreeMap and OpenMapTiles.
+UK and US OSM charging sites via Overpass on 31 December 2026 and service area polygons on 24 December 2026. © OpenStreetMap contributors, ODbL 1.0. Routes use OSRM. Online map tiles use OpenFreeMap and OpenMapTiles.
 https://project-osrm.org/
 https://openfreemap.org/
 https://openmaptiles.org/
 
-France’s Ministry of Transport and IRVE contributors. French charging sites and public connector IDs from the IRVE national database, 13 December 2026, retrieved on 19 December 2026. Grouped by station and filtered for CCS. Licence Ouverte 2.0.
+France’s Ministry of Transport and IRVE contributors. French charging sites and public connector IDs from the IRVE national database, retrieved on 31 December 2026. Grouped by station and filtered for CCS. Licence Ouverte 2.0.
 https://www.data.gouv.fr/datasets/base-nationale-des-points-de-recharge-pour-vehicules-electriques-en-france-irve
 https://www.etalab.gouv.fr/licence-ouverte-open-licence/
 
@@ -49,5 +61,9 @@ Typeface and software
 
 Wayline © 2026 wjcloudy. See the project notices for distribution terms and data sources.
 https://github.com/wjcloudy/Wayline-NBT/blob/main/NOTICE.md
+
+QR scanning uses ZXing core 3.5.4 and JourneyApps ZXing Android Embedded 4.3.0. Apache License 2.0.
+https://github.com/zxing/zxing
+https://github.com/journeyapps/zxing-android-embedded
 
 Lato by Łukasz Dziedzic, SIL Open Font License 1.1. Checker Framework qualifiers, MIT. AndroidX and the Car App Library by the Android Open Source Project, Guava and its auxiliary libraries, J2ObjC and JSR-305 annotations, Kotlin standard library and JetBrains annotations, Apache License 2.0. Licence texts follow.

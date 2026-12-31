@@ -39,7 +39,7 @@ public class UpdateTest {
     private byte[] raw(String s){return s.getBytes(StandardCharsets.US_ASCII);}
     private String page(int count,long used,long free,int more){
         return "FILES\t"+count+"\t"+used+"\t"+(1536*M)+"\t"+(1024*M)+"\t"+free+"\t"+more+
-            "\twlr,wlf,wlv,wlg,wlc,wlx\n";
+            "\twlr,wlf,wlv,wlg,wlc,wlx,wlh\n";
     }
     @Test public void actualQuotaAndDiskPeak()throws Exception{
         NbtStorage state=NbtStorage.read(after->after.isEmpty()?
@@ -85,7 +85,11 @@ public class UpdateTest {
         MapCatalogue.Edition gb=catalogue.available.get("UK");
         NbtStorage s=NbtStorage.read(k->page(0,0,1600*M,0));
         assertThrows(NbtStorage.Limit.class,()->s.plan(gb.files(true),1024));
-        assertTrue(s.plan(gb.files(false),512).after<400*M);
+        assertTrue(s.plan(gb.files(false),512).after<512*M);
+        assertTrue(gb.heights>0);
+        NbtStorage previous=NbtStorage.read(k->page(0,0,1600*M,0).replace(",wlh",""));
+        assertTrue(assertThrows(NbtStorage.Limit.class,()->previous.plan(gb.files(false),1536))
+            .getMessage().contains("0.5.13"));
     }
     @Test public void interruptedTamperedAndCached()throws Exception{
         byte[] data=new byte[135233];new Random(91).nextBytes(data);
@@ -115,7 +119,7 @@ public class UpdateTest {
     }
     private MapDownload.Fetch fake(File folder,MapCatalogue.Edition item){
         return (path,accept)->{
-            if(path.equals("contents/maps/catalogue.txt?ref=main"))return new ByteArrayInputStream(raw(catalogue.text));
+            if(path.equals("contents/maps/catalogue-v2.txt?ref=main"))return new ByteArrayInputStream(raw(catalogue.text));
             if(path.equals("releases/assets/"+item.zip.id))return new FileInputStream(new File(folder,item.stem()+".zip"));
             if(path.equals("releases/assets/"+item.roads.id))return new FileInputStream(new File(folder,item.stem()+".wlg"));
             throw new AssertionError(path);

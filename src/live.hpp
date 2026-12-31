@@ -162,7 +162,7 @@ struct DriveInputs {
     // NBT sends small flat JSON records. Accept arbitrary key order but
     // never salvage part of a malformed, repeated or unexpected object.
     static bool object(const char* p,const char* name,const char* const keys[],
-                       int n,double* out){
+                       int n,double* out,bool extendedGPS=false){
         if(!p||n<1||n>4||!Fix::token(p,"{")||!Fix::token(p,name)||
            !Fix::token(p,":")||!Fix::token(p,"{"))return false;
         unsigned seen=0;
@@ -170,7 +170,8 @@ struct DriveInputs {
             int j=0;
             while(j<n&&!Fix::token(p,keys[j]))++j;
             if(j==n||(seen&(1u<<j))||!Fix::token(p,":")||!Fix::number(p,out[j],65535)||
-                    out[j]<0||floor(out[j])!=out[j])return false;
+                    (out[j]<0&&!(extendedGPS&&j==0))||
+                    (floor(out[j])!=out[j]&&!(extendedGPS&&j==1)))return false;
             seen|=1u<<j;
             if(i+1<n&&!Fix::token(p,","))return false;
         }
@@ -235,10 +236,70 @@ struct DialRate {
         return span>=480?(count-first-1)*1000./span:NAN;
     }
 };
+// The displayed-speed property has no unit tag. Confirm the scale against
+// independent road samples before using it. This is for the dial only.
+struct Indicated {
+    Reading raw;
+    int scale=0,candidate=0;
+    uint64_t vote=0,checked=0;
+    double reference=NAN;
+    static bool agrees(double v,double road){
+        return std::isfinite(road)&&road>0&&v>0&&v<255&&v>=road-2&&v<=road*1.12+4;
+    }
+    void observe(const Reading& road,uint64_t now){
+        const double v=road.fresh(now,1600);
+        if(!std::isfinite(v)||!raw.at||raw.at>now||!std::isfinite(raw.value))return;
+        if(now-raw.at>=1800){
+            // A change-driven property can remain constant for a long time.
+            // Require uninterrupted reads and a matching road heartbeat.
+            if(!checked||now<checked||now-checked>=1600||std::abs(reference-v)>1.5)return;
+        }else{
+            reference=v;
+            if(v>=24&&vote!=road.at){
+                const bool km=agrees(raw.value,v),mi=agrees(raw.value*1.609344,v);
+                if(km!=mi){
+                    const int next=km?1:2;
+                    if(candidate==next)scale=next;
+                    candidate=next;vote=road.at;
+                }
+            }
+        }
+        checked=now;
+    }
+    double mph(double road,uint64_t now)const{
+        if(!checked||now<checked||now-checked>=1600||!scale)return NAN;
+        double kph=scale==1?raw.value:raw.value*1.609344;
+        return agrees(kph,road)?kph/1.609344:NAN;
+    }
+};
+struct Elevation {
+    double metres=NAN;
+    uint64_t at=0,seq=0,due=0;
+    static double parse(const char* s){
+        const char* keys[]={"\"altitude\"","\"heading\"","\"quality\"","\"speed\""};
+        double v[4];
+        if(!DriveInputs::object(s,"\"GPSExtendedInfo\"",keys,4,v,true)||
+           v[0]<-450||v[0]>5500||v[1]>360||v[2]<1||v[2]>=32768||v[3]>=32768)return NAN;
+        return v[0];
+    }
+    double fresh(uint64_t now)const{return at&&now>=at&&now-at<2400?metres:NAN;}
+    template<class Source> void poll(Source& src,uint64_t now){
+        if(now<due)return;
+        due=now+500;
+        char buf[222]={};uint64_t sequence=0;
+        if(!src.read("navigation.GPSExtendedInfo",buf,sizeof buf,&sequence))return;
+        if(at&&sequence==seq)return;
+        seq=sequence;at=now;metres=parse(buf);
+    }
+};
 struct Car {
     DriveInputs inputs;
     enum Field {Range,Reported,Outside,Cabin,Odometer,Speed,HeatDriver,SetDriver,FieldCount};
     Reading fields[FieldCount];
+    Indicated dial;
+    Elevation altitude;
+    double displayMph(uint64_t now)const{return dial.mph(speed(now),now);}
+    uint64_t missing[FieldCount]={};
     Fix gps,destination;
     uint64_t polled=0,heartbeat=0,stationaryFix=0;
     unsigned rapidSpeed=0;
@@ -323,6 +384,18 @@ struct Car {
             if(i==SetDriver||i==HeatDriver)revisit[i]=now+680;
             char buf[208]={};uint64_t seq=0;
             bool ok=src.read(names[i],buf,sizeof buf,&seq);
+            // One missed cache read must not blank a slow gauge for a
+            // full poll period. Retry once soon, retaining the old age.
+            // Never hold a missing zero as evidence that we are parked.
+            if(ok)missing[i]=0;
+            else if(inputs.enabled&&std::isfinite(fields[i].value)&&
+                    (i!=Speed||fields[i].value>0)){
+                if(!missing[i])missing[i]=now;
+                if(now>=missing[i]&&now-missing[i]<550){
+                    if(i!=Speed)revisit[i]=now+275;
+                    continue;
+                }
+            }
             if(i==SetDriver){
                 auto& f=fields[i];
                 if(!ok)f.value=NAN;
@@ -340,17 +413,31 @@ struct Car {
             heartbeat=now;
         }else if(!std::isfinite(speed(now)))rapidSpeed=0;
         polled=now;
-        if(minimal)return;
-        if(inputs.enabled)inputs.forces.observe(fields[Speed]);
+        if((feeds&ReadingPlan::Altitude)&&speed(now)>=8)altitude.poll(src,now);
+        else altitude=Elevation();
+        if(!minimal&&inputs.enabled)inputs.forces.observe(fields[Speed]);
         char pos[208]={};uint64_t seq=0;
-        if(!(feeds&ReadingPlan::Location)){gps=Fix();positionDue=stationaryFix=0;}
+        if(!minimal&&(feeds&ReadingPlan::Dial)){
+            const char* key="driving.speedDisplayed";
+            if(src.read(key,pos,sizeof pos,&seq)){
+                dial.raw.receive(pos,key,0,250,seq,now);
+                dial.observe(fields[Speed],now);
+            }
+            seq=0;pos[0]=0;
+        }else dial.checked=0;
+        const bool terrain=(feeds&ReadingPlan::MapHeight)&&speed(now)>=8;
+        if(!terrain&&(minimal||!(feeds&ReadingPlan::Location))){gps=Fix();positionDue=stationaryFix=0;}
         else if(now>=positionDue){
             bool ok=src.read("navigation.GPSPosition",pos,sizeof pos,&seq);
-            gps.receive(ok?pos:nullptr,seq,now);
-            positionDue=now+ReadingPlan::PositionPeriod;
+            // A missing file cannot move or refresh the fix. A provider
+            // explicitly reporting no fix still clears it immediately.
+            if(ok)gps.receive(pos,seq,now);
+            else if(!gps.valid(now))gps=Fix();
+            positionDue=now+(minimal?500:int(ReadingPlan::PositionPeriod));
         }
         if(speed(now)!=0||!std::isfinite(gps.lat))stationaryFix=0;
         else if(gps.valid(now))stationaryFix=gps.at;
+        if(minimal)return;
         if(!(feeds&ReadingPlan::Destination)){destination=Fix();destinationDue=0;}
         else if(now>=destinationDue){
             seq=0;pos[0]=0;

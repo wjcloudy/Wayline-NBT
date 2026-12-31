@@ -1,4 +1,13 @@
 {
+  "android-auto/app/src/main/assets/ccs.jsonl": [
+    "536649780b58eabc388bc590aa9e7d0cb3921c950791f0e45932f6be8106b78d"
+  ],
+  "android-auto/app/src/main/assets/fr.jsonl": [
+    "493eb6d642a568859695bdbda378d22e8c65d580b0240bf5618df20419832b6a"
+  ],
+  "android-auto/app/src/main/assets/irve-ports.json": [
+    "dafb1053dfc04d6f9e683e5183e0ec8f06e9a93ccd29aa139fbc69c175ba5550"
+  ],
   "android-auto/app/src/main/java/dev/wayline/AutoTiles.java": [
     "57a6f7ffa710c622e1112d15045b36a466bc22fc116b3c16d26a6352faedc6f9"
   ],

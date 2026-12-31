@@ -154,8 +154,7 @@ void Monitor::loop(){
             // independent stamps only until their own freshness limits. Never
             // combine a current reading with a voltage from a failed pair.
             const bool ok=rc==Bus::kOk&&(joint?readings_.acceptPair(reply,n,now):readings_.accept(j,reply,n,now));
-            const bool nrc=!ok&&rc==Bus::kOk&&n>=3&&reply[0]==0x7f;
-            const bool waiting=nrc&&(reply[2]==0x21||reply[2]==0x78||reply[2]==0x22);
+            const bool waiting=rc==Bus::kOk&&BusReadings::waiting(reply,n);
             const bool noUnit=rc==Bus::kNoRoute&&bus_.last_via()==Bus::kViaMost;
             const bool busy=rc==Bus::kBusy||(rc==Bus::kNoRoute&&!noUnit);
             if(!ok&&i==R::Voltage)readings_.stamp[R::Voltage]=0;
@@ -187,7 +186,9 @@ void Monitor::loop(){
             }
             if(!ok){
                 unsigned missesHere=std::min(5u,misses[i]+1);misses[i]=missesHere;
-                int retry=transient?std::max(R::interval(i),int(1800u<<(missesHere-1))):60000;
+                // A one-off timeout should not cost another complete tyre
+                // or temperature cycle. Repeated failures still back off.
+                int retry=transient?std::max(std::min(R::interval(i),4000),int(1800u<<(missesHere-1))):60000;
                 due[i]=now+retry;
                 if(transient){
                     consecutive=std::min(5u,consecutive+1);

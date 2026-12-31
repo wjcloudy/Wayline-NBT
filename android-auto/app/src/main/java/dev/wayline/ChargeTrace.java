@@ -132,7 +132,7 @@ final class ChargeTrace {
     }
     JSONObject stats(JSONObject state,int target,double limit,long now)throws JSONException{
         double kw=state.optDouble("kw"),soc=state.optDouble("soc");
-        double held=state.optBoolean("obdPaused")?0:heldKw(now);
+        double held=heldKw(now);
         double rate=held>0?held:Double.isFinite(kw)?kw:state.optDouble("chargeRate",0);
         int minutes=state.optBoolean("live") && target>0 && Double.isFinite(soc)?
             Itinerary.minutes(soc,target,state.optDouble("capacity"),rate>=.3?Math.min(limit,rate):0):-1;

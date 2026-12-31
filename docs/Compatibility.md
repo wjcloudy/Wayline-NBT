@@ -1,6 +1,6 @@
 # NBT EVO compatibility and vehicle data
 
-For **Wayline 0.5.12** use a Manager that grants bridge **1.26**. Package sequence 23 is a single update with the same Wayline identity. The [0.57.4 verifier](https://github.com/NBTFoundry/manager/releases/tag/v0.57.4) accepted the signed app and capability requests locally. Manager [0.43.0](https://github.com/NBTFoundry/manager/releases/tag/v0.43.0) only provides bridge 1.23 and correctly refused this build. Prior Core and Full choices belong to [0.5.3](https://github.com/wjcloudy/Wayline-NBT/tree/v0.5.3). The map release, NBTevo_P software line and model year do not by themselves establish compatibility.
+For **Wayline 0.5.13** use a Manager that grants bridge **1.26**. Package sequence 24 is a single update with the same Wayline identity. The [0.57.4 verifier](https://github.com/NBTFoundry/manager/releases/tag/v0.57.4) accepted the signed app and capability requests locally. Manager [0.43.0](https://github.com/NBTFoundry/manager/releases/tag/v0.43.0) only provides bridge 1.23 and correctly refused this build. Prior Core and Full choices belong to [0.5.3](https://github.com/wjcloudy/Wayline-NBT/tree/v0.5.3). The map release, NBTevo_P software line and model year do not by themselves establish compatibility.
 
 Open [Drive.md](Drive.md) for the current installation and defaults. Show, controller and runner are mandatory. The signed manifest requests optional status, files, car-data, diag, companion, service, number-keys and live-settings. Missing access limits the affected features. The app asks for no diagnostic writes, ECU control or fault clearing.
 
@@ -10,12 +10,12 @@ The [Manager signal catalogue](https://github.com/NBTFoundry/manager/blob/main/d
 
 | BMW signals | Purpose |
 | --- | --- |
-| driving.acceleration | Reserved Manager subscription. Drive does not poll it in Road, Panorama or Map |
+| driving.speedDisplayed | Optional indicated speed for the dial. Wayline checks units against road speed and rounds the final mph reading |
 | sensors.temperatureExterior and sensors.temperatureInterior | Outside conditions, efficiency model and Cabin |
 | driving.speedActual | Fresh heartbeat for startup and recovery, session detection, observed speed bands, parked entry checks |
-| navigation.GPSPosition and navigation.finalDestination | Vehicle location and destination if supplied by BMW. This is independent of Google Maps on the phone |
+| navigation.GPSPosition, navigation.GPSExtendedInfo and navigation.finalDestination | Vehicle position, optional altitude and destination if supplied by BMW. This is independent of Google Maps on the phone |
 | climate.driverSettings and climate.seatHeatDriver | Climate target and driver seat heating in the cabin view |
-| driving.acceleratorPedal and driving.brakeContact | Vehicle and 3D inspection use the brake signal. The Drive screens request neither pedal nor brake |
+| driving.brakeContact | Vehicle and 3D inspection use the brake signal. The Drive screens request neither pedal nor brake |
 
 ### Direct readings
 
@@ -37,7 +37,7 @@ With Manager grants, local monitoring starts at the first fresh speed heartbeat 
 
 The decoder was checked on 109 frames against [recorded 2021 BMW i3 cases](https://github.com/OBDb/BMW-i3/tree/f66b9ba173501dc2b8848ceb20def162463bbee2/tests/test_cases/2021/commands), including [cell temperatures](https://github.com/OBDb/BMW-i3/blob/f66b9ba173501dc2b8848ceb20def162463bbee2/tests/test_cases/2021/commands/6F1.607.22DDC0%7Ce%3D07%2Cfc%3D1.yaml) and [front-left tyre data](https://github.com/OBDb/BMW-i3/blob/f66b9ba173501dc2b8848ceb20def162463bbee2/tests/test_cases/2021/commands/6F1.629.22DC98%7Ce%3D29%2Cfc%3D1.yaml). Unavailable tyre values such as 6.30 bar and 127 °C are rejected. The app does not know which pressure BMW recommends for a specific tyre or load and never labels a reading safe.
 
-The signed Manager property list has a byte ceiling. To make room for acceleration, this build takes indicated electric range from KOMBI D111 via Diagnostics and drops the duplicate range subscription. With Diagnostics off, or when D111 does not respond, the BMW range field can be empty. Route estimates are independent. The acceleration reader treats the numeric axes as m/s² and divides by 9.80665. A speed-derived longitudinal estimate is explicitly labelled. No lateral estimate is invented. Check the [adapted data attribution](../assets/Readings-NOTICE.txt).
+The Manager property list is limited to 255 bytes. The new profile uses 243 bytes. The indicated speed and extended GPS fields replace the unused accelerator and acceleration subscriptions. Range still comes from KOMBI D111 via Diagnostics. A refused or missing reading can leave BMW range empty. Check the [adapted data attribution](../assets/Readings-NOTICE.txt).
 
 The charger trace starts after at least three valid positive samples covering ten seconds at a reported standstill. It interrupts integration on a stale or missing pair, a gap of six seconds, or an unsuitable speed reading. Measured pack power can differ from the charging station display because of losses and vehicle loads. The time-to-target figure uses observed power and a model taper, with no control over charging.
 
@@ -74,7 +74,7 @@ Only the graph and instrument tracks interpolate. A monotone cubic joins valid s
 
 The [service bridge](https://github.com/NBTFoundry/manager/blob/main/docs/service-bridge.md) can give one Wayline service the data connections while its screen is closed. The service continues the charge history, observed trip and temperature bins while the head unit is awake, background readings and monitoring are enabled and readings keep arriving. Opening a different BMW view can leave it running. A Manager stop, restart, update or vehicle sleep can end it. The app issues no keep-awake request. Without a service grant the foreground process owns the readings and they stop on exit. **Start with the car** requests service startup. Background sampling never switches on Companion sharing or fault scans.
 
-Training stores measured distance and net pack energy in 19 speed columns from 5 to 100 mph and 22 outside-temperature rows. Interior steps are 5 mph and 2 °C, with pooled cold and hot ends. A bin needs 5 miles for efficiency. The fine adjustment compares at least 20 miles in that bin and in the 16–17 °C row at the same speed. The older 8 × 4 observations are retained for broader estimates with a 15–19 °C reference. Historical data cannot reconstruct the fine chart. Cell temperature is a condition, not an independent second penalty. Phone forecasts that include weather take precedence. Actual heating, wind, traffic and terrain vary. Only aggregates survive a service restart.
+[Efficiency learning](Efficiency.md) tracks 19 road speed bands by 22 outside-temperature bands. Individual cells show actual miles. The predictive surfaces start with a physical estimate, then blend local observations across adjacent conditions. Current phone energy profiles remain authoritative.
 
 ### Map, display and driver controls
 

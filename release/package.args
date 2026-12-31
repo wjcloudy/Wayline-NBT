@@ -9,9 +9,9 @@ show,controller,runner
 --bridge-optional
 status,files,car-data,diag,companion,service,number-keys,live-settings
 --bridge-files
-wlmap,wltraf,wlr,wlf,wlv,wlc,wlp,wlx,wlg|1024|1536
+wlmap,wltraf,wlr,wlf,wlv,wlc,wlp,wlx,wlg,wlh|1024|1536
 --bridge-cds
-driving.acceleration,sensors.temperatureExterior,sensors.temperatureInterior,driving.speedActual,navigation.GPSPosition,climate.driverSettings,climate.seatHeatDriver,driving.acceleratorPedal,driving.brakeContact,navigation.finalDestination
+driving.speedDisplayed,sensors.temperatureExterior,sensors.temperatureInterior,driving.speedActual,navigation.GPSPosition,climate.driverSettings,climate.seatHeatDriver,navigation.GPSExtendedInfo,driving.brakeContact,navigation.finalDestination
 --bridge-diag
 07:read+codes,12:codes,14:codes,15:read+codes,1a:read+codes,29:read+codes,30:codes,40:codes,56:read,60:read,78:codes
 --setting

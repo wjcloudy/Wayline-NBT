@@ -22,7 +22,7 @@ final class MapDownload {
     }
     static final class GitHub implements Fetch {
         public InputStream open(String endpoint,String accept)throws IOException{
-            if(!endpoint.matches("releases/assets/[1-9][0-9]*|contents/maps/catalogue[.]txt[?]ref=main"))
+            if(!endpoint.matches("releases/assets/[1-9][0-9]*|contents/maps/catalogue-v2[.]txt[?]ref=main"))
                 throw new IOException("Unexpected map endpoint");
             URL url=new URL(API+endpoint);
             for(int hop=0;hop<4;hop++){
@@ -57,7 +57,7 @@ final class MapDownload {
         }
     }
     static String catalogue(Fetch source)throws IOException{
-        return MapCatalogue.small(source.open("contents/maps/catalogue.txt?ref=main","application/vnd.github.raw+json"));
+        return MapCatalogue.small(source.open("contents/maps/catalogue-v2.txt?ref=main","application/vnd.github.raw+json"));
     }
     static File target(File dir,MapCatalogue.Asset a){return new File(dir,a.sha+".verified");}
     static boolean present(File dir,MapCatalogue.Asset a){

@@ -40,7 +40,7 @@ def build():
                for p in sorted(licences.rglob("*")) if p.is_file()]
     require(entries, "Toolchain notices are missing")
     for name in ("i3-NOTICE.txt", "NBTFoundry-NOTICE.txt", "Runtime-NOTICE.txt", "Lato.txt", "MPL-2.0.txt",
-                 "Tabler-LICENSE.txt", "Readings-NOTICE.txt", "Map-NOTICE.txt", "Wayline-NOTICE.txt"):
+                 "Tabler-LICENSE.txt", "Readings-NOTICE.txt", "Map-NOTICE.txt", "Height-NOTICE.txt", "Wayline-NOTICE.txt"):
         entries.append((Path("assets") / name, "licences/" + name))
     entries.extend([
         (public, public.name), (binary, binary.name), (staged, PHONE_DRIVE),
@@ -50,8 +50,10 @@ def build():
                                          "release/icon.svg", "release/icon.png")],
         (APP / "src/main/assets/credits/apache-2.0.txt", "licences/Android-Apache-2.0.txt"),
         (APP / "src/main/assets/credits/checker-mit.txt", "licences/Android-Checker-MIT.txt"),
-        (Path("android-auto/NETWORKS.md"), "NETWORKS.md"),
+        (Path("android-auto/NETWORKS.md"), "android-auto/NETWORKS.md"),
+        (Path("docs/screens/settings.png"), "docs/screens/settings.png"),
         (APP / "src/main/assets/offline/credits.txt", "licences/Android-map-credits.txt"),
+        (Path("docs/Efficiency.md"), "docs/Efficiency.md"), (Path("docs/Settings.md"), "docs/Settings.md"),
         (Path("docs/Drive.md"), "docs/Drive.md"), (Path("docs/Maps.md"), "docs/Maps.md"),
     ])
     # Previews are optional and supplied separately, so the kit rebuild never
@@ -63,7 +65,7 @@ def build():
         bundle(PARKED, entries + [(sums, sums.name)])
     verify_kit(PARKED)
     with ZipFile(PARKED) as archive:
-        for name in ("START.html", "NBT.html", "INSTALL.txt", "docs/Drive.md", "docs/Maps.md",
+        for name in ("START.html", "NBT.html", "INSTALL.txt", "docs/Drive.md", "docs/Maps.md", "docs/Efficiency.md", "docs/Settings.md",
                      "results.txt", public.name, binary.name, PHONE_DRIVE):
             target = proof / name
             target.parent.mkdir(parents=True, exist_ok=True)

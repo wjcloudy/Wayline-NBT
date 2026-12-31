@@ -2,12 +2,17 @@
   <uses-permission android:name="android.permission.INTERNET"/>
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
   <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
+  <uses-permission android:name="android.permission.CHANGE_WIFI_STATE"/>
+  <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" android:usesPermissionFlags="neverForLocation" tools:targetApi="33"/>
+  <uses-permission android:name="android.permission.CAMERA"/>
+  <uses-feature android:name="android.hardware.camera" android:required="false"/>
+  <uses-feature android:name="android.hardware.camera.any" android:required="false"/>
   <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
   <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
   <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
-  <!-- Connected-device service for the paired Wi-Fi peer. No network changes. -->
+  <!-- Car requests use the approved local network without binding other traffic. -->
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
   <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE"/>
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
@@ -21,6 +26,7 @@
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/energy_widget"/>
     </receiver>
     <activity android:name=".OfflineMaps" android:exported="false" android:theme="@android:style/Theme.Material.NoActionBar"/>
+    <activity android:name="com.journeyapps.barcodescanner.CaptureActivity" tools:node="remove"/>
     <activity android:name=".NbtScreen" android:exported="false" android:theme="@android:style/Theme.Material.NoActionBar"/>
     <service android:name=".NbtNavigation" android:exported="false" android:stopWithTask="true"
              android:foregroundServiceType="connectedDevice|location"/>

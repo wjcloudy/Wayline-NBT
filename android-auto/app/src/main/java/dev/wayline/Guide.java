@@ -191,7 +191,7 @@ final class Guide {
         double at=0;
         // The phone provider can cross borders in a single route. A side
         // applies to the step and its intersections, never to the whole trip.
-        String previous=MapRegion.installed.left?"left":"right";
+        String previous=MapRegion.installed.left&&(road.line.length==0||!MapRegion.usa(road.line[0].lon,road.line[0].lat))?"left":"right";
         for(int i=0;i<data.length();i++){
             Turn turn=new Turn(data.getJSONObject(i),at);
             if("right".equals(turn.drivingSide)||"left".equals(turn.drivingSide))previous=turn.drivingSide;
@@ -428,6 +428,7 @@ final class Guide {
     }
     static boolean france(Point p){
         // Unit preference only, never a road speed limit or country determination.
+        if(p!=null&&MapRegion.usa(p.lon,p.lat))return false;
         return p.lat<49.95 || (p.lat<51.25 && p.lon>1.48) || (p.lat<50.6 && p.lon>-.95);
     }
 }

@@ -358,6 +358,25 @@ int rowLabel(Mark shape,int y,int font,unsigned colour,const char* fmt,...){
     va_list args;va_start(args,fmt);vsnprintf(label,sizeof label,fmt,args);va_end(args);
     return legend(y,shape,label,393,font,colour);
 }
+// Line weight and colour match the native reading icons. The arrow indicates
+// climbing or descending, while the number gives the actual estimated angle.
+void slopeMark(int x,int y,double slope,double size){
+    const double rise=slope==0?0.:slope>0?.48:-.48;
+    const double dx=size/sqrt(1+rise*rise),dy=-dx*rise;
+    const double a=x-.5*dx,b=y-.5*dy,u=x+.5*dx,v=y+.5*dy;
+    screen.stroke(x-size*.54,y+size*.41,x+size*.54,y+size*.41,size*.055,skin(0x5990b7));
+    screen.stroke(a,b,u,v,size*.085,accent);
+    for(int sign:{-1,1})
+        screen.stroke(u,v,u-dx*.28-sign*dy*.23,v-dy*.28+sign*dx*.23,size*.085,accent);
+}
+void slopeValues(const atlas::Incline& incline,int right,int y,int font){
+    double percent=incline.slope*100.;
+    char angle[24],grade[24];
+    snprintf(angle,sizeof angle,percent?"%+.1f\177":"0.0\177",incline.degrees());
+    snprintf(grade,sizeof grade,percent?"%+.1f%%":"0.0%%",percent);
+    text(-right,y,2,dim,"%s",grade);
+    text(-(right-94),y,font,white,"%s",angle);
+}
 void stat(int y,Mark shape,const char* label,double number,int dp,const char* unit,unsigned c=white){
     char s[56];
     if(std::isfinite(number))snprintf(s,sizeof s,"%.*f%s",dp,number,unit);
@@ -466,7 +485,6 @@ void header(const State& t){
     const int statusEdge=batteryCentre-(small?25:33);
     if(t.demo)text(-statusEdge,46,12,accent,small?"DEMO":t.active().paused?"DEMO   II":"DEMO");
     else if(t.sharing())text(-statusEdge,46,12,mint,"EV LINK");
-    else if(t.fromPhone())text(-statusEdge,46,12,accent,small?"OBD":"Phone OBD");
     else if(t.charging())icon(Plug,statusEdge-31,18,mint);
     else if(unverified)text(-statusEdge,46,12,amber,"BMW");
 }

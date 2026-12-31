@@ -54,6 +54,7 @@ public class PhoneFlowTest {
         try(ActivityController<NbtScreen> page=Robolectric.buildActivity(NbtScreen.class).setup()){
             NbtScreen car=page.get();
             item(car,"own pairing");item(car,"Pair a phone");item(car,"Request code");item(car,"Wi-Fi Direct");
+            item(car,"Scan car QR code");
             UpdateTest.picture(car.root,"phone-pair",1236);
             car.onRequestPermissionsResult(111,new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION},
                 new int[]{android.content.pm.PackageManager.PERMISSION_DENIED});

@@ -330,13 +330,10 @@ footer{padding-bottom:13px}
 #scanInfo.amber,#startError{color:#a43c12}
 #startError{font-size:14px;line-height:1.4}
 #selectedAdapter{padding:9px 0 0}
-.obdControl,.recalcControl{margin:12px 0}
-.obdControl button,.recalcControl button{width:100%;min-height:50px;padding:10px 12px;font-size:16px;line-height:1.25;border-radius:14px;background:var(--soft);color:var(--blue)}
-.obdControl button{color:var(--accent);background:#28a8831c}
-.obdControl small,.recalcControl small{display:block;margin:6px 4px 0;font-size:14px;line-height:1.4;color:var(--sub)}
-.obdControl small[hidden]{display:none}
+.recalcControl{margin:12px 0}
+.recalcControl button{width:100%;min-height:50px;padding:10px 12px;font-size:16px;line-height:1.25;border-radius:14px;background:var(--soft);color:var(--blue)}
+.recalcControl small{display:block;margin:6px 4px 0;font-size:14px;line-height:1.4;color:var(--sub)}
 .night .recalcControl button{background:#303236;color:#a7c5ff}
-#selectedAdapter .obdControl button{min-height:46px}
 #selectedAdapter button{min-height:40px}
 .packPower{background:var(--sky);color:var(--ink);border-radius:16px;padding:15px 16px;margin:8px 0 14px;font-variant-numeric:tabular-nums}
 #chargeBody .packPower{background:var(--surface);border:1px solid var(--edge)}
@@ -721,14 +718,14 @@ article{overscroll-behavior:contain;scroll-padding:80px 0}
 #guideState{font-size:13px;font-weight:550;text-align:right;color:var(--accent)}
 .tripGroup{border:1px solid var(--edge);border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
 .tripGroup>*+*{border-top:1px solid var(--edge)}
-.tripGroup .obdControl,.tripGroup .recalcControl{margin:0}
+.tripGroup .recalcControl{margin:0}
 #sheet .tripGroup button{background:transparent;color:var(--ink);width:100%;border-radius:0;text-align:left;justify-content:flex-start;min-height:51px;height:auto;margin:0;gap:12px;padding:10px 13px;font-size:16px;font-weight:550;line-height:1.25}
 #sheet .tripGroup button svg:first-child{color:var(--accent)}
 #sheet .tripGroup button svg:last-child:not(:first-child){color:var(--sub);margin-left:auto}
 #sheet .tripGroup .cardSettings small{margin-left:auto;color:var(--sub)}
 #sheet .tripGroup .cardSettings svg:last-child{margin-left:0}
 #sheet .tripGroup button:active,.tripShortcuts button:active{background:var(--edge)}
-#sheet .tripGroup .obdControl small,#sheet .tripGroup .recalcControl small{margin:0 13px 10px}
+#sheet .tripGroup .recalcControl small{margin:0 13px 10px}
 #sheet .tripGroup [hidden]{display:none}
 #sheet #tripGuidance:not(.usingMaps) #handoff{order:2;border-top:1px solid var(--edge)}
 #sheet #tripGuidance:not(.usingMaps) #resumeGuide{border:0}

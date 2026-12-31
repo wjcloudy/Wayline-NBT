@@ -94,7 +94,7 @@ final class OperatorDirectory {
     // transfer point IDs to new sites or across carriageways.
     InputStream merge(String file,InputStream original)throws Exception{
         boolean fr=file.equals("fr");
-        if(file.equals("tesla") || ion==null && (!fr||electra==null))return original;
+        if(file.equals("tesla") || file.equals("us") || ion==null && (!fr||electra==null))return original;
         Map<String,List<JSONArray>> lookup=new HashMap<>();
         List<JSONArray> all=new ArrayList<>();
         for(JSONArray feed:new JSONArray[]{ion,electra})if(feed!=null){

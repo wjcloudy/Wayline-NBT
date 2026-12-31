@@ -41,7 +41,7 @@ public final class PublishedMaps {
         MapDownload.Fetch online = new MapDownload.GitHub();
         MapCatalogue latest = new MapCatalogue(MapDownload.catalogue(online), key);
         latest.checkUpgrade(bundled);
-        if (!latest.text.equals(Files.readString(Path.of("maps/catalogue.txt"))))
+        if (!latest.text.equals(Files.readString(Path.of("maps/catalogue-v2.txt"))))
             throw new IOException("Published catalogue differs from this checkout");
         if (!latest.available.keySet().equals(bundled.available.keySet()))
             throw new IOException("Review region changes against the bundled catalogue");

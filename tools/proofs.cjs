@@ -98,7 +98,7 @@ const pages = [
     ]],
     ['Car and Drive', [
         ['vehicle-bridge','Vehicle','Range, charge and cabin'],
-        ['drive-wide-config-A4','Instruments','Down from Drive to compare'],
+        ['drive-wide-config-A4','Instruments','OPTION to preview and save'],
         ['wheels-bridge','Tyres','Pressure and temperature'],
         ['cabin-bridge','Cabin','Seat heat and temperature'],
         ['doors-bridge','Doors and boot','Opening status'],
@@ -121,7 +121,7 @@ const pages = [
         ['route-preview','Route preview','From the phone']
     ]],
     ['Finding a route', [
-        ['wide-free-gles','Free drive','BMW position without a route'],
+        ['wide-slope','Free drive','Estimated grade without a route'],
         ['wide-native-bmw-pin','BMW destination','Use the destination pin'],
         ['wide-native-preview','Offline preview','Roads stored on the car'],
         ['wide-native-guidance','Offline guidance','Direct to a charger'],
@@ -139,7 +139,7 @@ const pages = [
     ['Learning and diagnostics', [
         ['wide-contours','Efficiency','Speed and outside air'],
         ['wide-surface','3D surface','Efficiency by condition'],
-        ['wide-coverage','Training','Distance sampled'],
+        ['wide-slope-training','Training','Distance sampled and slope'],
         ['power-health','Power updates','Read interval and interruptions'],
         ['data-status','Data status','Freshness and tyre coverage'],
         ['diag-codes','Diagnostics','Read-only fault details']
@@ -163,13 +163,13 @@ async function controls(b){
          'Jog down to return without changing pages.'],
         ['wide-picker','MENU','All pages','Press MENU or turn left past Car on the top row. Turn through the list and press to open.',
          'Jog right to jump groups. MENU here minimises to Manager.'],
-        ['drive-wide-config-A4','↓','Drive instruments','Jog down in Drive. Press, turn to A1 Road or A4 Panorama and press to save. BACK returns.',
+        ['drive-wide-A4','↓','Drive instruments','Jog down in Drive to swap Road and Panorama. Wayline saves the layout.',
          'Jog right for Map. Turn to zoom there or to change history on the instruments. Press for Trip.'],
         [meter,'OPTION','Live readings','From Drive open Power updates. Press, turn to Live and press again to save.',
          'Check both rates. CDS is BMW speed. CDS + cluster adds a second read when moving.'],
         ['wide-choose-3d','TURN','Page actions','Turn on Vehicle to reveal its actions. Press to select. On the map, turn to zoom.',
          'On Efficiency, turn for outside air. Jog down to switch to speed. Press for the next chart.'],
-        ['nearby','NAV','Find a charger','Choose Nearby chargers, turn to a site and press Navigate. Distances in the list are straight-line.',
+        ['nearby','NAV','Find a charger','Repeat NAV or MAP to cycle through the maps, Places and Chargers. Choose a charger to start routing.',
          'Other places show a preview. BACK cancels. NAV → End guidance clears the route.']
     ]
     const rows=cards.map(([id,key,label,body,help],index)=>

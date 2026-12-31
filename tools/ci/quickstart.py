@@ -116,25 +116,25 @@ def write():
           "Already paired NBT Manager? Keep it paired. Wayline needs its own key and a second phone slot.",
           "phone-pair", [
               ("On iDrive", "Open NBT Manager → Settings → Pair a phone. Leave it open."),
-              ("On Android", "Join the car Wi-Fi. Tap Pair Wayline and check the suggested network. Tap Request code."),
+              ("On Android", "Tap Pair Wayline. Scan the car QR code on Android 10+ or join Wi-Fi manually. Tap Request code."),
               ("On both screens", "Match all six digits. Confirm on iDrive, then tap Check confirmation on the phone.")
           ], "Wayline can suggest a network but cannot see another app’s pairing. Use your own car Wi-Fi. The local connection is unencrypted.")
 
     phone(3, "See live readings",
           "The car reads the sensors. Sharing with your phone is a separate choice.",
           "phone-live", [
-              ("On iDrive", "Open Wayline → Settings. Check Car readings. Leave Phone OBD off. Turn on Send car data."),
+              ("On iDrive", "Open Wayline → Settings. Check Car readings. Turn on Send car data."),
               ("On Android", "Go to Car link → Car readings → Read from iDrive. Check for Live and compare the charge percentage."),
               ("Under other apps", "Keep widget live lets the phone keep checking. Stop it from the notification.")
           ], "No timer. All paired phones with Companion access can read data. Turn off Send car data to end sharing. Minimising can leave it active.")
 
     phone(4, "Send an offline map",
-          "Open Offline maps → Choose map files. Select one region in Drive. Keep the ZIP closed.",
+          "In Offline maps, tap Download a map instead. For files already in Drive, tap Choose map files.",
           "phone-upload", [
-              ("Choose files", "ZIP gives you roads and chargers. Add the matching WLG for directions without a phone. No token needed."),
+              ("Choose files", "Use the r2 ZIP for roads, terrain and chargers. Keep it closed. Add the matching WLG for offline directions."),
               ("Send to iDrive", "Park and join car Wi-Fi. Check iDrive storage. Confirm the area and size. Keep the page open and the car awake."),
               ("Check the dates", "Wait 15 seconds. Open Settings → Map files in Wayline on iDrive.")
-          ], "UK needs about 391 MiB, or 1.22 GiB with routing, plus working space. Install on this phone updates Android and Android Auto separately.")
+          ], "UK needs about 452 MiB, or 1.29 GiB with routing, plus working space. Install on this phone updates Android and Android Auto separately.")
 
     phone(5, "Choose where to start",
           "Phone navigation is a setting. It changes which app opens for new trips on the phone.",
@@ -150,7 +150,7 @@ def write():
                 "Press MENU for all pages. Turn to move, press to open. Jog up to the top menu and turn left to reach all pages. Jog left or press BACK to return one level.")
     y = shot("drive-ice", M, y+1, W-2*M, 152)
     y = section(y+32, "Try Drive",
-                "Jog right to swap between the map and instruments. On the map, turn left to zoom out. Hold OPTION for the Control guide.")
+                "Jog Down for Road or Panorama. Jog Right for the map. Turn left to zoom out. Repeat MAP or NAV to cycle pages. Hold OPTION for the Control guide.")
     assert y <= 684, y
     rule(680)
     label(M, 703, "Use the BMW instruments and approved navigation. Check", 14, QUIET)

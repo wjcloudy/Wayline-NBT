@@ -132,7 +132,10 @@ const Backdrop* Painter::request(const Camera& camera){
         submitted_=wanted_=camera;pending_=true;
     }
     pthread_mutex_unlock(&lock_);
-    return f->camera.covers(camera,102)?f:nullptr;
+    // During a tight turn the camera rotates around the current fix.
+    // Keep sampling the correctly registered ground while the next texture
+    // is drawn. Flat maps use memcpy and require the smaller safe margin.
+    return f->camera.covers(camera,camera.perspective?202:94)?f:nullptr;
 }
 void Painter::loop(){
     for(;;){

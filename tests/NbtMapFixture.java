@@ -38,7 +38,7 @@ public final class NbtMapFixture {
         refused(fakeZip("uk.wlg",graph));
         System.out.println("PASS road file, damaged headers and pages, short file, extra tail and unexpected graph in ZIP");
         NbtPack zip=readPack(args[0]);
-        check(zip.files.size()==3);
+        check(zip.files.size()==(zip.find("uk.wlh")==null?3:4));
         for(NbtPack.Part part:zip.files){
             NbtPack.Part raw=readPack("build/pack/"+part.name).files.get(0);
             check(raw.size==part.size&&raw.date==part.date&&Arrays.equals(raw.digest(),part.digest()));

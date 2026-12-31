@@ -22,7 +22,7 @@ APP = "android-auto/app/src/main/assets/"
 BASE = "tools/ci/public-data.json"
 HISTORY = "tools/ci/public-history.json"
 OPAQUE = (".ttf", ".wl3", ".wli", ".wlvoice", ".jar", ".pdf")
-DB = (".wlx", ".wlv", ".wlr", ".wlf", ".wlc", ".wlg", ".osm", ".jsonl")
+DB = (".wlh", ".wlx", ".wlv", ".wlr", ".wlf", ".wlc", ".wlg", ".osm", ".jsonl")
 OFFLINE = {"assets/example.js", APP+"example.js", APP+"demomap.js", APP+"services.json",
            APP+"irve-ports.json", "tests/data/london-oxford.json", "tools/dhu/oxford-limits.json"}
 BLOCKED = ("previews/dhu/", "release/dhu/wayline-i3-screens.html", "design-picker/",
@@ -33,7 +33,7 @@ PUBLIC_KEYS = {"release/wayline-public.pem", "android-auto/app/src/main/res/raw/
 CREDITS = [
     "LICENSE.md", "NOTICE.md", "release/ICON-LICENSE.md", "android-auto/NETWORKS.md",
     "assets/Readings-NOTICE.txt", "assets/Wayline-NOTICE.txt", "assets/i3-NOTICE.txt",
-    "assets/Runtime-NOTICE.txt", "assets/Map-NOTICE.txt", "assets/Tabler-LICENSE.txt",
+    "assets/Runtime-NOTICE.txt", "assets/Map-NOTICE.txt", "assets/Height-NOTICE.txt", "assets/Tabler-LICENSE.txt",
     "assets/NBTFoundry-NOTICE.txt", "assets/Lato.txt", "assets/MPL-2.0.txt",
     APP+"credits/checker-mit.txt", APP+"credits/lato-ofl.txt", APP+"credits/apache-2.0.txt",
     APP+"offline/credits.txt",

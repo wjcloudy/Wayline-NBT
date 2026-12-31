@@ -22,6 +22,7 @@ with tempfile.TemporaryDirectory() as d:
     combined=[]
     reject_pair=False
     outside=8
+    hill_started=0
     inject=[];transient=[]
     problems=[]
     charging=False
@@ -45,6 +46,15 @@ with tempfile.TemporaryDirectory() as d:
         tmp.replace(settings)
     background(True)
     env['NBT_SETTINGS_FILE']=str(settings)
+    def hill_fixture():
+        # A small, synthetic terrain block for a constant eastbound climb.
+        files=root/'maps'
+        files.mkdir()
+        env['NBT_FILES_DIR']=str(files)
+        tile=struct.pack('<BBh',40,1,20)+bytes(2*x for y in range(60) for x in range(40))
+        entry=struct.pack('<IIII',764*7200+3574,1064,len(tile),zlib.crc32(tile))
+        (files/'uk.wlh').write_bytes(struct.pack('<8sIIII',b'WLUKH002',20261227,1,
+            zlib.crc32(entry),1064+len(tile))+bytes(1024)+entry+tile)
     def start_server():
         cmd=['./build/wayline']
         if arm:
@@ -52,7 +62,7 @@ with tempfile.TemporaryDirectory() as d:
                 str(Path('deps/sdk/build/nbt-runner-linux').resolve()),'--nbt-payload',str(Path('build/wayline.so').resolve())]
         return sp.Popen(cmd,env=dict(env,NBT_ROLE='service',NBT_APP_ID='wayline',
             NBT_ASSETS_DIR=str(Path('build/resources').resolve()),NBT_RUNNER_FAKE_GL='1',NBT_RUNNER_FAKE_AUDIO='1',
-            NBT_BRIDGE_CAPS='service,diag,car-data,companion,runner,live-settings',NBT_DIAG_FD='10',NBT_COMPANION_FD='11',
+            NBT_BRIDGE_CAPS='service,diag,car-data,companion,runner,live-settings'+(',files' if hill_started else ''),NBT_DIAG_FD='10',NBT_COMPANION_FD='11',
             NBT_COMPANION_EVENTS=str(events)),pass_fds=(10,11))
     def response(did):
         q={0xddbc:struct.pack('>HHH',673,965,80),0xdd68:struct.pack('>H',36924),
@@ -125,6 +135,11 @@ with tempfile.TemporaryDirectory() as d:
                 tmp=root/'scratch'
                 tmp.write_text('%d {"%s":%s}\n'%(seq,name.split('.')[1],value))
                 tmp.replace(root/('nbt-bridge1-cds-'+name))
+            if hill_started:
+                lon=-1.298+(time.monotonic()-hill_started)*.000355
+                tmp=root/'fix'
+                tmp.write_text('%d {"GPSPosition":{"latitude":51.7700,"longitude":%.6f}}\n'%(seq,lon))
+                tmp.replace(root/'nbt-bridge1-cds-navigation.GPSPosition')
             stop.wait(.4)
     def viewer():
         v=sp.Popen(['./build/wayline'],env=dict(env,NBT_ROLE='app',NBT_BRIDGE_CAPS='show,service,car-data'))
@@ -177,7 +192,6 @@ with tempfile.TemporaryDirectory() as d:
         time.sleep(.3)
         assert 'Wayline EV1' not in latest()
         share_menu()
-        key('Return')
         time.sleep(.65)
         assert 'Wayline EV1' not in latest() and not enabled() and not packets
         # Cached speed is insufficient. No stop or press on Car readings
@@ -186,12 +200,18 @@ with tempfile.TemporaryDirectory() as d:
         wait_for(enabled)
         assert not (store/'learn-local.wlb').exists() and 'Wayline EV1' not in latest()
         print('PASS first launch starts local BMW reads on fresh moving speed, no phone sharing')
-        for _ in range(share_steps):key('Right')
-        time.sleep(.3)
         moving=True
         wait_for(lambda:{0xddbc,0xdd68,0xdd69,0xddc0,0xd111}.issubset(packets))
         assert not set(packets)&{0xdea7,0xdea6,0xde8c,0xde86,0x6335}
         wait_for(lambda:packets.count(0xdd69)>=2)
+        key('Return')
+        wait_for(lambda:'Wayline EV1' in latest())
+        time.sleep(.5)
+        key('Return')
+        wait_for(lambda:'Wayline EV1' not in latest())
+        assert moving and enabled()
+        print('PASS sharing explicitly enabled and revoked at road speed')
+        for _ in range(share_steps):key('Right')
         time.sleep(1)
         capture('monitor')
         key('o')
@@ -201,7 +221,7 @@ with tempfile.TemporaryDirectory() as d:
         wait_for(lambda:(store/'climate.bin').is_file(),10)
         def moving_distance():
             raw=(store/'climate.bin').read_bytes()
-            assert raw[:8]==b'WLCLIM03' and zlib.crc32(raw[12:])==int.from_bytes(raw[8:12],'little')
+            assert raw[:8]==b'WLCLIM04' and zlib.crc32(raw[12:])==int.from_bytes(raw[8:12],'little')
             # 8 C and 88 km/h = 54.7 mph. Read the 8-9 C, 50-54 mph cell.
             return struct.unpack_from('<d',raw,12+32*176+(8*19+9)*16)[0]
         assert moving_distance()>0
@@ -333,7 +353,7 @@ with tempfile.TemporaryDirectory() as d:
             wait_for(lambda:packets.count(0xdea7)>before)
             # Return to Instruments and save Panorama using the same keys
             # as the physical controller. A trip page releases motor reads.
-            for k in ('a','Down','Return','Right','Return','BackSpace'):key(k)
+            for k in ('a','Down'):key(k)
             time.sleep(.65)
             pref=(store/'cockpit.bin').read_bytes()
             assert pref[:4]==b'WLC5' and pref[4]&16 and pref[6]==2 and not pref[8]&4, pref
@@ -492,7 +512,7 @@ with tempfile.TemporaryDirectory() as d:
         blob=(store/'climate.bin').read_bytes()
         miles=sum(struct.unpack_from('<d',blob,12+i*16)[0] for i in range(32))
         assert miles>.085, miles
-        assert blob[:8]==b'WLCLIM03' and zlib.crc32(blob[12:])==int.from_bytes(blob[8:12],'little')
+        assert blob[:8]==b'WLCLIM04' and zlib.crc32(blob[12:])==int.from_bytes(blob[8:12],'little')
         hidden,net=struct.unpack_from('<dd',blob,12+(5*4+2)*16)
         assert hidden>.025 and net>0,(hidden,net)
         fine,used=struct.unpack_from('<dd',blob,12+32*176+(15*19+9)*16)
@@ -533,6 +553,10 @@ with tempfile.TemporaryDirectory() as d:
         server.terminate()
         assert server.wait(4)==0
         freeze_speed=True
+        hill_fixture()
+        outside=27
+        drive_current=-5552  # 20.5 kW, about 9.5 kW of it spent climbing
+        hill_started=time.monotonic()
         n=len(packets)
         server=start_server()
         time.sleep(2.9)
@@ -542,10 +566,25 @@ with tempfile.TemporaryDirectory() as d:
         freeze_speed=False
         wait_for(lambda:len(packets)>n)
         assert moving
-        time.sleep(3)
+        time.sleep(15)
         assert 0xdcdd not in packets[n:] and 'Wayline EV1' not in latest()
         assert not (store/'readings.wlb').exists()
         print("PASS background boot, fresh moving heartbeat, no display, doors or phone sharing")
+        # An orderly service restart saves the fit without opening the viewer.
+        # The simulated hill consumes part of the measured 20.5 kW. Without
+        # an elevation read, the fitted multiplier would instead exceed one.
+        server.terminate()
+        assert server.wait(5)==0
+        saved=(store/'climate.bin').read_bytes()
+        idx=17*19+9  # 26–27 C, 50–54 mph
+        mi,kwh=struct.unpack_from('<dd',saved,12+32*176+idx*16)
+        weighted,fitted=struct.unpack_from('<dd',saved,12+(32+22*19)*176+idx*16)
+        assert mi>.12 and .37<kwh/mi<.38 and weighted>.07 and .55<fitted/weighted<.995,(mi,kwh,weighted,fitted)
+        print("PASS background slope correction with the viewer closed, %.3f mi, %.3f kWh/mi raw, %.3f residual"%
+              (mi,kwh/mi,fitted/weighted))
+        n=len(packets)
+        server=start_server()
+        wait_for(lambda:len(packets)>n)
         if not arm:
             background(False);time.sleep(2.1)
             n=len(packets);time.sleep(2.5)

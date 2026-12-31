@@ -27,7 +27,7 @@ struct Instruments {
         }
     }
     void velocity(int x,int y)const{
-        const double mph=kph/1.609344;
+        const double mph=std::round(kph/1.609344);
         const bool three=mph>=99.5;
         int u=std::isfinite(mph)?text(x,y,three?9:10,white,"%.0f",mph):text(x,y,10,dim,"--");
         text(u+(three?9:14),y-2,three?6:8,dim,"mph");

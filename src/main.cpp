@@ -106,9 +106,10 @@ void input(State& t,int k){
         break;
     case 'u':t.menuButton();break;
     case 'o':t.optionAction();break;
-    case 'p':t.go(Places);break;
+    case 'p':t.navigationKey(Places);break;
+    case 'c':t.communicationKey();break;
     case 'm':t.mediaShortcut();break;
-    case 'j':t.go(Journey);break;
+    case 'j':t.navigationKey(Journey);break;
     case 'a':t.horizontal(-1);break;
     case 'd':t.horizontal(1);break;
 #ifndef WAYLINE_HEADUNIT
@@ -157,10 +158,10 @@ void controller(void* ctx,const nbt_controller_wire_state& state,const nbt::cont
     // both axes are asserted together. Favourites stay with BMW.
     if(keys&NBT_CONTROLLER_MENU)t.menuButton();
     else if(keys&NBT_CONTROLLER_BACK)t.back();
-    else if(keys&NBT_CONTROLLER_NAV)t.go(Places);
-    else if(keys&NBT_CONTROLLER_MAP)t.go(Journey);
+    else if(keys&NBT_CONTROLLER_NAV)t.navigationKey(Places);
+    else if(keys&NBT_CONTROLLER_MAP)t.navigationKey(Journey);
     else if(keys&NBT_CONTROLLER_MEDIA)t.mediaShortcut();
-    else if(keys&NBT_CONTROLLER_COM)t.go(Link);
+    else if(keys&NBT_CONTROLLER_COM)t.communicationKey();
     // A push that arrives with the upward jog must never activate the
     // previous selection, especially in Settings or Diagnostics.
     else if(diagonal)return;
@@ -239,6 +240,7 @@ int main(int argc,char** argv){
     if(!life.send_ready())return 1;
     if(!life.is_check_mode()){
         if(!simulated)trip.manager.read(life.settings());
+        if(!simulated)trip.fast.assets=dir;
         trip.start(files,life.data_dir(),simulated,life.has_cap("service"));
         // The 1.1 module ABI exposes diagnostic and HUD datagrams, not a
         // raw MOST descriptor. Use CDS and optional KOMBI on this runner.
@@ -298,7 +300,12 @@ int main(int argc,char** argv){
                     std::isfinite(trip.sample.pack.kw())&&fabs(trip.sample.pack.kw())>=.15;
                 const bool graph=!trip.directory&&!trip.carView.open&&
                     (trip.page==Battery||(trip.page==Drive&&!trip.tripView));
-                refresh=now+(motion.animating()?16:graph?33:flow?50:trip.demo||trip.page==Options||trip.page==Cabin?100:160);
+                // Redraw between GPS reports without increasing the CDS
+                // or worker request rates. Parked views can settle to idle.
+                const bool map=!trip.directory&&!trip.controlsVisible&&trip.page==Journey&&
+                    ((trip.demo&&trip.replay&&!trip.paused)||(!trip.demo&&trip.mapTrack.fix&&
+                     now>=trip.mapTrack.fix&&now-trip.mapTrack.fix<2400));
+                refresh=now+(motion.animating()?16:(graph||map)?33:flow?50:trip.demo||trip.page==Options||trip.page==Cabin?100:160);
                 if(video.cpu_only()){
                     if(!video.present_pixels(pixels,frame.width,H,W*4)){rc=1;break;}
                 }else{

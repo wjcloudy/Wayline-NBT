@@ -1,8 +1,8 @@
 const char* const names[]={"Car readings","Arrival reserve","Charge target","Stored routes",
-    "Tyre pressure","Speed on chart","Screen layout","Map marker","Map files","Spoken turns","Music","Auto switching","Learn and save","Clear learning","Backup charge %","Send car data","Phone OBD",
+    "Tyre pressure","Speed on chart","Screen layout","Map marker","Map files","Spoken turns","Music","Auto switching","Learn and save","Clear learning","Backup charge %","Send car data","Speed display",
     "Vehicle model","Start page","Power updates","Instruments","Charging price","Highlight style","Button finish","Control icons","Colour theme","How to use"};
 const char* const modes[]={"Route","Arrival reserve","Playback speed","Scenario","Map marker","Restart demo","How to use","Vehicle model","Instruments","Colour theme","Control icons"};
-const int settingsIcons[]={CarIcon,Flag,Plug,RouteIcon,CarIcon,Graph,Tiles,Nav,Pin,Nav,Music,Graph,Graph,Sliders,Cell,CarIcon,Cell,CarIcon,Tiles,Graph,Graph,Plug,Tiles,Sliders,Graph,Sliders,Tiles};
+const int settingsIcons[]={CarIcon,Flag,Plug,RouteIcon,CarIcon,Graph,Tiles,Nav,Pin,Nav,Music,Graph,Graph,Sliders,Cell,CarIcon,Graph,CarIcon,Tiles,Graph,Graph,Plug,Tiles,Sliders,Graph,Sliders,Tiles};
 const int demoIcons[]={RouteIcon,Cell,Clock,CarIcon,Nav,Flag,Tiles,CarIcon,Graph,Sliders,Graph};
 static_assert(sizeof(modes)/sizeof(*modes)==11&&sizeof(demoIcons)/sizeof(int)==11,"Demo settings rows");
 static_assert(sizeof(names)/sizeof(*names)==SettingCount&&sizeof(settingsIcons)/sizeof(int)==SettingCount,"Settings rows");
@@ -37,12 +37,12 @@ void settingLabel(const State& t,int i,char* dst,size_t size){
         case VerifyCDS:snprintf(dst,size,"%s",t.roadSensors()?t.diagText():
             t.verifiedCDS?"Verified":t.menu==VerifyCDS&&t.resetArmed?"Confirm":"Off");break;
         case ShareEV:
-        if(t.sharing())snprintf(dst,size,"Sharing");
-        else snprintf(dst,size,"%s",t.relayAvailable()?"Off":"Unavailable");
-        break;
-        case PhoneBattery:snprintf(dst,size,"%s",!t.relayAvailable()?"Unavailable":!t.fromPhone()?"Off":t.sample.any?"Receiving":"Waiting");break;
+            if(t.sharing())snprintf(dst,size,"Sharing");
+            else snprintf(dst,size,"%s",t.companionReady()?"Off":"Unavailable");
+            break;
+        case DialSpeed:snprintf(dst,size,"%s",t.prefs.roadSpeed?"Road speed":"BMW display");break;
         case Diagnostics:
-            snprintf(dst,size,"%s",!t.roadSensors()||t.fromPhone()||!t.granted()||!t.car.connected||
+            snprintf(dst,size,"%s",!t.roadSensors()||!t.granted()||!t.car.connected||
                      t.readSettingError()||t.service.awaiting?t.diagText():t.readingSwitch()?"On":"Off");
             break;
         case Reserve:snprintf(dst,size,"%d%%",t.reserve);break;
@@ -114,20 +114,14 @@ const char* settingPress(const State& t){
     switch(t.menu){
         case Diagnostics:
             if(t.inputHelp)return "Return";
-            if(t.fromPhone())return "Phone OBD on";
             if(t.service.awaiting)return "Updating";
             if(t.readingSwitch())return "Turn off";
             if(!t.granted()||!t.car.connected)return "Setup help";
             return !t.roadSensors()&&!t.parkedEntry()?"Park first":"Turn on";
         case ShareEV:
-            if(!t.relayAvailable())return "No connection";
-            if(t.fromPhone())return "Phone OBD on";
-            return t.sharing()?"Stop sharing":t.parkedEntry()?"Share car data":"Park first";
-        case PhoneBattery:
-            if(!t.relayAvailable())return "No connection";
-            if(t.sharing())return "Sharing on";
-            if(t.readingSwitch())return "Car reader on";
-            return t.fromPhone()?"Stop receiving":t.parkedEntry()?"Use phone OBD":"Park first";
+            if(!t.companionReady())return "No connection";
+            return t.service.awaiting?"Updating":t.sharing()?"Stop sharing":"Share car data";
+        case DialSpeed:return "Edit";
         case VerifyCDS:
             if(t.roadSensors())return "Car readings";
             if(t.verifiedCDS)return "Stop using";
@@ -167,7 +161,7 @@ const char* settingPurpose(const State& t){
         "Clear the saved speed and temperature history. You will be asked twice.",
         "See when each value last arrived from the car.",
         "Share battery and tyre data with all paired Manager phones.",
-        "For a separate OBD adapter app. Leave off for Wayline Auto.",
+        "Match the BMW dial when available. Learning always uses road speed.",
         "Choose the i3 or i3s shown in Wayline.",
         "Page to open when Wayline starts.",
         "How often Wayline asks for battery power. Actual rates vary.",
@@ -219,11 +213,11 @@ void settings(State& t){
     if(t.guideMenu()){
         static const char* const help[State::HelpPages][6]={
             {"Top menu","Jog up to reach the menu.","Turn to choose. Press to open.","Turn left past Car for All pages.","Jog down or BACK to return.","Press MENU twice to minimise."},
-            {"Journey","MAP opens Journey.","Press to switch 3D and north up.","Turn to zoom. Jog right for Places.","MENU opens All pages.","OPTION changes the map marker."},
+            {"Journey","MAP opens Journey.","Press MAP again for Overview,","Places, Chargers, then Journey.","Press the dial for 2D or 3D.","Turn to zoom. Right opens Places."},
             {"Destinations","NAV opens Places.","Turn and press to type.","Jog down for ABC or 123.","Delete is before A or 0.","Jog right to search or preview."},
             {"Vehicle","Jog down to change the view.","Press to see tyre readings.","On Tyres, jog down for bar or psi.","On Battery, press for Charging.","Turn on Car readings in Settings."},
-            {"Phone link","On the phone, tap Pair car.","Match the code in NBT Manager.","Here, choose Send car data.","On the phone, open Car link.","Car readings > Read from iDrive."},
-            {"Drive","Jog right for Map or Instruments.","On the map, turn to zoom.","On dials, turn for power history.","Press for Trip. Jog down for layout.","Peak marks last 60 seconds."},
+            {"Phone link","On the phone, tap Pair Wayline.","Scan Wi-Fi, then match 6 digits.","Here, choose Send car data.","On the phone, open Car link.","Car readings > Read from iDrive."},
+            {"Drive","Jog right for Map or Instruments.","On the map, turn to zoom.","On dials, turn for power history.","Down swaps Road and Panorama.","Peak marks last 60 seconds."},
             {"Efficiency","Press to change the chart.","Turn to compare temperatures.","Jog down to select speed instead.","Mint is live. White is your pick.","OPTION opens Learn and save."},
             {"Controller","Turn to select. Press to open.","Turn to see available actions.","Jog left or press BACK to return.","OPTION opens page settings.","Hold OPTION for the control guide."},
             {"Map updates","Park and keep iDrive awake.","On your phone, tap Offline maps.","Choose the ZIP and optional WLG.","Tap Send to iDrive.","Check the date under Map files."},
@@ -334,8 +328,7 @@ void settings(State& t){
             text(-1342,210,2,accent,"%s target",t.prefs.rate==2?"3-4 Hz":t.prefs.rate==1?"1 Hz":"0.5 Hz");
             const double seconds=t.sessions.period(t.now),speed=t.speedRate.hz(t.now);
             rowLabel(Mark::Power,254,2,dim,"Power");
-            if(t.fromPhone())text(-1342,254,2,accent,"Phone");
-            else if(live&&seconds>0&&t.now-t.sample.powerAt<6000)
+            if(live&&seconds>0&&t.now-t.sample.powerAt<6000)
                 text(-1342,254,2,mint,"%.2f Hz   /   %s",1./seconds,h.combined?"Paired":"Separate");
             else text(-1342,254,2,dim,active?"Waiting for readings":"Inactive");
             rowLabel(Mark::Speed,295,2,dim,"Speed");
@@ -348,8 +341,7 @@ void settings(State& t){
             rowLabel(Mark::Warning,377,2,dim,"Last issue");
             fit(-1342,377,2,h.issueAt?amber:white,252,h.reason());
             if(!t.editing)hintLine="Press to change the update rate.";
-            if(t.fromPhone())rowLabel(Mark::Phone,498,12,accent,"Only changes the car reader.");
-            else{
+            {
                 rowLabel(Mark::History,498,1,dim,"Gaps over 5.5 s");
                 const unsigned gaps=h.gaps+waiting;
                 if(waiting||h.gap)text(-1342,498,1,waiting?amber:accent,"%u   /   %s %.1f s",
@@ -383,7 +375,7 @@ void settings(State& t){
                 rowLabel(Mark::Wheels,378,2,dim,"Tyre readings");
                 text(-1344,378,3,wheels==4?mint:white,"%u / 4",wheels);
                 hintLine="Press to go to Car readings.";
-                rowLabel(Mark::Connection,496,12,accent,t.fromPhone()?"Readings from phone":t.service.attached&&t.service.alive?
+                rowLabel(Mark::Connection,496,12,accent,t.service.attached&&t.service.alive?
                     "Manager service running":"While Wayline is open");
                 break;
             }
@@ -403,19 +395,20 @@ void settings(State& t){
             text(910,300,2,dim,"can read battery and tyre data.");
             text(910,335,2,t.sharing()?mint:dim,"No timer. Stop here or end service.");
             rowLabel(Mark::Lock,371,1,dim,"Location and vehicle ID stay private.");
-            hintLine=!t.relayAvailable()?"Check Companion in NBT Manager.":t.fromPhone()?"Turn off Phone OBD first.":
-                t.sharing()?"Press to stop sharing.":!t.parkedEntry()?"Park and wait for speed data.":"Press to share car readings.";
+            hintLine=!t.companionReady()?"Check Companion in NBT Manager.":
+                t.sharing()?"Press to stop sharing.":"Press to share car readings.";
             rowLabel(Mark::Diagnostics,496,12,accent,t.nativeActive()?"Uses the car battery controller.":"Turn on Car readings for battery data.");
             break;
-        case PhoneBattery:
-            rowLabel(Mark::Phone,217,6,t.fromPhone()?accent:white,t.fromPhone()?t.sample.any?"Receiving":"Waiting for OBD":"Phone OBD");
-            text(910,268,2,dim,"Requires a separate OBD app");
-            text(910,307,2,dim,"with a Bluetooth adapter.");
-            rowLabel(Mark::Info,346,2,dim,"Leave off for the i3 car link.");
-            hintLine=!t.relayAvailable()?"Check Companion in NBT Manager.":t.sharing()?"Stop sending car data first.":(t.nativeActive()||t.automatic())?"Stop car readings first.":
-                t.fromPhone()?"Press to stop phone readings.":!t.parkedEntry()?"Park and wait for speed data.":"Press to use OBD for this session.";
-            rowLabel(Mark::Wheels,498,12,accent,"Battery only. Tyres are unavailable.");
+        case DialSpeed:{
+            rowLabel(Mark::Speed,216,6,white,t.prefs.roadSpeed?"Road speed":"BMW display");
+            const double shown=t.car.displayMph(t.now);
+            stat(274,Mark::Speed,"BMW dial",shown,0," mph");
+            stat(322,Mark::Speed,"Road speed",t.kph()/1.609344,0," mph");
+            text(911,381,1,dim,"Uses road speed if the dial is unavailable.");
+            text(911,412,1,dim,"Trip and learning use road speed.");
+            if(!t.editing)hintLine="Press to change the speed source.";
             break;
+        }
         case Diagnostics:
             if(t.inputHelp&&(!t.granted()||!t.car.connected)){
                 text(910,216,5,white,"In NBT Manager");
@@ -434,7 +427,7 @@ void settings(State& t){
                     rowLabel(Mark::Speed,312,2,dim,t.automatic()?"Waits for fresh speed data.":"Close other diagnostic tools.");
                     rowLabel(Mark::Phone,349,2,dim,t.sharing()?"Sharing with paired phones.":"Phone sharing is off.");
                 }
-                hintLine=t.fromPhone()?"Turn off Phone OBD first.":!t.granted()||!t.car.connected?"Press for setup instructions.":
+                hintLine=!t.granted()||!t.car.connected?"Press for setup instructions.":
                     t.readingSwitch()?"Press to turn off for all trips.":"Press to turn on for every trip.";
             }
             break;
@@ -464,10 +457,10 @@ void settings(State& t){
             unsigned date=t.painter.date(invalid,&area);
             if(date)rowLabel(Mark::Date,230,5,white,"%s   %02u / %02u / %04u",area->code,date%100,date/100%100,date/10000);
             else rowLabel(Mark::Map,230,5,dim,"No map installed");
-            rowLabel(Mark::Station,279,2,dim,"%u charger location%s",t.sites.count,t.sites.count==1?"":"s");
+            rowLabel(Mark::Station,279,2,dim,"%u map sites   /   %u CCS records",t.sites.count,t.fast.count());
             if(date&&!area->uk())rowLabel(Mark::Location,319,2,dim,"%s   /   Keep %s",area->name,area->left?"left":"right");
             else rowLabel(Mark::Location,319,2,dim,"%u GB postcodes",t.postcodes.count);
-            if(invalid||t.sites.rejected||t.postcodes.rejected)rowLabel(Mark::Warning,364,2,amber,"Map files failed validation");
+            if(invalid||t.heights.rejected||t.fast.rejected()||t.sites.rejected||t.postcodes.rejected)rowLabel(Mark::Warning,364,2,amber,"Map files failed validation");
             else if(t.hasGraph()){
                 unsigned d=t.planner.info.date;
                 rowLabel(Mark::Road,364,2,mint,"Offline roads   %02u / %02u / %04u",d%100,d/100%100,d/10000);
@@ -475,6 +468,7 @@ void settings(State& t){
                  t.planner.installed==offline::Bad?"Check the routing area and date":"Add uk.wlg for offline routes");
             rowLabel(Mark::Layers,405,1,white,"Maps %u MiB   /   Manager cap 1536 MiB",
                      unsigned((t.mapBytes()+1048575)/1048576));
+            rowLabel(Mark::Study,449,1,t.heights.open()?mint:dim,t.heights.open()?"Elevation   /   Offline map":"Elevation   /   GPS when available");
             rowLabel(Mark::Source,496,1,accent,"Routing   /   %s",t.manager.source==State::Manager::Offline?"Offline only":
                 t.manager.source==State::Manager::Phone?"Phone only":"Phone first");
             hintLine="Press to check for new files now.";break;

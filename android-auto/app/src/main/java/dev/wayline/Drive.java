@@ -21,10 +21,6 @@ public class Drive extends Service implements LocationListener {
     final ExecutorService io=Executors.newFixedThreadPool(4);
     LocationManager gps;
     NotificationManager notifications;
-    static boolean obdPaused(android.content.Context context){
-        return context.getSharedPreferences("diagnostics",MODE_PRIVATE).getBoolean("paused",false);
-    }
-    boolean paused;
     Energy energy;
     Road road;
     SpeedLimits limits;
@@ -494,7 +490,7 @@ public class Drive extends Service implements LocationListener {
             }
         });
     }
-    String name,ble,routeStatus,chargeStatus,previousNotice="";
+    String name,routeStatus,chargeStatus,previousNotice="";
     double progress,scannedAt;
     long lastFix,lastReading,lastRequest,lastScan;
     volatile int generation;
@@ -778,7 +774,7 @@ public class Drive extends Service implements LocationListener {
         if(intent==null || "stop".equals(intent.getAction())){finishTrip();return START_NOT_STICKY;}
         try{
             saveAir();airProfile.interrupt();airKey=null;
-            paused=false;lastFrame=-1;lastPowerId=-1;liveCar=null;
+            lastFrame=-1;lastPowerId=-1;liveCar=null;
             availabilityRound=0;
             gps.removeUpdates(this);
             ui.removeCallbacksAndMessages(null);
@@ -850,7 +846,6 @@ public class Drive extends Service implements LocationListener {
             // Old consumption windows used a rescaled SOC delta. Keep them separate.
             profileKey=Trim.profileKey(profile);
             initialEfficiency=energy.efficiency;loadTrim(resuming);
-            ble=HeadUnitFeed.status(this);
             routeStatus="Waiting for GPS";chargeStatus="";
             Notification first=notice((reviewing?"Planning route to ":"Starting trip to ")+name,routeStatus);
             if(Build.VERSION.SDK_INT>=29){
@@ -869,7 +864,6 @@ public class Drive extends Service implements LocationListener {
             if(gps.isProviderEnabled(LocationManager.NETWORK_PROVIDER))gps.requestLocationUpdates(LocationManager.NETWORK_PROVIDER,8000,0,this);
             if(autoSimulation){
                 HeadUnitFeed.leave(this);
-                ble="Android Auto simulation";
                 ui.postDelayed(playRoute,1000);
             }else{
                 HeadUnitFeed.watch(this,this);
@@ -904,7 +898,6 @@ public class Drive extends Service implements LocationListener {
     void receiveHeadUnit(HuReading h){
         if(autoSimulation||closed||energy==null)return;
         long t=now();
-        ble=HeadUnitFeed.status(this);
         if(h!=null&&!h.live(t))h=null;
         liveCar=h;
         if(h==null||!h.power(t)){
@@ -1734,7 +1727,8 @@ public class Drive extends Service implements LocationListener {
     }
     List<Stop> lookUpSites(Road r,double at,Point origin,Set<String> saved,TeslaAccess access,List<Stop> wider,double endOfLeg)throws Exception{
         OperatorDirectory operators=new OperatorDirectory(getSharedPreferences("operators",MODE_PRIVATE));
-        try(java.io.InputStream in=AutoPack.ccs(this,operators.merge("ccs",getAssets().open("ccs.jsonl")));
+        try(java.io.InputStream in=origin!=null&&MapRegion.usa(origin.lon,origin.lat)?getAssets().open("us.jsonl"):
+                AutoPack.ccs(this,operators.merge("ccs",getAssets().open("ccs.jsonl")));
             java.io.InputStream fr=operators.merge("fr",getAssets().open("fr.jsonl"));
             java.io.InputStream tesla=access.rows()){
             List<Stop> result=Network.stations(r,at,origin,in,fr,tesla,access,saved,wider,endOfLeg);
@@ -1897,13 +1891,13 @@ public class Drive extends Service implements LocationListener {
                     && (!majorPending || knownBattery && !searching && !loadingTerrain) && canCompare()){
                 compareRoads(tripId+"|"+generation);
             }
-            String source=ble=autoSimulation?"Android Auto simulation":HeadUnitFeed.status(this);
+            String source=autoSimulation?"Android Auto simulation":HeadUnitFeed.status(this);
             JSONObject out=new JSONObject().put("name",name).put("lat",dest.lat).put("lon",dest.lon)
               .put("nominal",energy.nominal).put("soh",energy.soh).put("preferredTarget",energy.preferredTarget).put("targetMph",targetMph)
               .put("tripId",tripId).put("external",external).put("legShared",legShared()).put("legSelected",legSelected())
-              .put("hasAdapter",false).put("headUnit",!autoSimulation).put("simulation",autoSimulation).put("obdPaused",false)
+              .put("headUnit",!autoSimulation).put("simulation",autoSimulation)
               .put("batteryKnown",knownBattery).put("soc",knownBattery?(Object)energy.soc:JSONObject.NULL).put("efficiency",energy.efficiency).put("capacity",energy.capacity).put("maxChargeKw",energy.maxChargeKw).put("reserve",energy.reserve)
-              .put("ble",ble).put("source",source).put("live",fresh()).put("status",status).put("valid",valid).put("positionFresh",!lost && now()-lastFix<8000)
+              .put("source",source).put("live",fresh()).put("status",status).put("valid",valid).put("positionFresh",!lost && now()-lastFix<8000)
               .put("miles",left).put("progress",progress).put("minutes",road==null?0:road.guide.eta(progress,cruise))
               .put("routeVersion",generation).put("teslaChecked",teslaChecked).put("chargeStatus",chargeStatus).put("skipped",skipped.size());
             out.put("preferMajor",preferMajor).put("majorPending",majorPending).put("routeReview",routeReview);
@@ -1961,14 +1955,14 @@ public class Drive extends Service implements LocationListener {
             speedDisplay(out,valid);
             out.put("metric",metric).put("efficiencyUnit",efficiencyUnit).put("muted",muted).put("voiceReady",ready).put("speed",lastSpeed*3.6);
             JSONArray stops=new JSONArray();
-            String title=name+" · "+status,body=source+" · "+ble;
+            String title=name+" · "+status,body=source;
             if(booking!=null)out.put("booking",booking);
             boolean approaching=valid && shuttle && road.checkInAt>=progress && !road.guide.onTransport(progress);
             if(approaching)out.put("crossing",Crossing.forecast(booking,!Guide.france(dest),System.currentTimeMillis(),Double.NaN));
             if(!knownBattery){
                 if(valid)guidance(out,road.guide);
                 title=valid?out.optString("turn")+" · "+distanceText(left)+" to go":title;
-                body=ble+" · Range pending";
+                body=source+" · Range pending";
                 if(valid)for(Stop s:ahead(stations,progress)){
                     if(skipped.contains(s.coords()) || planned(s))continue;
                     stops.put(Availability.describe(s,System.currentTimeMillis()).put("id",s.coords()).put("name",s.name).put("brand",s.network()).put("logo",s.logo).put("teslaSite",s.teslaSite).put("service",s.service).put("motorwayService",s.motorwayService).put("access",s.access)

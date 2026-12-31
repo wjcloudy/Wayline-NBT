@@ -8,6 +8,10 @@ ReadingPlan ReadingPlan::visible(const State& t){
     // also the independent heartbeat. Leave active guidance matched when
     // a different page covers the map.
     r.panels=ChargeLevel;
+    if(!t.service.attached&&t.nativeActive()&&t.learning().enabled){
+        r.feeds|=Altitude;
+        if(t.heights.open())r.feeds|=MapHeight;
+    }
     if(t.book.active()||t.routing())r.feeds|=Location;
     if(t.directory||t.controlsVisible)return r;
     r.rate=t.graphRate();
@@ -40,20 +44,28 @@ ReadingPlan ReadingPlan::visible(const State& t){
         else r.panels|=Voltages|Cells|Charger;
         break;
     case Cabin:r.panels|=Doors|Cluster|Cells;r.feeds|=Interior|Heat;break;
-    case Efficiency:r.panels|=Cells|Cluster;break;
+    case Efficiency:
+        r.panels|=Cells|Cluster;
+        if(t.plot==State::Coverage&&t.heights.open())r.feeds|=MapHeight;
+        break;
     case Journey:case Overview:case Plan:case Chargers:
         r.feeds|=Location;
-        if(t.page==Journey&&!t.book.active())r.panels|=Cluster;
+        if(t.page==Journey&&!t.book.active()){
+            r.panels|=Cluster;
+            if(t.compact()&&!t.prefs.roadSpeed)r.feeds|=Dial;
+        }
         else r.panels|=Cells;
         break;
     case Places:r.feeds|=Location|Destination;break;
     case Options:
+        if(t.menu==DialSpeed)r.feeds|=Dial;
         if(t.menu==VerifyCDS)r.panels|=Cells|Voltages|Wheels;
         if(t.menu==PowerRate&&r.rate==2)r.panels|=SpeedDial;
         break;
     case Drive:{
         if(t.tripView)break;
         if(!t.fullDrive()){r.panels|=Cluster|Cells|Wheels|Voltages;break;}
+        if(!t.prefs.roadSpeed)r.feeds|=Dial;
         if(r.rate==2)r.panels|=SpeedDial;
         // Road and Panorama share the same instrument data. The map adds
         // position and only shows the range in its split-screen footer.

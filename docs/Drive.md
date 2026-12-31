@@ -1,8 +1,8 @@
 # Wayline for a UK BMW i3
 
-**NBT 0.5.12 · Wayline Auto 0.85 · parked test build**
+**NBT 0.5.13 · Wayline Auto 0.86 · parked test build**
 
-Update **wayline-0.5.12.nbt** in Manager. This one package covers the screen, BMW readings, learning, and the route engine. For a phone-free test, add **uk.wlg** under Manager Files and keep an existing UK map pack. For internet routing from the knob, update the optional **Wayline-Auto-0.85.apk** on the phone. No phone is needed for battery, tyres, temperatures or power.
+Update **wayline-0.5.13.nbt** in Manager. This one package covers the screen, BMW readings, learning, and the route engine. For a phone-free test, add **uk.wlg** under Manager Files and keep an existing UK map pack. For internet routing from the knob, update the optional **Wayline-Auto-0.86.apk** on the phone. No phone is needed for battery, tyres, temperatures or power.
 
 ## Which screen do I want?
 
@@ -17,10 +17,10 @@ Update **wayline-0.5.12.nbt** in Manager. This one package covers the screen, BM
 ## Start on the car
 
 1. Park with the car awake and a stable power supply. Open **Media/Radio → App Manager**. Check that Manager accepts bridge 1.26. The release was checked with [Manager 0.57.4](https://github.com/NBTFoundry/manager/releases/tag/v0.57.4). If Foundry is absent, read its [compatibility](https://nbtfoundry.github.io/compatibility.html) and [installation](https://nbtfoundry.github.io/install.html) information first.
-2. On the paired Manager phone open **More → Downloads → Add file**. Select **wayline-0.5.12.nbt** and check the developer, version and permissions. Install it over the earlier Wayline if the identity matches. It has sequence 23. There is no second Core or background package.
+2. On the paired Manager phone open **More → Downloads → Add file**. Select **wayline-0.5.13.nbt** and check the developer, version and permissions. Install it over the earlier Wayline if the identity matches. It has sequence 24. There is no second Core or background package.
 3. If prompted about the developer, compare **aac9 9184 8083 eb97** with the key already approved. Only the public file **wayline-public.pem** belongs in **Car → Developer keys**. Stop if the fingerprint differs or Manager refuses compatibility, signature or version. Keep the private key off the phone and the car.
 4. Grant Car data and Diagnostics for BMW readings, Files for maps and routes, and Service for background collection. Allow Companion if using the phone link and live settings for Manager overrides where offered. The optional extra speed and range readings use Diagnostics. Check grants again after an update.
-5. Start Wayline with other diagnostic tools disconnected. Wait for a fresh BMW speed signal. Check **OPTION → Car readings**, leave **Phone OBD** off and compare Vehicle with the car's instruments. Press on Vehicle for tyres. A resting transmitter can lack a recent sample.
+5. Start Wayline with other diagnostic tools disconnected. Wait for a fresh BMW speed signal. Check **OPTION → Car readings** and compare Vehicle with the car's instruments. Press on Vehicle for tyres. A resting transmitter can lack a recent sample.
 6. Use **Diagnostics** only for a parked, manual read of faults. It does not enable battery readings or clear codes. Dashes indicate missing, expired or unverified readings.
 
 ### Choose defaults in Manager
@@ -40,12 +40,12 @@ Enable **Start with the car** in Manager as well. That starts the collector. Ope
 
 ### Background collection and sharing
 
-**Car readings** defaults to On. A saved Off survives an upgrade, including an earlier version. A damaged preference prevents automatic diagnostic reads. Leave **Phone OBD** off when reading directly from the car. BMW broadcasts such as outside air can still appear when diagnostics are disabled.
+**Car readings** defaults to On. A saved Off survives an upgrade, including an earlier version. A damaged preference prevents automatic diagnostic reads. BMW broadcasts such as outside air can still appear when diagnostics are disabled.
 
 - With Service granted and background readings enabled, the collector can keep running while the native view is minimised or Android Auto owns the screen. Without Service only the viewer polls. Manager can stop a service, the car can sleep and the diagnostic gateway can disappear.
 - One reader looks after trip totals and charging detection. Learning, active charging, opt-in sharing and the visible page add the readings they need. Extra page requests expire after you leave. The stationary car still needs a fresh BMW speed heartbeat. If this disappears the diagnostic loop pauses until speed returns. Check **OPTION → Data status** for ages and reporting tyres.
 - **Drive → OPTION → Power updates** shows two actual update rates, power sample age and interruptions over 5.5 seconds. Press, turn to **Live** and press to save. Normal requests a power pair every two seconds, Faster every second. Live tries 4 pairs per second in one request per pair or 3 pairs per second with two separate reads. Slow replies and busy gateways reduce the rate. Drive, Battery, the pack inspector and this setting can request the higher rate. The collector returns to Normal in the background.
-- On the [rate screen](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.12/Power-rate.png), **Paired** means both pack readings came in one reply. **Separate** means two. **CDS** is the normal BMW speed signal. **CDS + cluster** indicates recent additional speed updates from the instrument cluster. The extra reads only use idle gaps during Live when moving on Drive or checking this setting. They stop when the normal feed is fast, the car stops or power needs the time. A parked check should show CDS alone. The display counts new timestamps, including fresh reports of an unchanged value.
+- On the [rate screen](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.13/Power-rate.png), **Paired** means both pack readings came in one reply. **Separate** means two. **CDS** is the normal BMW speed signal. **CDS + cluster** indicates recent additional speed updates from the instrument cluster. The extra reads only use idle gaps during Live when moving on Drive or checking this setting. They stop when the normal feed is fast, the car stops or power needs the time. A parked check should show CDS alone. The display counts new timestamps, including fresh reports of an unchanged value.
 - **Efficiency → OPTION → Learn and save** is independent of phone sharing and works while moving. A complete fresh pair starts the saved profile. It checkpoints about each minute and on orderly closure. A shutdown can discard recent unsaved samples. Idle periods, stale input and speed below 5 mph earn no distance. No artificial two-hour limit applies to local readings or training.
 - Enable **OPTION → Send car data** only if you want a session shared with **all** paired Manager phones that have Companion access. There is no session timer. Turn off **Send car data** or end the service to stop it. A large map upload can pause polling. The widget hides stale data and resumes automatically afterwards. A sustained disconnect ends the background widget link after 45 seconds. Older senders that explicitly set an expiry keep that limit. Verify a changing EV1 record under **Car → Wayline → Phone page**. S denotes the pack, X unavailable and C a legacy generic percentage that needs verification. Position and route sharing are separate.
 - Use **MENU → Minimise**, then select Android Auto in Manager or use BACK in Manager to return to iDrive. Wayline cannot launch the receiver directly. Check fresh phone values after changing apps. Stale readings must disappear.
@@ -62,7 +62,7 @@ Enable **Start with the car** in Manager as well. That starts the collector. Ope
 | Right and Down | Take the labelled shortcut or change a view. In text entry Right submits and Down changes between ABC and 123. Turn to the mark immediately before A or 0 and press to erase |
 | OPTION | Open contextual settings. Hold it for the Control guide. In All pages a short press opens the guide |
 | MENU from All pages | Minimise to Manager. The service can continue |
-| MAP, NAV, MEDIA, COM | Journey, Places, Music and Phone link if Manager forwards those events. Hiding Music disables its shortcut |
+| MAP, NAV, MEDIA, COM | MAP starts at Journey and NAV at Places. Repeating either key cycles Journey, Overview, Places and Chargers. MEDIA opens Music if enabled. COM opens Phone link, then the sharing setting. Manager has to forward these events |
 
 The arrow is the default map marker. **OPTION → Map marker** offers the high-angle i3. Vehicle model selects the i3 or i3s. The controls work without touch. Controller activity counts do not establish raw touchpad gesture support.
 
@@ -76,25 +76,26 @@ Unplug the car and open **Drive**. Jog **Right** to switch between **Instruments
 | **M1 Map** | A map beside speed, two peak readings, current power, a compact scrolling trace, four tyre temperatures and pressures, torque and motor, inverter and cell temperatures. BMW split screen adds range, trip efficiency and recovered energy below. |
 | **A4 Panorama** · optional instruments | Speed in the centre, a wide power trace and a row of motor, inverter, cell, efficiency and recovery readings. The map is still M1. |
 
-To change instruments, jog **Down** in Drive to open **Settings → Instruments**. Press to edit, turn to compare the previews, then press to save. **Left** or **BACK** cancels an edit. Press **BACK** after saving to return to Drive. The setting also follows **Power updates** under Settings. On upgrade, all former test layouts start on Road. The previous map choice, car settings and learning data stay intact.
+Jog **Down** in Drive to switch between **Road** and **Panorama**. The cue names the layout you will get. From the shared map, this returns to the selected instruments. To preview and choose in Settings, open **OPTION → Instruments**. Press to edit, turn to compare layouts and press to save. **Left** or **BACK** cancels the edit.
 
 - **On Road and Panorama**, turn to select 30, 60 or 120 seconds of graph history. **On Map**, the trace stays at 60 seconds. Turn left to zoom out and right to zoom in. **Press** opens Trip. Jog **Up** for Menu, then turn past Car to open All pages.
 - **Settings → Control icons** offers Frost (C3) and Clear ring (C1). **Button finish** changes named keys such as MENU and NAV. **Colour theme** selects Ice or Ember, including the map. **Highlight style** changes the selected row. Back cancels an edit. Press to save. The native app retains these choices over same-publisher in-place upgrades that keep its data. Manager overrides take precedence for the separate options they cover. Clearing Manager data can remove settings and learned history.
 - The battery icon and percentage are white above 30%, orange at 30% or below and red at 10% or below. Dashes mean no fresh reading. The pack temperature on Drive is labelled **Battery**.
+- Under **Speed display**, BMW display uses the indicated speed if available. Wayline falls back to Road speed. Trip and training always use road speed.
 - **Cabin** uses a single overhead cutaway for each model. It can show three levels of driver seat heating. Press for doors and boot. Turn for Actions. Right opens Drive. Other vehicle and battery views retain their full rotations.
 - The instrument views request torque and the motor, inverter, cell and tyre temperatures while visible. Unavailable values show dashes. The 3D vehicle view still uses the brake signal.
 - The two peak markers hold the highest measured draw and recovery from the last **60 seconds**. Graphs and instrument tracks ease between received values. Live history follows by up to 0.45 seconds to absorb uneven delivery. Missing intervals remain gaps. No animation supplies the trip computer, peaks or training.
 
-For raw signal sources and refresh targets see [Vehicle data](https://github.com/wjcloudy/Wayline-NBT/blob/v0.5.12/docs/Compatibility.md#refresh-and-speed-sources).
+For raw signal sources and refresh targets see [Vehicle data](https://github.com/wjcloudy/Wayline-NBT/blob/v0.5.13/docs/Compatibility.md#refresh-and-speed-sources).
 
 ## Pair Wayline on Android
 
 **Keep the NBT Manager app paired. Wayline needs a second pairing of its own.** The apps use separate Android keys. Wayline can suggest the car network when connected, but cannot read the other app's key or confirm its pairing. Each pairing uses one of [four Manager slots](https://github.com/NBTFoundry/manager/blob/main/PROTOCOL.md#L896-L904). Updating the same Wayline installation preserves its own key.
 
-1. Install **Wayline-Auto-0.85.apk** on Android for the companion or Google's desktop head unit. This build uses **dev.wayline.autopreview** and the same local signing certificate as the 0.82 test APK.
-2. Park. On iDrive open **NBT Manager → Settings → Pair a phone**. On Android join the car's network. Open **Pair Wayline** and pick **Wi-Fi Direct** or **Car hotspot** to match it. The hotspot is the usual choice during [wireless projection](https://github.com/NBTFoundry/manager/blob/main/docs/android-auto-wifi.md). Allow precise location to identify the Wi-Fi network.
+1. Install **Wayline-Auto-0.86.apk** on Android for the companion or Google's desktop head unit. This build uses **dev.wayline.autopreview** and the same local signing certificate as the 0.82 test APK.
+2. Park. On iDrive open **NBT Manager → Settings → Pair a phone**. On Android open **Pair Wayline**. Tap **Scan car QR code** on Android 10 or later, scan the Wi-Fi code on iDrive and allow Android to connect. If you already use the hotspot for Android Auto, keep that connection. You can also join manually. Pick **Wi-Fi Direct** or **Car hotspot** to match it. The hotspot is the usual choice during [wireless projection](https://github.com/NBTFoundry/manager/blob/main/docs/android-auto-wifi.md). Allow precise location to identify the Wi-Fi network.
 3. Tap **Request code**. Compare all six digits before confirming on iDrive. Tap **Check confirmation** on the phone. In **Car link → Car connection**, choose **Check file access** if sending maps or routes.
-4. To see car readings, choose **Settings → Send car data** on iDrive. Choose **Car link → Car readings → Read from iDrive** on Android. Check for Live and compare the percentage with the dashboard. No dongle or separate bridge APK is needed. Use trusted car Wi-Fi. The connection is authenticated and unencrypted.
+4. To see car readings, choose **Settings → Send car data** on iDrive. Choose **Car link → Car readings → Read from iDrive** on Android. Check for Live and compare the percentage with the dashboard. Use trusted car Wi-Fi. The connection is authenticated and unencrypted.
 5. To keep readings current under Maps, select **Keep widget live** in Car readings and allow notifications. Stop from the notification. Access ends on revocation or a sustained disconnect. Android may delay widget updates. Check the timestamp and live screen.
 
 ### Navigate using the controller
@@ -118,7 +119,7 @@ Start a trip on Android by searching, using the microphone or sharing a place. T
 
 For Drive files, open **Offline maps → Choose map files**. Select one regional ZIP and, if needed, its matching WLG. Keep the ZIP closed. After checking the files on the phone, choose **Send to iDrive** in the parked car. **Install on this phone** updates the phone and Android Auto separately. **Download a map instead** can check for updates without a GitHub account. See [downloads, storage and USB](Maps.md).
 
-The region ZIP and optional road file are separate from the app. The UK map needs about 391 MiB or 1.22 GiB with offline roads. Earlier UK files from 27 December are still valid. The quota is not a free-space guarantee. Use **OPTION → Map files** to confirm the region and dates. The UK data includes 8,013 sites and 1,748,497 GB postcode centres. Use phone search for BT addresses. Outside the UK the GB index is ignored.
+The region ZIP and optional road file are separate from the app. The UK map needs about 452 MiB or 1.29 GiB with offline roads. The r2 map ZIP adds elevation. Reuse the matching 27 December road network. Existing r1 maps still work without the new slope display. The quota is not a free-space guarantee. Use **OPTION → Map files** to confirm the region and dates. The UK data includes 8,013 sites and 1,748,497 GB postcode centres. Use phone search for BT addresses. Outside the UK the GB index is ignored.
 
 The routing file is experimental. No guarantee of access, safe turns, current restrictions or accurate arrival times. Check the actual entrance and current signs. Only configured live sources can provide incident or availability reports. The offline charger points are approximate. The demo uses simulated data.
 
@@ -140,9 +141,9 @@ For an inactive developer account, check [your Play Console status](https://play
 
 Select radio or Bluetooth audio in BMW. The current ARM runner cannot pass raw tuner text to this package. Radio still plays through BMW. The optional Music page supports the phone link. On the phone, **Car link → YouTube Music → Set up track details** requests Android notification access. It is a broad permission. Only grant it if you want the YouTube Music link, then choose **Link YouTube Music** and check the stop notification. The phone remains the audio player. The app cannot change the factory source or guarantee station metadata.
 
-**Charging** and **Battery** distinguish signed pack power, cell voltage spread and thermal readings. The efficiency views learn net energy against speed and outside temperature. Cell temperature is a separate condition. Sparse regions stay untrained. A reading is not proof of how much power the battery heater or chiller used. Use the training view to check support before trusting a comparison.
+**Charging** and **Battery** distinguish signed pack power, cell voltage spread and thermal readings. The efficiency views learn net energy against speed and outside temperature. Cell temperature is a separate condition. The model fills all 418 cells with estimates. Training shows real distance and how much each estimate uses observations from that cell or its neighbours. A reading is not proof of how much power the battery heater or chiller used. Use the training view to check support before trusting a comparison.
 
-On **Efficiency**, Contours opens first. Turn for outside temperature and jog Down to inspect speed in 5 mph steps. Press or jog Right to cycle through 3D surface, curves, training and cell temperature. A separate live mark follows the current speed and air while you inspect another bin. Training shows sample distance. Previous wide-band history is retained for estimates. More detailed bins start empty to avoid inventing history.
+On **Efficiency**, Contours opens first. Turn for outside temperature and jog Down to inspect speed in 5 mph steps. Press or jog Right to cycle through 3D surface, curves, training and cell temperature. A separate live mark follows the current speed and air while you inspect another bin. Training shows sample distance. Previous wide-band history is retained for estimates. [Learn how the model works](Efficiency.md). The free map and Training show estimated slope when moving with a fresh heading and a matching terrain pack.
 
 ## End the parked test
 

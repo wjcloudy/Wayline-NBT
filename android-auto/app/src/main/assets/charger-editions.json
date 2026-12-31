@@ -1,0 +1,21 @@
+{
+  "UK": {
+    "date": "2026-12-31",
+    "entries": 828,
+    "sha256": "c83431e2628a94b6a13228011bea574c5aa66a6ece0b5d747dfb224a41f8c513",
+    "source": "OpenStreetMap · ODbL 1.0"
+  },
+  "US": {
+    "date": "2026-12-31",
+    "entries": 5300,
+    "sha256": "c631cddf00cd46f11a8fcc7c9d661ce5845756966fa36696dbde037018a85cc3",
+    "source": "OpenStreetMap · ODbL 1.0"
+  },
+  "FR": {
+    "date": "2026-12-31",
+    "entries": 13716,
+    "sha256": "63710ce8811c781e24277ae5145e1e8036b754a349c0eb029ba0a556e9e816d1",
+    "source": "IRVE · Licence Ouverte 2.0",
+    "ports": "4f80bcd438c3c00ed3f51af8943a65b1c97ac8b9b003d94acb17186a28d3fb33"
+  }
+}

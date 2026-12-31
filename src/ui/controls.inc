@@ -39,7 +39,7 @@ struct Actions {
             if(!t.tripView)turn=t.driveMap()?"Zoom map":"Graph duration";
             push=t.tripView?"Live power":"Trip figures";
             right=t.tripView?"Efficiency":!t.fullDrive()?"Charging":t.driveMap()?"Instruments":"Map";
-            down=t.tripView?"Cabin":"Instrument layout";break;
+            down=t.driveDown();break;
         case Cabin:
             push=t.doorView?"Climate":"Doors and boot";
             right="Drive";down="Next action";break;
@@ -76,7 +76,7 @@ struct Actions {
                 push=t.choosingPin?"Find chargers":t.placeNeedsLink()?"Phone setup":
                     t.reviewOnly()?"Review on phone":t.localRoute()?"Offline route":"Calculate route";
                 if(!map)right="Preview map";
-                else if(c.local&&t.sites.count)right="Local chargers";
+                else if(c.local&&t.chargerCount())right="Local chargers";
             }else if(c.mode==Controls::Offer){turn="--";push="Use this route";}
             else if(c.mode==Controls::Saved){push=t.book.entries[c.row].valid?"Route overview":"Phone setup";down=turn;}
             else{
@@ -100,7 +100,7 @@ struct Actions {
             down=turn;break;
         case Chargers:
             if(t.count())turn="Next charger";
-            right=t.canPick()?"Search postcode":!t.sites.count?"Map files":"Places";
+            right=t.canPick()?"Search postcode":!t.chargerCount()?"Map files":"Places";
             push=t.count()?t.stationAction():right;
             down=t.chargerAction();
             break;
@@ -221,9 +221,9 @@ void controlsPage(const State& t){
     };
     if(t.musicShown())key(-1,101,"MEDIA",t.page==Media&&!t.directory&&!t.inShortcuts()?"Audio":"Music");
     key(0,101,"MENU",t.directory&&!t.inShortcuts()?"Minimise":"All pages");
-    key(1,101,"MAP","Journey");
-    key(-1,172,"COM","Phone link");
-    key(1,172,"NAV","Places");
+    key(1,101,"MAP",titles[t.nextNav(Journey)]);
+    key(-1,172,"COM",t.phoneSettingsKey()?"Sharing":"Phone link");
+    key(1,172,"NAV",titles[t.nextNav(Places)]);
     key(-1,439,"BACK","Return");key(1,439,"OPTION",t.directory?"Guide":t.page==Options?"Close":t.page==Efficiency&&!t.demo?"Learning":"Settings");
     if(!small){
         centre(centreX,462,12,dim,"Hold OPTION");

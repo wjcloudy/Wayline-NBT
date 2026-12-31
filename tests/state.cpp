@@ -153,7 +153,9 @@ static void instrumentTests(){
     for(bool narrow:{false,true}){
         s.narrow=narrow;
         for(bool wide:{false,true}){
-            s.tilt(1);assert(s.page==Options&&s.menu==InstrumentLayout&&!s.editing);
+            s.tilt(1);assert(s.panorama()&&s.page==Drive);
+            s.tilt(1);assert(!s.panorama()&&s.page==Drive);
+            s.options();s.menu=InstrumentLayout;
             s.press();assert(s.editing);
             s.dial(1);s.back();assert(!s.editing&&!s.prefs.wideInstruments);
             s.press();s.dial(wide?-1:2);s.press();s.back();
@@ -166,7 +168,8 @@ static void instrumentTests(){
             assert((p.feeds&ReadingPlan::Location)&&!(p.feeds&ReadingPlan::AllInputs)&&!p.rate);
             Cockpit saved;
             assert(saved.load(s.storage)&&saved.wideInstruments==wide&&saved.shared);
-            s.tilt(1);s.horizontal(1);s.dial(1);s.horizontal(-1);s.back();
+            s.tilt(1);assert(!s.driveMap()&&s.panorama()!=wide);
+            s.tilt(1);s.horizontal(1);
             assert(s.driveMap()&&s.prefs.wideInstruments==wide);
             s.press();assert(s.tripView&&!s.driveMap()&&!s.panorama());
             s.back();assert(s.driveMap());
@@ -192,14 +195,32 @@ static void instrumentTests(){
         assert(migrated.tariff==39&&migrated.focus==1&&migrated.markers==2);
         assert(!migrated.ember&&!migrated.rings);
         migrated.ember=(old&1)!=0;migrated.rings=(old&2)!=0;
+        assert(!migrated.roadSpeed);migrated.roadSpeed=old&4;
         migrated.wideInstruments=true;assert(migrated.save(s.storage));
         Cockpit verify;assert(verify.load(s.storage)&&verify.wideInstruments&&verify.shared&&verify.speech);
+        assert(verify.roadSpeed==migrated.roadSpeed);
         assert(verify.ember==migrated.ember&&verify.rings==migrated.rings&&verify.markers==2);
         b[3]='5';b[4]=32;sum=crc(b,10);memcpy(b+10,&sum,4);
         assert(storeFile(s.storage,"cockpit.bin",b,sizeof b));
         assert(!verify.load(s.storage)&&verify.wideInstruments);
     }
-    puts("PASS WLC4 layouts, WLC5 theme and ring round trips and reserved bit refusal");
+    puts("PASS WLC4 layouts, WLC5 theme, WLC6 speed and ring round trips and reserved bit refusal");
+    s.go(Vehicle);s.depth=0;
+    for(int key:{Journey,Places}){
+        s.navigationKey(key);assert(s.page==key);
+        for(int i=0;i<12;i++){
+            int next=s.nextNav(key);
+            assert(next==pages[s.page==Chargers?MapPage:s.destinationIndex()+1]);
+            s.navigationKey(key);assert(s.page==next&&s.depth==1);
+        }
+        s.back();assert(s.page==Vehicle&&!s.depth);
+    }
+    s.navigationKey(Journey);s.navigationKey(Places);assert(s.page==Places);
+    s.navigationKey(Journey);assert(s.page==Journey);
+    s.communicationKey();assert(s.page==Link);
+    s.communicationKey();assert(s.page==Options&&s.menu==ShareEV&&!s.editing);
+    s.communicationKey();assert(s.page==Link);
+    puts("PASS MAP, NAV and COM cycle without stacking, sending or changing consent");
 }
 static void radioTests(){
     Radio r;uint8_t buffer[512]={};
@@ -258,6 +279,9 @@ static void enduranceTest(){
             auto& measured=restored.fine.bins[FineGrid::temp(13)][FineGrid::band(48)];
             assert(fabs(measured.miles-48.*tick/1800)<.00001);
             assert(fabs(measured.efficiency()-4.)<.00001);
+            assert(restored.validFits());
+            auto fit=restored.estimate(FineGrid::temp(13),FineGrid::band(48));
+            assert(fit.direct>.7&&fit.direct<=1&&fit.nearby==0);
         }
     }
     assert(learn.checkpoint(dir,p)&&learn.revision==hours*60+1);

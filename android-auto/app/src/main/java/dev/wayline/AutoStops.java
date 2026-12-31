@@ -45,7 +45,7 @@ final class AutoStops extends Screen {
         SharedPreferences pref=app.getSharedPreferences("tesla-access",Context.MODE_PRIVATE);
         TeslaAccess allowed=TeslaAccess.cached(pref);
         Set<String> seen=new HashSet<>();
-        for(String region:new String[]{"ccs","fr","tesla"}){
+        for(String region:MapRegion.usa(here.lon,here.lat)?new String[]{"us"}:new String[]{"ccs","fr","tesla"}){
             if(region.equals("fr")&&(here.lat>51.7||here.lon< -6))continue;
             InputStream raw=region.equals("tesla")?allowed.rows():data.merge(region,app.getAssets().open(region+".jsonl"));
             try(BufferedReader in=new BufferedReader(new InputStreamReader(region.equals("ccs")?AutoPack.ccs(app,raw):raw,StandardCharsets.UTF_8))){

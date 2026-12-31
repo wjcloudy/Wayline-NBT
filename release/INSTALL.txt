@@ -1,4 +1,4 @@
-Wayline 0.5.12   /   BMW i3 NBT EVO   /   Android 0.85
+Wayline 0.5.13   /   BMW i3 NBT EVO   /   Android 0.86
 Beta software for NBT Manager. Install and use at your own risk.
 Test while parked. No firmware is included.
 
@@ -7,9 +7,9 @@ If NBT Manager is installed
    accepts bridge 1.26. Version 0.57.4 accepted the package in local tests.
    Version 0.43.0 cannot grant it. Never override a refusal.
 2. Use the paired NBT Manager phone app. More > Downloads > Add file,
-   select wayline-0.5.12.nbt, check version and permissions and install.
+   select wayline-0.5.13.nbt, check version and permissions and install.
    This is one signed package including the optional background service.
-   The version sequence is 23. The private signing key stays off the phone.
+   The version sequence is 24. The private signing key stays off the phone.
 3. A new developer key, if needed, is added under Car > Developer keys.
    Only import wayline-public.pem. Compare both devices with the expected
    fingerprint aac9 9184 8083 eb97. Stop on a mismatch.
@@ -21,7 +21,7 @@ If NBT Manager is installed
    This edition gets BMW range from the instrument cluster using Diagnostics.
    Read permissions include the motor and charger where supported.
 5. OPTION > Car readings defaults to On. A saved Off is remembered.
-   Wait for a fresh BMW speed signal. Keep Phone OBD off. Compare
+   Wait for a fresh BMW speed signal. Compare
    battery and tyre data with BMW while parked. OPTION > Data status
    shows freshness. Drive > OPTION > Power updates records interruptions.
 6. In Manager use Background car readings On. Start page Drive, Resume,
@@ -37,9 +37,9 @@ If NBT Manager is installed
 
 Drive and audio
 In Drive, jog Right to switch between Instruments and M1 Map. A1 Road
-is the default instrument panel. To choose A4 Panorama, jog Down to
-Instruments, press, turn to A4 and press to save. BACK returns to Drive.
-Left or BACK cancels an edit. From the map, either returns to Instruments.
+is the default instrument panel. Jog Down to switch between A1 Road and
+A4 Panorama directly. MAP and NAV cycle through the navigation pages.
+Use Settings > Speed display for BMW display or Road speed.
 Turn on instruments for 30, 60 or 120 seconds of history. Press for Trip.
 On M1 Map, turn left to zoom out and right to zoom in. History stays at 60 s.
 Settings > Colour theme offers Ice blue and Ember. Control icons offers Frost and
@@ -57,10 +57,10 @@ Accepted native routes use English cues while Wayline is in front. Test
 volume and the radio or Bluetooth mix before use. No phone update needed.
 
 Optional phone and navigation
-Install phone/Wayline-Auto-0.85.apk. Keep the NBT Manager app paired.
-Wayline needs a separate pairing. Join the car Wi-Fi. On iDrive open
-NBT Manager > Settings > Pair a phone. On Android tap Pair Wayline, check
-the network and tap Request code. Match all six digits. Accept on iDrive
+Install phone/Wayline-Auto-0.86.apk. Keep the NBT Manager app paired.
+Wayline needs a separate pairing. On iDrive open NBT Manager > Settings
+> Pair a phone. On Android tap Pair Wayline. Choose Scan car QR code
+on Android 10+ or join the Wi-Fi manually. Tap Request code. Match all six digits. Accept on iDrive
 then tap Check confirmation on the phone. Open Car link > Car connection
 > Check file access before sending a trip or maps.
 
@@ -90,10 +90,12 @@ the space needed. Keep this page open and the car awake. Install on this
 phone updates Android and Android Auto separately. Download a map instead
 downloads public updates without a GitHub account.
 
-UK map with chargers and GB postcodes needs 391 MiB. With offline roads
-allow 1.22 GiB plus working space. The maximum is 1,024 MiB per file and
+UK r2 map with terrain, chargers and GB postcodes needs 452 MiB. With offline roads
+allow 1.29 GiB plus working space. The maximum is 1,024 MiB per file and
 1,536 MiB for all Wayline Files. Manager checks actual car space.
-A previous UK December kit can stay installed. For manual imports, keep
+UK r1 maps still work without terrain. Keep the matching road network.
+Free drive and Efficiency > Training show an estimated slope while moving.
+Allow for terrain errors on bridges, in tunnels and on bends. For manual imports, keep
 the dated regional ZIP intact. Rename the matching WLG file to uk.wlg,
 including outside the UK. Use Manager Files for manual imports.
 Wayline Auto handles the filename for you. Check region and dates under OPTION > Map files.
@@ -109,10 +111,9 @@ navigation. If Manager declines the package, check bridge 1.26 and
 permissions. Do not change the car firmware for a phone or desktop test.
 
 SHA-256
-8659abc203b73f8548f038a70c2427acce0c8ed6f25b516b0d23565730cb4d7f  wayline-0.5.12.nbt
-cbe9b623817b85f172e4da61a395f58dd58d8f3eb87c255814b6ab91d37f6a16  phone/Wayline-Auto-0.85.apk
+dd40250392d54e9d5f3124c22d61c4896e62cd0dffe9c2d402acbb9b4aef334d  wayline-0.5.13.nbt
+a6fa45e2776ebef7359a642dc372f262c12ad30a4dee6a1fc979a69e6c6af112  phone/Wayline-Auto-0.86.apk
 aac991848083eb978e957c8964a44aea0a13569039e07f48cea303796c622595  NBT public key DER
 54565e4171bea0d565a6395970ce6091d4d59f00dcd5174b0ebfb29fa4305f63  wayline-public.pem
-17795089ba34ea035b972003df94429451ba5f723e21a80b8551afdf1e4dacb0  Wayline-UK-20261227-r1.zip
-a1d73a8da1ea0186ea357f33c97a8be89c813b64030d3bd002bbeccd54cd6011  Wayline-UK-20261227.zip
+89639c41120d62e0e0d8032ea7447d2df67fd09f45881ea8c6832623762a1de1  Wayline-UK-20261227-r2.zip
 dec49e610219c9d86adc53b4d74702aa079ecf3057e51a03bf67895e4fa21dea  uk.wlg

@@ -172,7 +172,7 @@ struct View {
         }
         if((r&&matched&&distance+8<r->length)||std::isfinite(bearing)){
             double angle=bearing-1.5707963267948966;
-            if(r&&matched){
+            if(r&&matched&&!std::isfinite(bearing)){
                 Geo next=r->point(distance+30);
                 angle=atan2(v(next)-v(here),u(next)-u(here));
             }
@@ -292,11 +292,17 @@ void draw(State& t){
     bool matched=!preview&&!offer&&book.ready(t.now);
     Geo here{};
     bool valid=t.position(here);
-    if(matched)here=route->point(book.progress);
     const bool follow=t.page==Journey||t.driveMap();
     bool guide=matched&&follow;
     const bool freeDrive=!route&&!preview&&valid&&follow;
-    const double bearing=freeDrive&&t.course.known()?motion.course.value(t.now):NAN;
+    // Camera, route stroke, labels, marker and both backends use the
+    // same pose. Guidance text and speech keep the actual matched fix.
+    double progress=book.progress;
+    if(!t.demo&&guide)progress=t.mapTrack.route(t.now,book,t.kph());
+    else if(!t.demo&&freeDrive)here=t.mapTrack.free(t.now,t.car.gps,here,t.kph());
+    else t.mapTrack=MapTrack();
+    if(matched)here=route->point(progress);
+    double bearing=freeDrive&&t.course.known()?motion.course.value(t.now):NAN;
     Camera desired=camera(t,here,valid);
     if(preview){
         const double scales[]={1.5,3.,6.,15.,50.};
@@ -308,11 +314,18 @@ void draw(State& t){
         plane.active=true;
         if(std::isfinite(bearing)){plane.fx=sin(bearing);plane.fy=-cos(bearing);}
     }
-    if(plane.active||(guide&&t.chase&&plane.follow(*route,book.progress,desired))){
+    if(guide&&plane.follow(*route,progress,desired)){
+        if(!t.demo){
+            bearing=t.mapTrack.turn(atan2(plane.fx,-plane.fy));
+            plane.fx=sin(bearing);plane.fy=-cos(bearing);
+        }
+        plane.active=t.chase;
+    }
+    if(plane.active){
         desired=Camera(desired.offset(plane.fx*152,plane.fy*152),desired.metres/Chase::density());
         desired.perspective=true;
     }else if(guide){
-        Geo p=route->point(book.progress+125*desired.metres);
+        Geo p=route->point(progress+125*desired.metres);
         desired=Camera(desired.offset(limit(desired.dx(p)*.54,-70,70),
                        limit(desired.dy(p)*.54,-58,58)-18),desired.metres);
     }
@@ -347,7 +360,7 @@ void draw(State& t){
     }
     View map(view,cx,cy);
     if(route){
-        double m=matched?book.progress:0.;
+        double m=matched?progress:0.;
         map.path(*route,0,route->length,15,skin(0x04142b));
         map.path(*route,0,m,6,skin(0x7093aa));
         map.path(*route,m,route->length,11,routeEdge());
@@ -374,7 +387,7 @@ void draw(State& t){
     }
     if(plane.active)for(int j=-52;j<74;j++)wash(0,149+j,880,1,palette::warm?0x6a141c:0x143556,
         unsigned(244*ease(1.-fabs(j)/(j<0?52.:74.))));
-    if(valid)map.car(here,route,book.progress,matched,t.arrow,t.prefs.sport,bearing);
+    if(valid)map.car(here,route,progress,matched,t.arrow,t.prefs.sport,bearing);
     if(roads)labels(*frame,ox,oy,guide||freeDrive,t.compact(),preview);
     if(preview){
         marker(415,302,21,skin(0x008ef8));screen.disc(415,302,5,white);
@@ -396,6 +409,12 @@ void draw(State& t){
         for(int i=0;i<140;i++)screen.pixel(edge-140+i,y,c,ramp[i]);
     }
     const char* issue=!roads?(!frame?"Loading map":"Map unavailable"):frame->bad?"Partial coverage":nullptr;
+    if(freeDrive&&std::isfinite(t.incline.slope)){
+        glass(38,103,272,78,14);
+        slopeMark(78,140,t.incline.slope,41);
+        text(120,132,1,dim,"Estimated slope");
+        slopeValues(t.incline,290,165,6);
+    }
     if(t.driveMap()){
         for(int j=0;j<100;j++)screen.span(0,edge,H-100+j,bg,unsigned(211*ease(j/85.)));
         text(36,473,0,white,"~ OpenStreetMap contributors");

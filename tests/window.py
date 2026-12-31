@@ -212,6 +212,13 @@ def test(folder):
         box=(1190,320,1320,370)
         assert invalid.crop(box).tobytes()==missing.crop(box).tobytes()
         d.push(128);d.shot("no-route",2)
+        for expected in (1,9,7,2):
+            d.push(128);d.shot(page=expected,delay=.44)
+        d.push(4);d.shot(page=0,delay=.5)
+        for expected in (9,7,2,1,9):
+            d.push(64);d.shot(page=expected,delay=.44)
+        d.push(128);d.shot(page=2,delay=.45)
+        print("PASS physical MAP and NAV cycle all four pages, BACK returns to Vehicle")
         d.push();d.shot(page=9)
         d.push(8);d.shot("settings",12)
         d.report(folder,"sensors.SOCBatteryHybrid",74.2,3)

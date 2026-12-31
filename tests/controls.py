@@ -25,7 +25,13 @@ def run(service):
         page=root/'page'
         fp=page.open('w+b')
         ev=root/'events'
-        env=dict(os.environ,NBT_DATA_DIR=folder,NBT_FILES_DIR=folder,NBT_CDS_DIR=folder,
+        # Only the fixture below may compete for the nearest stop.
+        assets=root/'assets'
+        assets.mkdir()
+        for path in Path('build/resources').iterdir():
+            if not path.name.startswith("ccs-"):
+                (assets/path.name).symlink_to(path.resolve())
+        env=dict(os.environ,NBT_ASSETS_DIR=str(assets),NBT_DATA_DIR=folder,NBT_FILES_DIR=folder,NBT_CDS_DIR=folder,
             NBT_LAUNCH='user',WAYLINE_DEMO='0')
         os.dup2(fp.fileno(),11)
         for name in ('gb.wlx','uk.wlv'):

@@ -44,5 +44,15 @@
   ["LE", "E.Leclerc", "Leclerc"],
   ["OC", "Ouest Charge"],
   ["SR", "Swarco", "Swarco E.Connect"],
-  ["SH", "Shell Recharge", "Shell", "Shell Recharge Solutions"]
+  ["SH", "Shell Recharge", "Shell", "Shell Recharge Solutions"],
+  ["EA", "Electrify America", "Electrify America LLC"],
+  ["VG", "EVgo", "EVgo Network"],
+  ["CQ", "ChargePoint", "ChargePoint Network"],
+  ["IN", "IONNA"],
+  ["RE", "Red E", "Red E Charging"],
+  ["EN", "EV Connect"],
+  ["CL", "ChargeLab"],
+  ["BK", "Blink", "Blink Charging"],
+  ["FE", "Francis Energy"],
+  ["RI", "Rivian Adventure Network", "Rivian"]
 ]

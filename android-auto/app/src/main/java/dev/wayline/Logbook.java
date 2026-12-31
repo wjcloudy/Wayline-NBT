@@ -3,7 +3,7 @@ import android.content.SharedPreferences;
 import org.json.*;
 import java.util.*;
 
-// Raw GPS fixes, destination names and OBD frames never enter the log.
+// Raw GPS fixes, destination names and car messages never enter the log.
 final class Logbook {
     final SharedPreferences store;
     long start=System.currentTimeMillis();
@@ -23,7 +23,7 @@ final class Logbook {
         origin=-1;frozen=null;
         if(plot.length()>0 && plug<0)startReason=resumed?"Journey resumed":reason;
     }
-    // Each row is [trip miles, original prediction, OBD, segment start,
+    // Each row is [trip miles, original prediction, measured charge, segment start,
     // optional trim details, prediction from the last accepted adjustment].
     // Retain the full distance axis. Thin ordinary points before trim events.
     void append(JSONArray row)throws JSONException{

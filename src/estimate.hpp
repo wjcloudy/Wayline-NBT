@@ -1,5 +1,5 @@
 #pragma once
-#include "routes.hpp"
+#include "height.hpp"
 
 namespace wayline {
 // Current UK civil clock rules for route ETAs without a host TZ database.
@@ -31,12 +31,25 @@ struct Estimate {
     double delay=0,left=0,minutes=0,arrival=NAN,lowest=NAN,surplus=NAN;
     Energy energy={0,0,NAN,0};
     const Station* first=nullptr;
-    void segment(double miles,int target,const Section* s=nullptr,double fraction=0){
+    const atlas::RoadHeights* grid=nullptr;
+    double startMetres=0;
+    void segment(double miles,int target,const Section* s=nullptr,double fraction=0,const atlas::RoadHeights::Leg* planned=nullptr){
         double before=points[n-1].out;
         double net=s?s->net*.00001*fraction:(miles-points[n-1].miles)/energy.efficiency;
+        atlas::RoadHeights::Leg leg;
+        if(planned){leg=*planned;net=leg.net;}
+        else if(grid&&!s){
+            leg.append(grid,startMetres+points[n-1].miles/kMiles,startMetres+miles/kMiles,
+                       1./energy.efficiency,.15/energy.efficiency);
+            net=leg.net;
+        }
         double scale=100/energy.capacity;
         draw+=net;
         double in=before-net*scale;
+        if((grid||planned)&&!s){
+            in=std::min(in,100-(net-leg.lowest)*scale);
+            lowest=std::min(lowest,std::min(before-leg.highest*scale,100-leg.swing*scale));
+        }
         if(s&&fraction>0){
             // Match Android's Leg.arrival and its peak/trough limits. A descent
             // cannot regenerate beyond full charge. Partial sections are linear.
@@ -52,16 +65,23 @@ struct Estimate {
     // Show each planned charge explicitly. The tightest leg determines the
     // reserve margin. Never count charge at a stop the car cannot reach.
     void calculate(const RouteBook& book,uint64_t now,const Climate& climate,
-                   double outside,double kph,double soc,int reserve,double cells=NAN){
+                   double outside,double kph,double soc,int reserve,double cells=NAN,const atlas::RoadHeights* local=nullptr){
         valid=book.ready(now);
         if(!valid)return;
         const Route& r=*book.active();
         const Feed* f=book.feed();
         profiled=f&&f->forecastCurrent(book.utc);
         weather=profiled&&(f->profile&1);
-        terrain=profiled&&(f->profile&2);
+        // A phone WLE1 profile is final, including any elevation it used.
+        grid=!profiled&&local&&local->matches(book)&&local->ready()?local:nullptr;
+        startMetres=book.progress;
+        terrain=grid||(profiled&&(f->profile&2));
         double base=r.efficiency;
-        double eff=profiled?base:climate.adjustAt(base,outside,kph/1.609344,cells);
+        // Stopping at a light must not reprice the whole trip as urban
+        // driving. Use the planned pace for the remaining route.
+        const double seconds=r.duration(book.progress),miles=(r.length-book.progress)*kMiles;
+        const double pace=seconds>0&&miles>.1?limit(miles*3600./seconds,10.,90.):kph/1.609344;
+        double eff=profiled?base:climate.adjustAt(base,outside,pace,cells);
         adjusted=fabs(base-eff)>.0001;
         energy={r.capacity,eff,soc,double(reserve)};
         hasPower=std::isfinite(soc);
@@ -77,9 +97,15 @@ struct Estimate {
             cachedStops=first&&!current(f->stamp,book.utc,900);
             if(!cachedStops)dwell=f->dwell(book.progress);
         }
+        if(book.onboard){
+            RoadCost prices(climate,outside,cells);
+            auto leg=atlas::RoadHeights::onboard(grid,r,book.progress,prices,pace>=7.5?pace:35.);
+            segment(left,0,nullptr,0,&leg);
+            adjusted=true;
+        }
         unsigned station=0;
         double prior=0,at=book.progress;
-        for(unsigned i=0;i<(profiled?f->sections:1);i++){
+        for(unsigned i=0;!book.onboard&&i<(profiled?f->sections:1);i++){
             const Section* part=profiled?f->road+i:nullptr;
             double edge=part?part->end:r.length,span=edge-prior;
             prior=edge;
@@ -98,7 +124,7 @@ struct Estimate {
             at=edge;
         }
         if(n==1)segment(left,0);
-        if(profiled&&draw>0&&left>.1&&left/draw>=1&&left/draw<=8)energy.efficiency=left/draw;
+        if((profiled||grid||book.onboard)&&draw>0&&left>.1&&left/draw>=1&&left/draw<=8)energy.efficiency=left/draw;
         if(hasPower){
             if(lowest>=0)arrival=points[n-1].in;
             surplus=(lowest-reserve)*energy.full()*.01;

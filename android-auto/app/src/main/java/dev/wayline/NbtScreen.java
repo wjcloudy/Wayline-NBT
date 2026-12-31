@@ -15,7 +15,11 @@ import java.util.Date;
 
 /** Device-local setup. Opening this page alone never pairs or sends any data. */
 public final class NbtScreen extends PhonePage {
-    private static final int EXPORT=761;
+    private static final int EXPORT=761, QR=762;
+    private CarScanner scanner;
+    private Button scan;
+    private TextView wifiStatus;
+    private boolean waitingForWifi;
     private enum Section { HUB, PAIR, CONNECTION, READINGS, PHONE_TRIP, CAR_TRIP, MUSIC }
     private Section section;
     private boolean paired,fromMaps,binding;
@@ -47,6 +51,13 @@ public final class NbtScreen extends PhonePage {
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){
         super.onRequestPermissionsResult(request,permissions,results);
         boolean precise=checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED;
+        if(request==QR){
+            if(results.length>0&&canScan())openScanner();
+            else explain("Scan unavailable","To scan the QR code, allow Camera, Nearby devices if requested and precise location for Wi-Fi identification. You can also join in Wi-Fi settings.",
+                "Settings",()->startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:"+getPackageName()))));
+            return;
+        }
         boolean notifications=Build.VERSION.SDK_INT<33||
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED;
         boolean location=request==111||request==113||request==115;
@@ -144,6 +155,58 @@ public final class NbtScreen extends PhonePage {
             "On trusted car Wi-Fi only. Share the track, artist, playback state and time with paired Wayline over the unencrypted local link. Manager retains a small recent event queue. The dial can control YouTube Music only. Play audio through BMW Bluetooth. The link stays active while connected. Tap Stop here or in the notification to disconnect.",
             "Link for this session",()->{NbtMusic.start(this);refresh();});
     }
+    private boolean canScan(){
+        return checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED&&
+            checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED&&
+            (Build.VERSION.SDK_INT<33||checkSelfPermission(Manifest.permission.NEARBY_WIFI_DEVICES)==PackageManager.PERMISSION_GRANTED);
+    }
+    private void wifiAction(){
+        if(CarWifiRequest.held()){
+            if(CarWifiRequest.joining()){waitingForWifi=false;CarWifiRequest.stop();refresh();return;}
+            explain("Release this Wi-Fi connection?","This can interrupt Wayline readings and file transfers. Your pairing stays saved.",
+                    "Release",()->{waitingForWifi=false;CarWifiRequest.stop();refresh();});
+            return;
+        }
+        if(Build.VERSION.SDK_INT<29)return;
+        if(canScan()){openScanner();return;}
+        java.util.List<String> permissions=new java.util.ArrayList<>();
+        permissions.add(Manifest.permission.CAMERA);
+        permissions.add(Manifest.permission.ACCESS_COARSE_LOCATION);
+        permissions.add(Manifest.permission.ACCESS_FINE_LOCATION);
+        if(Build.VERSION.SDK_INT>=33)permissions.add(Manifest.permission.NEARBY_WIFI_DEVICES);
+        requestPermissions(permissions.toArray(new String[0]),QR);
+    }
+    private void openScanner(){
+        if(isFinishing()||isDestroyed()||Build.VERSION.SDK_INT<29||NbtLink.pending()||scanner!=null)return;
+        scanner=new CarScanner(this,invitation->{
+            if(Build.VERSION.SDK_INT<29||isFinishing()||isDestroyed())return;
+            manualNetwork=false;
+            CarWifiRequest.start(getApplicationContext(),invitation);
+            waitingForWifi=true;
+        });
+        scanner.setOnDismissListener(ignored->scanner=null);
+        scanner.show();
+    }
+    private void qrControls(LinearLayout parent){
+        if(Build.VERSION.SDK_INT<29)return;
+        scan=action(parent,"Scan car QR code",!paired,this::wifiAction);
+        wifiStatus=updates(parent);
+    }
+    private void wifiState(boolean busy){
+        if(scan==null)return;
+        boolean joining=CarWifiRequest.joining();
+        text(scan,joining?"Cancel connection":CarWifiRequest.held()?"Release car Wi-Fi":"Scan car QR code");
+        enabled(scan,!busy);
+        text(wifiStatus,CarWifiRequest.status());
+        visible(wifiStatus,wifiStatus.length()>0);
+        if(waitingForWifi&&!joining&&!busy&&hasWindowFocus()){
+            waitingForWifi=false;
+            if(!paired&&!NbtWifi.suggestion(this).isEmpty()&&!NbtLink.pending()){
+                updateNetworkHint();
+                pair();
+            }
+        }
+    }
     private void pair(){
         if(NbtLink.pending()){NbtLink.confirm(getApplicationContext());return;}
         if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED){
@@ -159,6 +222,7 @@ public final class NbtScreen extends PhonePage {
         super.onCreate(saved);
         fromMaps=getIntent().getBooleanExtra("fromMaps",false);
         paired=NbtLink.paired(this);
+        waitingForWifi=saved!=null&&saved.getBoolean("waitingForWifi",false);
         String target=getIntent().getStringExtra("page");
         section=target==null?Section.HUB:Section.valueOf(target);
         if(!paired&&section!=Section.PHONE_TRIP)section=Section.PAIR;
@@ -175,6 +239,7 @@ public final class NbtScreen extends PhonePage {
         }
     }
     @Override protected void onSaveInstanceState(Bundle b){
+        b.putBoolean("waitingForWifi",waitingForWifi);
         if(network!=null&&manualNetwork)b.putBoolean("hotspot",network.getCheckedRadioButtonId()==hotspotId);
         super.onSaveInstanceState(b);
     }
@@ -183,7 +248,8 @@ public final class NbtScreen extends PhonePage {
         note(root,"Wayline needs its own pairing, even if you already use the NBT Manager app. Keep that pairing too.");
         step=card(CAR,"1   On iDrive");
         note(step,"Park, then open NBT Manager → Settings → Pair a phone. Leave that screen open.");
-        choices=card(LINK,"2   On this phone");
+        choices=card(LINK,"2   Join the car’s Wi-Fi");
+        qrControls(choices);
         networkHelp=note(choices,"");
         network=new RadioGroup(this);add(choices,network,5);
         for(int i=0;i<2;i++){
@@ -213,7 +279,9 @@ public final class NbtScreen extends PhonePage {
     private void updateNetworkHint(){
         String suggestion=NbtWifi.suggestion(this);
         if(suggestion.isEmpty()){
-            text(networkHelp,"Connect to the car’s Wi-Fi, then select the network you joined.");
+            text(networkHelp,Build.VERSION.SDK_INT>=29?
+                "Scan the code on iDrive and tap Connect. Already on car Wi-Fi? Select it below and request a code.":
+                "Join the car’s Wi-Fi in Settings. Select it here, then request a code.");
             return;
         }
         boolean direct=NbtLink.DIRECT.equals(suggestion);
@@ -236,6 +304,7 @@ public final class NbtScreen extends PhonePage {
         note(box,"Join the car’s network before checking file access. This sends a request to NBT Manager.");
         check=action(box,"Check file access",true,()->{NbtLink.test(getApplicationContext());refresh();});
         state=updates(box);
+        qrControls(box);
         action(box,"Wi-Fi settings",false,()->startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS)));
         details=note(root,"");
         forget=action(root,"Forget this car",false,this::forget);forget.setTextColor(AMBER);
@@ -366,6 +435,7 @@ public final class NbtScreen extends PhonePage {
             if(fromMaps||section==Section.CONNECTION||section==Section.PHONE_TRIP){finish();return;}
             recreate();return;
         }
+        wifiState(busy);
         switch(section){
         case PAIR:
             visible(step,!pending);visible(choices,!pending);
@@ -374,11 +444,11 @@ public final class NbtScreen extends PhonePage {
             text(state,pending?"If both codes match, confirm on iDrive. Then check confirmation here.":
                 next.equals("Ready to connect")?"Request a code and compare all six digits on both screens.":next);
             text(connect,pending?"Check confirmation":"Request code");
-            visible(forget,pending);enabled(forget,!busy);enabled(connect,!busy);
+            visible(forget,pending);enabled(forget,!busy);enabled(connect,!busy&&!CarWifiRequest.joining());
             break;
         case CONNECTION:
             text(state,"Ready to connect".equals(NbtLink.status())?"":NbtLink.status());
-            visible(state,state.length()>0);enabled(check,!busy);enabled(forget,!busy);
+            visible(state,state.length()>0);enabled(check,!busy&&!CarWifiRequest.joining());enabled(forget,!busy);
             long time=NbtLink.lastSent();
             text(details,time>0?"Last file transfer  "+DateFormat.getTimeInstance().format(new Date(time)):"");
             visible(details,time>0);break;
@@ -426,7 +496,12 @@ public final class NbtScreen extends PhonePage {
         if(network!=null&&!NbtLink.pending())updateNetworkHint();
         HeadUnitFeed.watch(this,this);NbtControls.attach(this);tick.run();
     }
+    @Override protected void onDestroy(){
+        if(isFinishing()&&waitingForWifi&&CarWifiRequest.joining())CarWifiRequest.stop();
+        super.onDestroy();
+    }
     @Override protected void onPause(){
+        if(scanner!=null)scanner.dismiss();
         HeadUnitFeed.leave(this);NbtControls.detach(this);ui.removeCallbacks(tick);super.onPause();
     }
     @Override protected void onActivityResult(int request,int result,Intent data){

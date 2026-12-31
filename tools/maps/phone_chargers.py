@@ -19,7 +19,7 @@ def overpass(path):
 
 
 def clean(s):
-    return " ".join(s.split()).replace("<", "").replace(">", "")[:180]
+    return " ".join("".join(c if c.isprintable() else " " for c in s).split()).replace("<", "").replace(">", "")[:180]
 
 
 def distance(a, b):
@@ -27,16 +27,20 @@ def distance(a, b):
     return math.hypot(dx, a[1]-b[1])*111320
 
 
-def osm_sites(path):
+def osm_sites(path, socket="socket:type2_combo"):
     out = []
     ionity = []
     for feature in overpass(path):
         point = feature.get("center", feature)
         tags = feature["tags"]
-        count = tags["socket:type2_combo"]
+        count = tags.get(socket, "")
         if tags.get("access", "") not in ("", "yes", "permissive", "public"):
             continue
-        if not re.fullmatch(r"([1-9][0-9]*|yes)", count):
+        if (not re.fullmatch(r"([1-9][0-9]{0,2}|yes)", count) or
+                tags.get("motorcar") == "no" or tags.get("access:conditional") or
+                tags.get("disused") == "yes" or tags.get("construction") == "yes"):
+            continue
+        if not all(k in point for k in ("lon", "lat")):
             continue
         if any(re.search("tesla|supercharger", tags.get(k, ""), re.I)
                for k in ("operator", "name", "brand", "network")):
@@ -45,7 +49,7 @@ def osm_sites(path):
         name = next((tags[k] for k in ("name", "ref_name", "addr:city", *network) if tags.get(k)), "CCS station")
         brand = next((tags[k] for k in network if tags.get(k)), "")
         row = [round(point["lon"], 6), round(point["lat"], 6), clean(name),
-               clean(tags.get("socket:type2_combo:output", "")), clean(brand),
+               clean(tags.get(socket+":output", "")), clean(brand),
                int(count) if count.isdigit() else 0, []]
         if "ionity" in (name+" "+brand).lower():
             row[4] = "IONITY"

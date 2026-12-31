@@ -1,5 +1,5 @@
-// Efficiency is distance divided by net pack energy, never the arithmetic
-// mean of individual mi/kWh values. All charts inspect the same ambient and speed bins.
+// Contours, surface and curves use model estimates for the same speed and
+// air bands. Training and battery-temperature samples show raw evidence.
 namespace learned {
 const char* labels[]={"<-6","-6 to -5","-4 to -3","-2 to -1","0-1","2-3","4-5","6-7","8-9","10-11",
    "12-13","14-15","16-17","18-19","20-21","22-23","24-25","26-27","28-29","30-31","32-33","34+"};
@@ -16,9 +16,10 @@ struct Field {
         currentTemp(FineGrid::temp(t.air())),currentSpeed(FineGrid::band(t.kph()/1.609344)){
         for(int i=0;i<rows;i++)for(int j=0;j<cols;j++){
             if(c.bins[i][j].miles>0.)++observed;
-            double v=e[i][j]=c.bins[i][j].efficiency();
+            if(c.bins[i][j].miles>=5)++filled;
+            double v=e[i][j]=t.climate.estimate(i,j).efficiency();
             if(std::isfinite(v)){
-                minimum=std::min(minimum,v);maximum=std::max(maximum,v);++filled;
+                minimum=std::min(minimum,v);maximum=std::max(maximum,v);
             }
         }
         // The legend is shared by the surface and its overhead projection.
@@ -32,8 +33,7 @@ struct Field {
     unsigned colour(double v)const{
         return colours[int(limit(256*(v-minimum)/(maximum-minimum),0.,256.))];
     }
-    // Only shade a patch surrounded by four observed values. The small
-    // dot in each cell is the actual observation. Never span unknown cells.
+    // The surface includes priors. White dots indicate measured mileage.
     bool patch(int i,int j)const{
         return std::isfinite(e[i][j])&&std::isfinite(e[i+1][j])&&
                std::isfinite(e[i][j+1])&&std::isfinite(e[i+1][j+1]);
@@ -76,7 +76,7 @@ struct Field {
         if(on)activeLine(x-12,y+10,24,white);
     }
     void node(double x,double y,int i,int j)const{
-        bool has=std::isfinite(e[i][j]);
+        bool has=c.bins[i][j].miles>0;
         halo(int(x),int(y),21,21,accent,139);
         screen.disc(x,y,9,skin(0x051b32));
         screen.disc(x,y,7.7,white);
@@ -213,14 +213,14 @@ void contours(const Field& f){
     layer.paint(f);
     for(int i=0;i<rows;i++)for(int j=0;j<cols;j++){
         int px=Sheet::X+j*Sheet::DX,py=Sheet::Y-i*Sheet::DY;
-        if(std::isfinite(f.e[i][j])){
+        if(f.c.bins[i][j].miles>0){
             unsigned tone=f.colour(f.e[i][j]);
             if(!i||!j||!f.patch(i-1,j-1)){
                 halo(px,py,14,7,tone,144);
                 screen.disc(px,py,2.3,tone);
             }
             screen.disc(px,py,1.35,white,159);
-        }else screen.disc(px,py,1.35,skin(0x537394));
+        }
     }
     gridCursors(f);
 }
@@ -313,11 +313,10 @@ void surface(const Field& f){
                 }
             }
             if(i<rows-1&&std::isfinite(f.e[i+1][j]))line3(b,point(i+1,j),skin(0xe4ffff),97,.92);
-            screen.disc(b.x,b.y,1.15,white,145);
+            if(f.c.bins[i][j].miles>0)screen.disc(b.x,b.y,1.15,white,145);
         }
     }
-    // A mint cross follows the curved surface. An unobserved cell is
-    // marked on the floor, never assigned a synthetic height.
+    // A mint cross tracks the current speed and air on the model surface.
     if(f.live()){
         const int i=f.currentTemp,j=f.currentSpeed;
         auto trace=[&](int a,int b,int c,int d){
@@ -390,6 +389,7 @@ void curves(const Field& f,uint64_t now){
             }
             screen.disc(a,v,6,skin(0x03182d));
             screen.disc(a,v,4.3,s?accent:mint);
+            if(!f.c.bins[i][j].miles)screen.disc(a,v,2.85,skin(0x03182d));
             if(s&&j==f.speed){
                 char buf[15];snprintf(buf,sizeof buf,"%.2f",next);
                 double otherY=std::isfinite(f.e[other][j])?y(f.e[other][j]):NAN;
@@ -420,8 +420,7 @@ void coverage(const Field& f){
     }
     text(717,167,12,dim,"200+");
     axes(f);
-    // Individual glass tiles show distance, even before a cell has enough
-    // energy measurements for a value on the contour plot.
+    // Only observed miles give these tiles colour.
     for(int i=0;i<rows;i++)for(int j=0;j<cols;j++){
         int x=Sheet::X+j*Sheet::DX,y=Sheet::Y-i*Sheet::DY;
         const double miles=f.c.bins[i][j].miles;
@@ -449,24 +448,26 @@ void liveCaption(const Field& f,const State& t,int y){
     else if(!std::isfinite(t.kph()))rowLabel(Mark::Speed,y,1,dim,"Waiting for speed");
     else rowLabel(Mark::Location,y,1,dim,"Live cursor at 5-100 mph");
 }
-void learningDetail(const Field& f,const State& t,double distance,double ratio){
-    const int i=f.temp,j=f.speed;
+void learningDetail(const Field& f,const State& t,double distance){
+    auto mix=t.climate.estimate(f.temp,f.speed);
     int at=text(907,222,distance>999?7:9,white,"%.1f",distance);
     text(at+14,222,5,dim,"mi");
-    const bool valid=std::isfinite(f.e[i][j]);
-    const unsigned tint=!valid?dim:i==ref?accent:std::isfinite(ratio)?mint:amber;
-    rowLabel(Mark::Study,262,2,tint,"%s",!distance?"No miles in this cell":distance<5?
-        "First reading at 5 mi":!valid?"Waiting for valid net energy":
-        i==ref?"Reference temperature":std::isfinite(ratio)?"Ready for comparison":"More miles needed");
+    rowLabel(Mark::Study,262,2,distance?mint:dim,distance?"Measured in this cell":"No miles in this cell");
     rule(285);
-    stat(325,Mark::Reference,"At 16-17\177C",f.c.bins[ref][j].miles,1," mi");
-    if(i==ref)statusLine(367,Mark::Adjust,"Adjustment","Baseline",accent);
-    else stat(367,Mark::Scale,"Model weight",100*f.c.strength(i,j),0,"%",tint);
-    rowLabel(Mark::Trip,406,1,dim,"20 mi in both cells to compare");
-    rowLabel(Mark::Sample,442,1,white,"%d / %d sampled",f.observed,rows*cols);
-    text(-1335,442,1,accent,"%d ready",f.filled);
-    rule(460);
-    liveCaption(f,t,504);
+    const bool angle=std::isfinite(t.incline.slope);
+    const int shift=t.heights.open()?8:0;
+    stat(324-shift,Mark::Sample,"This cell",100*mix.direct,0,"%",mint);
+    stat(363-shift,Mark::Outside,"Nearby cells",100*mix.nearby,0,"%",accent);
+    stat(402-shift,Mark::Reference,"i3 estimate",100*(1-mix.direct-mix.nearby),0,"%");
+    rowLabel(Mark::Trip,443-shift,1,dim,"%d of %d sampled",f.observed,rows*cols);
+    text(-1335,443-shift,1,accent,"%d at 5+ mi",f.filled);
+    rule(460-shift);
+    liveCaption(f,t,shift?481:504);
+    if(angle){
+        slopeMark(924,508,t.incline.slope,25);
+        text(954,518,1,dim,"Estimated slope");
+        slopeValues(t.incline,1335,518,3);
+    }
 }
 // Hold road speed and outside air fixed while comparing pack temperatures.
 // The auxiliary column is a time-weighted indication, not a heater meter.
@@ -541,22 +542,21 @@ void detail(const Field& f,const State& t){
     double v=f.e[i][j],distance=f.c.bins[i][j].miles;
     double ratio=f.c.ratio(i,j);
     if(t.plot==State::CellTemp){cellDetail(f,t);return;}
-    if(t.plot==State::Coverage){learningDetail(f,t,distance,ratio);return;}
+    if(t.plot==State::Coverage){learningDetail(f,t,distance);return;}
     bool enabled=t.demo||(t.enabled()&&t.learning().enabled);
-    if(std::isfinite(v)){
-        int at=text(907,238,9,white,"%.2f",v);
-        text(at+16,237,5,dim,"mi/kWh");
-    }else{
-        text(908,211,6,white,!enabled?"No history here":distance<5?"Not enough data":"No net reading");
-        rowLabel(Mark::Info,254,2,dim,!enabled?t.learning().enabled?"Settings   /   Car readings":"OPTION   /   Learn and save":distance<5?"5 mi needed for a reading":"Needs valid net energy use");
-    }
+    const auto mix=t.climate.estimate(i,j);
+    const char* source=mix.direct>0?"Learned estimate":mix.nearby>0?"Nearby estimate":"i3 estimate";
+    rowLabel(Mark::Study,178,1,mix.direct?mint:accent,"%s",source);
+    int at=text(907,244,9,white,"%.2f",v);
+    text(at+16,243,5,dim,"mi/kWh");
     rule(275);
     stat(324,Mark::Sample,"Sampled",distance,1," mi",trainedColour(distance));
     if(i==ref)statusLine(375,Mark::Reference,"16-17\177C","Reference",mint);
     else if(std::isfinite(ratio)){
         rowLabel(Mark::Reference,375,2,dim,"vs 16-17\177C");text(-1335,375,4,ratio<.99?amber:mint,"%+.0f%%",100*(ratio-1));
     }else stat(375,Mark::Reference,"At 16-17\177C",f.c.bins[ref][j].miles,1," mi");
-    if(i!=ref&&!std::isfinite(ratio))
+    if(!distance)rowLabel(Mark::Scale,415,1,dim,mix.nearby?"Blended with nearby conditions":"No miles recorded in this cell");
+    else if(i!=ref&&!std::isfinite(ratio))
         rowLabel(Mark::Scale,415,1,dim,distance<20||f.c.bins[ref][j].miles<20?"Compare at 20 mi in both bands":"Needs valid readings in both bands");
     else if(i==ref)rowLabel(Mark::Outside,415,1,dim,"Compare at another temperature");
     else rowLabel(Mark::Energy,415,1,dim,"Same speed band   /   Net pack energy");

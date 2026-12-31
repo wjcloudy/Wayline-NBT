@@ -1,13 +1,13 @@
 # Preparing a Wayline submission
 
-**Public beta.** No application has been submitted or accepted. Use the current [submission instructions](https://github.com/NBTFoundry/community-apps#submit-an-application) and [icon rules](https://github.com/NBTFoundry/community-apps/blob/main/docs/app-icons.md) again before publishing. Pin an exact, reviewed commit for each submission.
+**Public beta.** Check the [submission queue](https://github.com/NBTFoundry/community-apps/pulls?q=is%3Apr+Wayline) for the current status. Use the current [submission instructions](https://github.com/NBTFoundry/community-apps#submit-an-application) and [icon rules](https://github.com/NBTFoundry/community-apps/blob/main/docs/app-icons.md) again before publishing. Pin an exact, reviewed commit for each submission.
 
 ## What would ship
 
 - The app ID is `wayline`. It targets NBT EVO QNX 6.5 ARMv7 little-endian, Bridge 1.26. An x86 NBT release has not been validated. Use category `tool`.
 - The community workflow supplies the SDK and toolchain. `make module` uses `NBT_SDK_DIR` to build `build/wayline.so` and `build/resources`. The SDK pin is `cc79fbdf0afd2ec16b7bcc3ea38d1556feef0e24`. Python 3 with NumPy and Pillow, Lato and the checked-in assets suffice for this target. No model source, private map key, APK, UK downloads, Manager checkout or publisher key is required.
-- `release/package.args` contains permissions, settings and `--icon release/icon.png`. The 256 × 256 RGBA icon and its editable [SVG](../release/icon.svg) live here. Read [permission for the icon](../release/ICON-LICENSE.md), the [limited licence](../LICENSE.md), [third-party notices](../NOTICE.md) and [0.5.12 notes](../release/notes/0.5.12.md).
-- Only the unsigned NBT module and its resources enter the community build. The Android app, maps, private signing key and credentials are outside its published payload. NBTFoundry signs the accepted app. Its package signature and community version sequence differ from the developer packages here. Check Manager’s publisher-switch process and data backup with maintainers before switching. Do not assume one channel will update the other in place.
+- `release/package.args` contains permissions, settings and `--icon release/icon.png`. The 256 × 256 RGBA icon and its editable [SVG](../release/icon.svg) live here. Read [permission for the icon](../release/ICON-LICENSE.md), the [limited licence](../LICENSE.md), [third-party notices](../NOTICE.md) and [0.5.13 notes](../release/notes/0.5.13.md).
+- Only the unsigned NBT module and its resources enter the community build. The Android app, maps, private signing key and credentials are outside its published payload. NBTFoundry signs the accepted app. Its package signature and community version sequence differ from the developer packages here. [Manager checks the signing key](https://github.com/NBTFoundry/manager/blob/main/PROTOCOL.md). A community release cannot update a separately signed developer installation in place. Preserve app data before changing publisher.
 
 ## Permission review
 
@@ -15,7 +15,7 @@
 |---|---|
 | Show, Controller, Runner | Display the app, take iDrive input and run inside Manager |
 | Status, number keys, live settings | Manager integration and optional shortcuts and settings |
-| Car data | Read available speed, position, destination, pedals, outside and cabin temperature, heat and climate settings |
+| Car data | Read available road and indicated speeds, position, altitude, destination, brake contact, outside and cabin temperature, heat and climate settings |
 | Diagnostics | Read selected i3 signals and perform manual parked fault reads. No actuator commands, coding or clearing codes |
 | Service | Local polling and learning when minimised, subject to permission and a fresh heartbeat |
 | Files | Optional vehicle maps, charging sites and route files. Maximum 1,024 MiB per file and 1,536 MiB total |

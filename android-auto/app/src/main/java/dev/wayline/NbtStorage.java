@@ -9,7 +9,7 @@ import java.util.*;
 final class NbtStorage {
     static final long MIB=1024L*1024, HARD_LIMIT=1536*MIB, MAX_FILE=1024*MIB;
     static final int[] CAPS={256,512,1024,1536};
-    static final String[] MAPS={"uk.wlg","uk.wlc","gb.wlx","uk.wlv"};
+    static final String[] MAPS={"uk.wlg","uk.wlc","uk.wlh","gb.wlx","uk.wlv"};
     static boolean mapFile(String key){return Arrays.asList(MAPS).contains(key);}
     static String format(long size){
         if(size>=1024*MIB)return String.format(Locale.UK,"%.2f GiB",size/(1024.*MIB));
@@ -109,6 +109,8 @@ final class NbtStorage {
         List<String> order=new ArrayList<>(incoming.keySet());
         for(String name:order){
             long n=incoming.get(name);
+            if(name.equals("uk.wlh")&&!extensions.contains("wlh"))
+                throw new Limit("Update Wayline on iDrive to 0.5.13 or later for maps with elevation.");
             if(!mapFile(name)||!extensions.contains(name.substring(3)))
                 throw new Limit("This iDrive build does not accept "+name+". Check Wayline and Files permissions.");
             if(n<=0||n>Math.min(maxFile,MAX_FILE))throw new Limit(name+" exceeds the iDrive file limit.");

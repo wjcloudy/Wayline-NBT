@@ -20,7 +20,7 @@ const out=path.join(__dirname,'../app/build/auto-checks');
     window.sent=[];window.linkOpens=0;window.calls=0;
     window.Phone={
       shared:()=>'',resumeTrip:()=>'',state:()=>'',projection:()=>0,canFloat:()=>false,
-      hasTrafficKey:()=>false,obdPaused:()=>false,learnedEfficiency:()=>'[0,0]',
+      hasTrafficKey:()=>false,learnedEfficiency:()=>'[0,0]',
       nbtMaps:()=>window.openedMaps=true,nbtStatus:()=>'<img src=x> Paired · manual transfer',nbtLink:()=>window.linkOpens++,
       voicePlace:()=>{window.calls++},
       search:q=>{window.sent.push(q);receive('places',JSON.stringify([{name:'Oxford',lat:51.752,lon:-1.2577}]))}

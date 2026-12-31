@@ -63,7 +63,7 @@ function showPlan(){
 function drawPlan(){
  const plan=state.plan,rows=plan?.rows||[],active=plan?.active;
  let body='';
- if(batteryPending())body=state.obdPaused?'':'<p>Waiting for the i3 battery to calculate charge stops.</p>';
+ if(batteryPending())body='<p>Waiting for the i3 battery to calculate charge stops.</p>';
  else if(!state.valid)body='<p>Waiting for a current route.</p>';
  else if(!rows.length){
    body=directSafe()?`<h3>Direct to ${escapeText(state.name)}</h3><p>${pct(forecast())} predicted at arrival. No charging needed.</p>`:
@@ -96,7 +96,7 @@ function drawPlan(){
  if(!isTrip&&!active)body+='<button class="primary" data-demo>Try two charging stops</button>';
  if(!batteryPending())body+='<button class="secondary" data-charge>Charge status</button>';
  body+='<button class="secondary" data-browse>Browse chargers</button>';
- $('itinerary').innerHTML=nextChargerCard()+recalcControl()+(isTrip&&state.valid?overviewButton():'')+obdControl()+body;
+ $('itinerary').innerHTML=nextChargerCard()+recalcControl()+(isTrip&&state.valid?overviewButton():'')+body;
  if($('findNearby'))$('findNearby').onclick=()=>phone.nearby();
 }
 function fasterCard(d){

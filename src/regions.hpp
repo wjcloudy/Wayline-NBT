@@ -23,7 +23,7 @@ struct Region {
         return uk()?(x>=-15000000&&x<=5000000&&y>=48000000&&y<=63000000):contains(x,y);
     }
     const char* legacy(char part)const{
-        return part=='V'?"WLUKV001":part=='C'?"WLPOI001":"WLRNET01";
+        return part=='H'?"WLUKH002":part=='V'?"WLUKV001":part=='C'?"WLPOI001":"WLRNET01";
     }
     void tag(char part,char (&out)[9])const{
         if(uk())memcpy(out,legacy(part),9);
@@ -49,6 +49,7 @@ constexpr Region profiles[]={
     {"MT","Malta",13,37,16,35,true},
     {"CY","Cyprus",31,36,35,34,true},
     {"FN","Nord-Pas-de-Calais",1,52,5,49,false},
+    {"US","United States",-180,73,-65,18,false},
 };
 inline const Region& home(){return profiles[0];}
 inline const Region* profile(const char* code){

@@ -148,7 +148,7 @@ void shortcuts(const State& t){
     }
     cue(shift+397,514,Control::Press,"Trip");
     cue(shift+502,514,Control::Right,!t.fullDrive()?"Charge":t.driveMap()?"Instruments":"Map");
-    cue(shift+683,514,Control::Down,"Layout");
+    cue(shift+673,514,Control::Down,t.driveDown());
 }
 }
 #include "driving_views.inc"

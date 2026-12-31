@@ -91,7 +91,7 @@ struct DriveData{
        motor{Mark::Motor,"Motor",a.t.sample.drive.hotMotor(),0,degree,white},
        inverter{Mark::PowerTrain,"Inverter",a.t.sample.drive.hotInverter(),0,degree,white},
        cells{Mark::Charge,"Battery",a.p.temp,1,degree,white},
-       eff{Mark::Efficiency,"Trip efficiency",a.trip.efficiency(),2," mi/kWh",white},
+       eff{a.trip.showEfficiency()?Mark::Efficiency:Mark::Energy,a.trip.metric(),a.trip.reading(),2,a.trip.unit(),white},
        recovered{Mark::Regeneration,"Recovered",a.trip.hours?a.trip.recovered:NAN,2," kWh",input},
        miles{Mark::Range,"Range",a.range,0," mi",accent}{}
 };
@@ -103,7 +103,7 @@ void mapPanel(const Instruments& a){
     const int offset=(r-l)/2-(compact?43:54);
     halo(x,189,196,135,skin(0x0a4174),92);
     crystalArc(a,x);
-    const double mph=a.kph/1.609344;
+    const double mph=std::round(a.kph/1.609344);
     number(x,189,mph>=99.5?15:9,mph,0);
     centre(x,218,2,dim,"mph");
     for(int s:{-1,1}){
@@ -184,7 +184,7 @@ void panoramic(const Instruments& a){
     d.miles.put(x,265,6);
     edge(x,189,142);
     halo(721,183,189,128,skin(0x0a4174),132);
-    number(721,196,11,a.kph/1.609344,0);
+    number(721,196,11,std::round(a.kph/1.609344),0);
     centre(721,229,5,dim,"mph");
     glass(525,243,392,70,15);
     cap(549,273,Mark::PowerIn,"Regen",input,12);

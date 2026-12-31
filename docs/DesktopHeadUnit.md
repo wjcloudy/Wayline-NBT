@@ -1,6 +1,6 @@
 # Wayline on Google’s Desktop Head Unit
 
-Use [Drive.md](Drive.md) for the current 0.85 phone and 0.5.12 car build. The bench replay below is a separate developer tool. The earlier captures and filenames refer to past USB tests. No SIM application is included in the parked kit. The current native fixture waits for automatic local readings before separately enabling sharing with the simulated receiver.
+Use [Drive.md](Drive.md) for the current 0.86 phone and 0.5.13 car build. The bench replay below is a separate developer tool. The earlier captures and filenames refer to past USB tests. No SIM application is included in the parked kit. The current native fixture waits for automatic local readings before separately enabling sharing with the simulated receiver.
 
 This is the USB replay for the BMW i3 layout. The Pixel runs a separate Android Auto navigation app. It uses Wayline’s map, vehicle marker and charge planner. Android Auto supplies the turn card, ETA, controls, menus and multi-app layout. The phone overlay used with Google Maps stays on the phone. Native NBT remains a separate app.
 

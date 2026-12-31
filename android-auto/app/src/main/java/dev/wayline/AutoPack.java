@@ -50,6 +50,13 @@ final class AutoPack {
             if(previous.matches("auto-[a-f0-9-]{36}-gb[.]wlx"))old.add(new File(root,previous));
             edit.remove("gb.wlx").remove("gb.wlx-date");
         }
+        if(pack.find("uk.wlv")!=null&&pack.find("uk.wlh")==null){
+            String previous=revision(c,"uk.wlh");
+            if(previous.matches("auto-[a-f0-9-]{36}-uk[.]wlh"))old.add(new File(root,previous));
+            edit.remove("uk.wlh").remove("uk.wlh-date");
+        }else if(pack.find("uk.wlv")==null&&pack.find("uk.wlh")!=null&&pack.find("uk.wlh").date!=date(c)){
+            throw new IOException("Use an elevation file from the installed map edition");
+        }
         edit.putString("region",region.code);
         if(edition==null)edit.remove("source-hash").remove("release");
         else edit.putString("source-hash",edition.zip.sha).putInt("release",edition.revision);
@@ -64,7 +71,7 @@ final class AutoPack {
         try{
             for(NbtPack.Part part:pack.files){
                 String previous=revision(c,part.name);
-                if(previous.matches("auto-[a-f0-9-]{36}-(uk[.]wl[vc]|gb[.]wlx)"))old.add(new File(root,previous));
+                if(previous.matches("auto-[a-f0-9-]{36}-(uk[.]wl[vch]|gb[.]wlx)"))old.add(new File(root,previous));
                 String key="auto-"+UUID.randomUUID()+"-"+part.name;
                 File next=new File(root,key);
                 staging.add(next);

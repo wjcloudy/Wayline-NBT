@@ -13,33 +13,31 @@
 >
 > Readings may be missing or delayed. Range estimates, charger access and directions can be wrong. Use the vehicle’s own instruments, road signs and approved navigation. Do not run other diagnostic tools at the same time.
 
-**Native 0.5.12 · Android 0.85**
+## Install Wayline on iDrive
 
-Use the iDrive controller for vehicle data, charge monitoring, efficiency charts and offline maps. Wayline was built for the UK i3 120 Ah and supports both the full-width display and BMW split screen. The optional Android companion handles map transfers and online routing.
+1. **Download [wayline-0.5.13.nbt](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.13/wayline-0.5.13.nbt)** on the phone you use for NBT Manager. In Manager open **More → Downloads → Add file**, choose the file and check its version and permissions. For this developer build, verify the [public key](release/wayline-public.pem) against the [installation record](release/INSTALL.txt). The short fingerprint is `aac9 9184 8083 eb97`.
+2. **Install in NBT Manager.** If you already have a build from the same publisher, update it in place to keep settings and learning. Grant **Car data** and **Diagnostics**. Open **Wayline → OPTION → Car readings**. The first fresh BMW speed signal starts local readings unless you previously switched them off. Compare battery and tyre readings with the car while parked.
+3. **For background learning**, grant **Service**, enable **Start with the car** and leave **Background car readings** on. The service can collect while Android Auto is in front, as long as Manager and the car keep supplying fresh readings.
 
-[Download the NBT app](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.12/wayline-0.5.12.nbt) · [Android APK](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.12/Wayline-Auto-0.85.apk) · [Both with instructions](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.12/Wayline-i3-0.5.12-Auto-0.85-Parked.zip) · [Map packs](https://github.com/wjcloudy/Wayline-NBT/releases/tag/maps-20261231) · [Checksums and previews](https://github.com/wjcloudy/Wayline-NBT/releases/tag/v0.5.12)
+That’s all you need for the car dashboard. No phone app or OBD adapter is required for local readings. See the [quick start PDF](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.13/Wayline-Start.pdf), [compatibility](docs/Compatibility.md), [parked checks](docs/ParkedTest.md) and [test record](release/results.txt).
 
-[Quick start PDF](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.12/Wayline-Start.pdf) · [Illustrated user guide](#illustrated-user-guide) · [All settings](docs/Settings.md) · [Build and test status](https://github.com/wjcloudy/Wayline-NBT/actions/workflows/build.yml)
+### Optional phone link and offline maps
 
-## Which files do I need?
+- Install [Wayline Auto 0.86](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.13/Wayline-Auto-0.86.apk) on Android. **Pair Wayline separately**, even if the Manager app is paired. [Scan the car QR code and confirm six digits](#1-pair-wayline-while-parked).
+- Grant **Files** for [maps and directions](docs/Maps.md). Choose **Offline maps → Download a map instead**, select an area and tap **Send to iDrive**. To use a download from Drive, choose **Choose map files**. The [r2 packs](https://github.com/wjcloudy/Wayline-NBT/releases/tag/maps-20261231-r2) include terrain. Add the matching WLG for offline routing. **Install on this phone** updates Android separately.
+- Grant **Companion** for the local link. **Send car data** starts off. When enabled, all paired phones with Companion access can read current battery and tyre data until you turn sharing off or end the service. [Read the privacy guide](docs/Privacy.md).
+
+[Both installers with instructions](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.13/Wayline-i3-0.5.13-Auto-0.86-Parked.zip) · [Release and checksums](https://github.com/wjcloudy/Wayline-NBT/releases/tag/v0.5.13) · [All settings](docs/Settings.md) · [Build and test status](https://github.com/wjcloudy/Wayline-NBT/actions/workflows/build.yml)
+
+### Where each feature runs
 
 | Goal | Install | What supplies the data |
 |---|---|---|
 | Battery, tyres, cabin, Drive and learning | One `.nbt` in Manager | Read-only Manager car data and diagnostics. No dongle or phone needed |
-| Offline map and nearby chargers | Add one regional ZIP to Wayline Files | Dated map and charge-site snapshots. The UK pack also includes GB postcode centres |
+| Offline map and nearby chargers | Built-in UK, US and French CCS directories. Add the ZIP for local roads | Dated map and charge-site snapshots. The UK pack also includes GB postcode centres |
 | Directions without a phone | Add the matching routing file as `uk.wlg` | BMW position and the local experimental route engine |
 | Destination search, route transfer and map updates | The same Android APK used for Android Auto | Pair Wayline separately on car Wi-Fi. The phone supplies internet access |
 | Android Auto navigation or an EV widget | Android APK plus a compatible receiver | Phone location and optionally shared BMW readings. Projection in the car needs a [trusted install](https://developer.android.com/training/cars/testing). Widget placement is up to the host |
-
-## First parked check
-
-1. In NBT Manager, check **Bridge 1.26** support. Verify the publisher key and file digest against [INSTALL.txt](release/INSTALL.txt). Install `wayline-0.5.12.nbt` in NBT Manager. For upgrades, install over a matching earlier build. Keep the same publisher and app data to retain preferences and learned values.
-2. Grant **Car data** and **Diagnostics**. Open Wayline, then **OPTION → Car readings**. A fresh BMW speed signal starts local readings automatically, including on first launch. A saved Off is respected. Leave **Phone OBD** off. Stale or unavailable readings show dashes.
-3. For collection with another app in front, grant **Service**, enable **Start with the car** and keep **Background car readings** on. Training needs fresh speed, power and outside temperature. The service depends on Manager and the awake vehicle. Sleep and stale data interrupt collection.
-4. Grant **Files** to use maps. On the phone, tap **Offline maps → Choose map files**. Select a regional ZIP and optionally the matching WLG. Use **Pair Wayline** on the phone, even if you already paired NBT Manager. Select **Send to iDrive**. Choose **Install on this phone** separately for Android and Android Auto. For a direct download, choose **Download a map instead**. No GitHub account is needed. [Map sizes, downloads and USB](docs/Maps.md).
-5. Optional sharing uses **Companion** and **OPTION → Send car data**. It is off by default. Check all paired phones with Companion access first. There’s no session timer. Turn off **Send car data** or stop the service to end sharing. Old readings disappear when the link goes quiet. Read [data sources and privacy](docs/Drive.md#background-collection-and-sharing).
-
-Check [compatibility](docs/Compatibility.md), [parked checks](docs/ParkedTest.md) and [the test record](release/results.txt) before relying on a feature. The phone can be left unchanged for native vehicle data. A normal sideload supports the companion. A sideload alone cannot guarantee Android Auto projection.
 
 <!-- wayline:guide:start -->
 
@@ -51,13 +49,13 @@ Open any screenshot to see it at full size. The examples use test data from the 
 
 **Already paired the NBT Manager app? Keep it paired. Wayline needs its own pairing as well.** It uses a separate key and one of [Manager’s four phone slots](https://github.com/NBTFoundry/manager/blob/main/PROTOCOL.md#L896-L904). You only need this for the phone link. Native BMW readings work without a phone.
 
-On iDrive, open **NBT Manager → Settings → Pair a phone**. Join the car’s Wi-Fi on Android and choose **Pair Wayline** in the phone app. Check the suggested network. Tap **Request code**. Compare all six digits, confirm on iDrive, then tap **Check confirmation** on the phone. Pairing leaves readings and automatic trip transfers off.
+On iDrive, open **NBT Manager → Settings → Pair a phone**. On Android, tap **Pair Wayline**. Use **Scan car QR code** on Android 10 or later to join the Wi-Fi, or connect manually. If wireless Android Auto already uses the car hotspot, keep that connection. Check the suggested network. Tap **Request code**. Compare all six digits, confirm on iDrive, then tap **Check confirmation** on the phone. Pairing leaves readings and automatic trip transfers off.
 
 <a href="docs/screens/phone-start.png"><img alt="First launch on a phone without a paired car" src="docs/screens/phone-start.png" width="248"></a> <a href="docs/screens/phone-pair.png"><img alt="Match the pairing codes while parked" src="docs/screens/phone-pair.png" width="248"></a> <a href="docs/screens/phone-link.png"><img alt="Paired phone with sharing switched off" src="docs/screens/phone-link.png" width="248"></a>
 
 ### 2. See the car on your phone
 
-On iDrive, choose **Wayline → Settings → Send car data**. On the phone, choose **Car link → Car readings → Read from iDrive**. Look for **Live** and compare the percentage with the car. All paired Manager phones with Companion access can read shared data. There’s no session timer. Stop sharing on iDrive or stop the service. Use **Keep widget live** for readings alongside another Android Auto app. Stale readings disappear. After a sustained disconnection, restart the widget link while parked. **Phone OBD** is for a separate adapter app. Leave it off.
+On iDrive, choose **Wayline → Settings → Send car data**. On the phone, choose **Car link → Car readings → Read from iDrive**. Look for **Live** and compare the percentage with the car. All paired Manager phones with Companion access can read shared data. There’s no session timer. Stop sharing on iDrive or stop the service. Use **Keep widget live** for readings alongside another Android Auto app. Stale readings disappear. After a sustained disconnection, restart the widget link while parked.
 
 <a href="docs/screens/phone-readings.png"><img alt="Phone controls for BMW readings" src="docs/screens/phone-readings.png" width="248"></a> <a href="docs/screens/phone-live.png"><img alt="Live battery power, battery temperatures, tyre pressures and temperatures" src="docs/screens/phone-live.png" width="248"></a> <a href="docs/screens/phone.png"><img alt="Live car readings on the phone planner" src="docs/screens/phone.png" width="248"></a>
 
@@ -103,7 +101,7 @@ Change the colours in Settings. The same theme applies to road labels, instrumen
 
 ### 7. Use Drive or Journey
 
-Jog right in Drive to swap between instruments and map. Turn on the map to zoom. The Drive map always shows 60 seconds of power history. Journey adds a lane view where route data supports it.
+Jog right in Drive to swap between instruments and map. Turn on the map to zoom. The Drive map shows 60 seconds of power history. Jog Down to change instrument layout. Press MAP or NAV repeatedly to step through navigation pages. Journey adds a lane view where route data supports it.
 
 <a href="docs/screens/instruments.png"><img alt="Drive instruments with power and recovery peaks" src="docs/screens/instruments.png" width="400"></a> <a href="docs/screens/journey.png"><img alt="Journey with an upcoming exit and suggested lanes" src="docs/screens/journey.png" width="400"></a>
 
@@ -115,7 +113,7 @@ Battery tracks recent power. Charging plots charge speed over time with battery 
 
 ### 9. Review efficiency and split screen
 
-On Efficiency, press to change chart. The mint marker follows the car. Choose Training to check coverage. In Settings, Screen layout can reserve the right third for a BMW widget.
+On Efficiency, press to change chart. The mint marker follows the car. Choose Training to see which cells you have driven in. [Read how speed, temperature and hills affect the estimate](docs/Efficiency.md). In Settings, Screen layout can reserve the right third for a BMW widget.
 
 <a href="docs/screens/efficiency.png"><img alt="Learned efficiency by road speed and outside temperature" src="docs/screens/efficiency.png" width="400"></a> <a href="docs/screens/split.png"><img alt="Journey on the narrower BMW split screen" src="docs/screens/split.png" width="400"></a>
 
@@ -133,11 +131,13 @@ Projection uses the same APK. Open Wayline Auto from a compatible Android Auto l
 
 Jog **Up** for the top menu. Turn to choose, press to open, or jog Down to return. Turn left beyond Car or use **MENU** for All pages. **Left** and **BACK** go up one level. Hold **OPTION** for the Control guide. **MENU** in All pages minimises to Manager.
 
-- **Drive** opens Road instruments. Jog Right for Map. Turn left to zoom out, right to zoom in. Map keeps a fixed 60-second trace. On instruments, turn for 30, 60 or 120 seconds. Power and recovery peaks always cover the previous minute. Jog Down to choose Road or Panorama.
+- **Drive** opens Road instruments. Jog Right for Map. Turn left to zoom out, right to zoom in. Map keeps a fixed 60-second trace. On instruments, turn for 30, 60 or 120 seconds. Power and recovery peaks always cover the previous minute. Jog Down to swap Road and Panorama directly.
+- **MAP** opens Journey and **NAV** opens Places. Press the same key again to cycle through Journey, Overview, Places and Chargers.
+- **Free drive** and **Efficiency → Training** can show the estimated road angle and gradient in your direction of travel with the new terrain layer. See [how elevation and learning work](docs/Efficiency.md).
 - **Settings** offers Ice and Ember, Frost and Clear ring controller symbols, plus the arrow or i3 map marker. **Power updates → Live** requests faster samples when available. See [refresh limits](docs/Compatibility.md#refresh-and-speed-sources).
 - **Cabin** uses a single overhead view per trim. Press for doors and boot. The heated driver’s seat shows the reported level. **Vehicle** and the battery cutaway still rotate in three-degree steps on both i3 and i3s.
 
-[Controller and pairing guide](docs/Drive.md) · [Android Auto](docs/AndroidAuto.md) · [Google Maps and the widget](docs/Hybrid.md) · [Signal sources](docs/Compatibility.md) · [Screen gallery](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.12/Wayline-NBT.png)
+[Controller and pairing guide](docs/Drive.md) · [Android Auto](docs/AndroidAuto.md) · [Google Maps and the widget](docs/Hybrid.md) · [Signal sources](docs/Compatibility.md) · [Screen gallery](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.13/Wayline-NBT.png)
 
 ## Development and distribution
 
@@ -146,6 +146,8 @@ For bug reports, follow the [privacy checklist](docs/Privacy.md). Keep VINs, sav
 Run the [local pipeline](docs/Testing.md#local-pipeline) to build both apps, test a disposable NBT package, capture the screens and regenerate both [banners](tools/ci/header.cjs) and guide. It uses the checked-in [artwork](tools/ci/Artwork.md). No image service or hosted minutes are required.
 
 The [GitHub workflow](.github/workflows/build.yml) checks pushes and pull requests. Hosted jobs run only while the repository is public. A passing build on `main` refreshes the illustrated guide if the branch allows the bot to push. Install the release files above to retain the publisher identity.
+
+To rebuild the UK, US and French charger lists, use [Rebuild charger directories](.github/workflows/chargers.yml). [Directory instructions](android-auto/NETWORKS.md) cover local builds and updates through Manager.
 
 Follow the [build and test guide](docs/Testing.md) on Linux or WSL. Try `bash run.sh --lane` or `bash run.sh --compact --lane --ember`. The [Android build](android-auto/README.md) uses the command line. The packaged [studio artwork](docs/Artwork.md) is ready for compilation. Blender and the private model archive are only needed to change the renders.
 

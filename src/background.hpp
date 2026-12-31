@@ -1,7 +1,6 @@
 #pragma once
 #include "handset.hpp"
 #include "music.hpp"
-#include "battery_relay.hpp"
 #include "nbt/app/lifecycle.hpp"
 #include "nbt/app/companion.hpp"
 
@@ -13,7 +12,7 @@ namespace bridge {
 // is anonymous only, and its sockets are reserved for Manager channels. Use
 // bounded local records, replaced atomically, with a short-lived UI lease.
 // They are private to the application and never imported over Files.
-enum Action {Connect,Present,Enable,Disable,Clear,Handset,AllowRelay,StopRelay,Disconnect,AllowShare,StopShare,ReadCodes,LearnOnStart,StartLearning,PauseLearning};
+enum Action {Connect,Present,Enable,Disable,Clear,Handset,Disconnect=8,AllowShare,StopShare,ReadCodes,LearnOnStart,StartLearning,PauseLearning};
 struct Command {
     uint64_t instance,viewer,when;
     uint32_t action,sequence;
@@ -29,13 +28,14 @@ struct Learning {
     struct Change {
         uint32_t row,column;
         Bin bin;
+        RoadModel::Fit fit;
         FineGrid::Paired paired[FineGrid::Cells];
     } changes[MaxChanges]{};
     uint32_t enabled=1,settingError=0,saveError=0,revision=0,count=0;
     uint64_t due=0;
     void init(const char* dir);
     void set(const char* dir,Climate& p,bool on);
-    void record(const char* dir,Climate& p,uint64_t now,const Sample& s,uint64_t last,double kph,double air);
+    void record(const char* dir,Climate& p,uint64_t now,const Sample& s,uint64_t last,double kph,double air,double elevation=NAN,bool mapped=false);
     bool checkpoint(const char* dir,Climate& p);
     bool valid()const;
     void apply(Climate& p)const;
@@ -57,7 +57,7 @@ struct Reply {
     ReadingPoint tail[8],powerTail[8];
     uint32_t nPower;
     uint32_t sharing;
-    uint32_t phoneMode; // 0 unavailable, 1 off, 2 phone meter for this session
+    uint32_t companionReady;
     PeakPair peaks;
     Climate::Thermal paired;
     uint32_t automatic,consentError;

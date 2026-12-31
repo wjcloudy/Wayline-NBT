@@ -130,6 +130,9 @@ struct Nearby {
     double dist;
     Place place;
     unsigned pins;
+    const Region* source;
+    unsigned edition;
+    bool directory;
 };
 class Chargers {
     Place* sites_=nullptr;
@@ -141,14 +144,14 @@ public:
     bool rejected=false;
     Chargers()=default;
     ~Chargers(){free(sites_);}
-    bool open(const char* dir,const Region* expected=nullptr){
+    bool open(const char* dir,const Region* expected=nullptr,const char* filename="uk.wlc",unsigned earliest=0){
         if(expected&&!expected->same(*region)){free(sites_);sites_=nullptr;count=date=0;}
-        int f=openRead(dir,"uk.wlc");
+        int f=openRead(dir,filename);
         if(f<0){free(sites_);sites_=nullptr;count=date=0;rejected=false;return false;}
         rejected=true;
         uint8_t h[20];
         const Region* candidate=readExact(f,h,20)?identify(h,'C'):nullptr;
-        bool ok=candidate&&(!expected||expected->same(*candidate))&&validDate(le32(h+8));
+        bool ok=candidate&&(!expected||expected->same(*candidate))&&validDate(le32(h+8))&&le32(h+8)>=earliest;
         unsigned n=ok?le32(h+12):0;
         long bytes;
         if(!ok||!n||n>maxPlugs||(bytes=lseek(f,0,SEEK_END))<long(20+n*13)||
@@ -168,21 +171,21 @@ public:
             Place& p=next[i];
             p.p=Geo::read(b);p.kw=b.u16();p.flags=b.u8();
             ok=candidate->contains(p.p.lon,p.p.lat)&&p.kw<=1000&&
-               p.flags<=7&&b.string(p.name,sizeof p.name,b.u8())&&p.name[0];
+               p.flags<=7&&(!earliest||p.flags==1)&&b.string(p.name,sizeof p.name,b.u8())&&p.name[0];
         }
         free(raw);
         if(!ok||!b.finished()){free(next);return false;}
         free(sites_);sites_=next;count=n;region=candidate;date=le32(h+8);rejected=false;return true;
     }
     // Straight-line proximity for browsing, never treated as road distance.
-    int nearby(Geo p,Nearby* list,int size,bool ccsOnly)const{
-        int n=0;
+    int nearby(Geo p,Nearby* list,int size,bool ccsOnly,int n=0,bool directory=false)const{
         double scale=p.scale();
         if(size<=0)return 0;
         for(unsigned i=0;i<count;i++){
             const Place& s=sites_[i];
             if(ccsOnly&&!(s.flags&1))continue;
             double dx=(s.p.lon-p.lon)*scale,dy=s.p.lat-p.lat,dsq=(dx*dx+dy*dy)*.111195*.111195;
+            if(dsq>160935.*160935.)continue;
             if(n==size&&dsq>(list[n-1].dist+38)*(list[n-1].dist+38))continue;
             // An operator may list individual pedestals within one forecourt.
             // Group close, otherwise identical pins, keeping a real, nearest
@@ -191,6 +194,13 @@ public:
             unsigned pins=1;
             for(int j=0;j<n;++j){
                 const auto& a=list[j].place;
+                // The separate CCS directory can include the same physical site
+                // as the detailed map. Keep plug and access information.
+                if(directory!=list[j].directory&&(s.flags&a.flags&1)&&
+                   fabs(list[j].dist-d)<=38&&s.p.metres(a.p)<=38){
+                    if(!list[j].place.kw)list[j].place.kw=s.kw;
+                    pins=0;break;
+                }
                 if(fabs(list[j].dist-d)>38||s.kw!=a.kw||a.flags!=s.flags||
                    strcmp(a.name,s.name)||s.p.metres(a.p)>38)continue;
                 if(d>=list[j].dist){
@@ -208,7 +218,53 @@ public:
             if(pos>=size)continue;
             if(n<size)++n;
             for(int k=n-1;k>pos;--k)list[k]=list[k-1];
-            list[pos]={d,s,pins};
+            list[pos]={d,s,pins,region,date,directory};
+        }
+        return n;
+    }
+};
+
+// Manager Files may supply a newer edition of a single country. A failed
+// update never discards a known-good copy or disables the other countries.
+struct FastChargers {
+    const char* assets=nullptr;
+    Chargers country[3];
+    Signature installed[3];
+    unsigned baseline[3]={};
+    bool invalid[3]={};
+    bool rejected()const{return invalid[0]||invalid[1]||invalid[2];}
+    unsigned count()const{return country[0].count+country[1].count+country[2].count;}
+    unsigned long long bytes()const{
+        unsigned long long result=0;
+        for(const auto& file:installed)if(file.bytes>0)result+=file.bytes;
+        return result;
+    }
+    bool refresh(const char* dir,bool force){
+        if(!assets)return false;
+        static const char* names[]={"ccs-uk.wlc","ccs-us.wlc","ccs-fr.wlc"};
+        static const char* codes[]={"UK","US","FR"};
+        bool any=false;
+        for(int i=0;i<3;i++){
+            bool changed=dir&&*dir&&installed[i].changed(dir,names[i]);
+            if(!changed&&!force)continue;
+            const Region* area=profile(codes[i]);
+            Chargers& list=country[i];
+            if(!baseline[i]||!installed[i].bytes){
+                if(list.open(assets,area,names[i],20200101))baseline[i]=list.date;
+            }
+            if(installed[i].bytes)
+                invalid[i]=!list.open(dir,area,names[i],std::max(20200101u,baseline[i]));
+            else invalid[i]=!list.count||list.rejected;
+            any=true;
+        }
+        return any;
+    }
+    int append(Geo p,Nearby* list,int size,int n)const{
+        for(const auto& c:country){
+            const Region& r=*c.region;
+            if(p.lon<(r.west-4)*1000000||p.lon>(r.east+4)*1000000||
+               p.lat<(r.south-2)*1000000||p.lat>(r.north+2)*1000000)continue;
+            n=c.nearby(p,list,size,true,n,true);
         }
         return n;
     }

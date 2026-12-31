@@ -122,7 +122,6 @@ function car(){
  if(!isTrip){playing=false;render()}
  openSheet('car','BMW i3 · 120 Ah',`<p id="adapterStatus">${isTrip?escapeText(adapterSummary(state)):'Demo mode · change the battery level to test charging fallbacks.'}</p>
  ${isTrip&&state.headUnit&&phone?.backgroundRestricted?.()?'<div class="note amber">Android restricts Wayline in the background. Check battery settings if readings pause in Google Maps.<button class="link" data-settings="app">Open app settings</button></div>':''}
- ${obdControl()}
  ${isTrip&&state.baseline?'<div class="note" id="learning"></div><button id="forget" class="link">Reset this car’s history</button>':''}
  ${isTrip?'<button class="link" id="reconnect">BMW iDrive · live readings</button>':''}
  <b id="meter"></b>
@@ -135,7 +134,6 @@ function car(){
  <button class="link" id="end">${isTrip?'End trip':'Reset demo'}</button>`);
  learning();updateChargeUI(false);
  if($('reconnect'))$('reconnect').onclick=retryReader;
- refreshObdButtons();
  if($('forget'))$('forget').onclick=()=>{
    if($('forget').dataset.armed){phone.resetTrim();back();return}
    $('forget').dataset.armed='1';$('forget').textContent='Tap again to erase this car’s history';

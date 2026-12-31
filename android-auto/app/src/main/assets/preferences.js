@@ -244,7 +244,7 @@ function showEfficiency(){
    });
  }
 }
-// The planner stays mounted while editing, preserving search, SOC and BLE state.
+// The planner stays mounted while editing, preserving search, SOC and car link state.
 function tripSettingsButton(){
  if(!isTrip)return;
  $('close').insertAdjacentHTML('beforebegin',`<button id="settingsButton" aria-label="Settings">${icon('settings',20)}<span>Settings</span></button>`);

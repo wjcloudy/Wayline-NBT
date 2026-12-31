@@ -349,7 +349,7 @@ void plan(const State& t,const Estimate& e){
     if(e.first&&!e.cachedStops&&e.first->target)
         rowLabel(Mark::Goal,504,1,accent,"Leave at %u%%   /   %s",e.first->target,
             !e.first->known(t.book.utc)?"Availability unknown":e.first->free?"Spaces reported":"None free");
-    else rowLabel(Mark::Info,504,1,dim,t.phoneBattery()?t.batterySource():e.cachedStops?"Refresh the route on your phone":t.cdsOnly()?"Battery source   /   BMW CDS":e.adjusted?"Adjusted for outside temperature":
+    else rowLabel(Mark::Info,504,1,dim,t.phoneBattery()?t.batterySource():e.cachedStops?"Refresh the route on your phone":t.cdsOnly()?"Battery source   /   BMW CDS":e.grid?"Speed, air and offline terrain":e.adjusted?"Speed and air temperature":
         e.weather&&e.terrain?"Road speed, terrain and weather":e.terrain?"Road speed and terrain":
         e.weather?"Road speed and weather":e.profiled?"Route speed model":
         e.stops?"Assumes scheduled charging":"Uses journey efficiency");

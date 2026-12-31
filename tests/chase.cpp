@@ -20,6 +20,28 @@ int main(){
     course.observe(fix,NAN,16000);assert(!course.known());
     observe(-.8,51.00030,16100,73);assert(!course.known());
     puts("PASS free map position, motion bearing, angle wrap, stationary jitter, gap and teleport");
+    MapTrack freeMap;
+    for(uint64_t now=1000;now<9200;now+=40){
+        uint64_t latest=now/1000*1000;
+        double p=(latest-1000)*.02;
+        const double before=freeMap.x;
+        freeMap.step(now,latest,0,false,p,0,1,1,72);
+        if(now>=4000){
+            const double moved=freeMap.x-before;
+            assert(moved>.55&&moved<1.25);
+            assert(fabs(freeMap.x-(now-1000)*.02)<6);
+        }
+    }
+    for(unsigned now=9200;now<=13200;now+=40)
+        freeMap.step(now,9000,0,false,160,0,1,1,72);
+    assert(fabs(freeMap.x-180)<.01); // stale fix, bounded coast and stop
+    freeMap.step(13240,13240,0,false,8000,5000,1,1,0);
+    assert(freeMap.x==8000&&freeMap.y==5000);
+    freeMap.step(13280,13280,0,false,8002,5001,1,1,0);
+    assert(freeMap.x==8000&&freeMap.y==5000);
+    freeMap.yaw=3.13;
+    assert(freeMap.turn(-3.13)>3.13&&freeMap.yaw<3.16);
+    puts("PASS 25 fps map travel on 1 Hz fixes, coast bound, stopped jitter, jump reset and heading wrap");
     using G=Chase::Ground;
     for(int angle=0;angle<360;angle++){
         Chase c;double a=angle*.01745329251994;
@@ -44,6 +66,19 @@ int main(){
     RouteBook book{};
     book.scan("assets/replay",0);assert(book.active());
     const Route& r=*book.active();
+    MapTrack guided;
+    book.fixAt=1000;book.progress=76000;
+    assert(guided.route(1000,book,55)==76000);
+    book.fixAt=2000;book.progress=76015;
+    const double eased=guided.route(2000,book,55);
+    assert(eased>76000&&eased<76015);
+    assert(book.progress==76015&&book.fixAt==2000);
+    ++book.rev;book.fixAt=2040;book.progress=76025;
+    assert(guided.route(2040,book,55)==76025);
+    book.fixAt=3040;book.progress=r.length-10;guided.route(3040,book,50);
+    book.fixAt=3540;book.progress=r.length-3;
+    for(unsigned now=3540;now<5540;now+=40)assert(guided.route(now,book,50)<=r.length);
+    puts("PASS route distance interpolation leaves confirmed progress unchanged, reroutes reset and arrival caps travel");
     assert(r.lanesAhead(76000)&&!r.lanesAhead(66800));
     for(unsigned i=0;i+7<r.length;i+=9){
         Geo at=r.point(i);

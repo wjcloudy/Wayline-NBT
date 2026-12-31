@@ -166,7 +166,9 @@ final class Network {
         List<Stop> candidates=new ArrayList<>(),nearby=new ArrayList<>();
         for(int region=0;region<3;region++){
             if(region==1 && (south>51.35 || west>10 || east< -6))continue;
-            if(region==0 && (north<49.8 || west>2))continue;
+            // File zero is the local CCS directory selected by the
+            // caller. US CCS1 and additional regional sites can be south
+            // of the UK. Every record still passes the route bounds check.
             try(BufferedReader reader=new BufferedReader(new InputStreamReader(region==0?bundled:region==1?france:tesla,StandardCharsets.UTF_8))){
                 String line;
                 while((line=reader.readLine())!=null){

@@ -54,7 +54,7 @@ void compact(const State& t){
             footerItem(2,Cell,"Added",t.demo?(p.soc-t.startSoc())*.01*t.capacity():t.sessions.kwh,2," kWh");
         }else if(t.driveMap()){
             footerItem(0,RouteIcon,"Range",t.driveRange(),0," mi");
-            footerItem(1,Graph,"Trip efficiency",m.efficiency(),2," mi/kWh");
+            footerItem(1,Graph,m.metric(),m.reading(),2,m.unit());
             footerItem(2,Bolt,"Recovered",m.hours?m.recovered:NAN,2," kWh");
         }else{
             footerItem(0,RouteIcon,"Trip distance",m.hours?m.miles:NAN,1," mi");
@@ -80,7 +80,7 @@ void compact(const State& t){
         bool lanes=t.page==Journey&&t.book.ready(t.now)&&t.book.active()->lanesAhead(t.book.progress);
         if(t.page==Journey&&!t.book.active()){
             footerItem(0,Cell,t.shownSource(),t.shownLevel(),1,"%");
-            footerItem(1,Graph,"Speed",t.displayedKph()/1.609344,0," mph");
+            footerItem(1,Graph,"Speed",std::round(t.displayedKph()/1.609344),0," mph");
             footerItem(2,RouteIcon,"Range",t.electricRange(),0," mi");
             return;
         }

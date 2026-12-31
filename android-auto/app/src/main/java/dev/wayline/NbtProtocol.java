@@ -140,7 +140,7 @@ final class NbtProtocol {
     }
     void put(String name,byte[] data)throws Exception{put(name,content(data));}
     void put(String name,Content data)throws Exception{
-        if(!name.matches("(?:route[0-2]|preview)\\.wlr|(?:updates|preview)\\.wlf|uk\\.wl[vcg]|gb\\.wlx|places\\.wlp")||data.length()<20||
+        if(!name.matches("(?:route[0-2]|preview)\\.wlr|(?:updates|preview)\\.wlf|uk\\.wl[vcgh]|gb\\.wlx|places\\.wlp")||data.length()<20||
            data.length()>(name.equals("uk.wlg")?1024L:512L)*1024*1024||data.digest().length!=32)throw new IllegalArgumentException();
         String header="wayline\t"+name+"\t"+data.length()+"\t"+hex(data.digest())+"\n";
         confirm(request("/v1/files/put",content(ascii(header)),true,200));

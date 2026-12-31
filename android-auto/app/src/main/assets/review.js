@@ -77,7 +77,6 @@ function routeOptions(s){
  }).join('')}
  ${s.comparisonNote?`<p>${escapeText(s.comparisonNote)} <button class="link" data-review="compare" data-id="${token}">Check routes again</button></p>`:''}
  <p>Journey times include charging when a plan is available. ${timed?'Includes TomTom delays over the next '+dist(Math.min(45,s.miles))+'.':'Live traffic excluded.'} Queues excluded.${s.maps?' Google Maps chooses its own roads between confirmed stops.':''}</p>
- ${batteryPending()?'':obdControl()}
  <div class="row reviewTools"><button class="link" data-review="edit">Edit trip</button><button class="link" data-review="cancel">Cancel trip</button></div>
  </div>
  ${batteryPending()?waitingBattery(s):`<div class="startDock departureDock">
@@ -85,7 +84,7 @@ function routeOptions(s){
  <div class="routeNext">${!ready?'Skip comparison · ':''}Next · Review charging plan</div></div>`}`;
 }
 function waitingBattery(s){
- return `<h3>Waiting for iDrive</h3><p>${escapeText(s.ble)}. Charge stops and battery predictions need a verified reading.</p>
+ return `<h3>Waiting for iDrive</h3><p>${escapeText(s.source)}. Charge stops and battery predictions need a verified reading.</p>
  <button class="secondary" data-review="retryBle">Check iDrive connection</button>
  ${s.valid?'<button class="link" data-review="directions">Start with directions only</button>':''}`;
 }
@@ -367,7 +366,7 @@ function drawReview(){
    if(locked&&!active&&s.routeFailed)text+='<button class="secondary" data-review="clear">Replan stops</button>';
    text+=`<div class="row reviewTools">${pending||(!possible&&ready&&!routing&&!locked&&!s.firstId&&!alternative)?'':'<button class="link" data-review="battery">Battery &amp; reserve</button>'}<button class="link" data-review="edit">Edit trip</button></div>`;
  }
- if(!choosingFirst)text+=recalcControl()+(pending?'':obdControl())+'<button class="link cancelReview" data-review="cancel">Cancel trip</button>';
+ if(!choosingFirst)text+=recalcControl()+'<button class="link cancelReview" data-review="cancel">Cancel trip</button>';
  if(action&&!s.editing)text+=departureDock(action,rows,s,mapsLeg);
  if(body._html!==text){body.innerHTML=text;body._html=text}
 }

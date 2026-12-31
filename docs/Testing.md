@@ -1,6 +1,6 @@
 # Building and testing Wayline
 
-**NBT 0.5.12 · Android 0.85**. Start in the repository root. Use a Linux workspace or WSL for native code. The Java build can also run from Windows with the SDK command-line tools. No BMW firmware is needed for these tests.
+**NBT 0.5.13 · Android 0.86**. Start in the repository root. Use a Linux workspace or WSL for native code. The Java build can also run from Windows with the SDK command-line tools. No BMW firmware is needed for these tests.
 
 ## Local pipeline
 
@@ -76,7 +76,7 @@ These additional tests use the pinned OBDb i3 cases and real UK data files. For 
 ```sh
 python3 tests/obdb.py
 make test-core REPLIES=build/replies.txt
-unzip Wayline-UK-20261227.zip -d build/pack
+unzip Wayline-UK-20261227-r2.zip -d build/pack
 make test-roads
 make test-pack
 ```
@@ -130,7 +130,7 @@ bash tools/evo.sh
 
 This pins [Manager](https://github.com/NBTFoundry/manager/tree/107cb9595957fd72d36453b900face69227aedc1), checks out the required submodules, downloads the SDK's checksum-pinned 1.6.0 toolchain and builds the verifier and `build/wayline.so`. The [native module toolchain](https://github.com/NBTFoundry/sdk/blob/cc79fbdf0afd2ec16b7bcc3ea38d1556feef0e24/docs/native-apps.md) can build this payload without BMW firmware or a QNX installation.
 
-To verify the distributed builds, copy the original wayline-0.5.12.nbt file into `release/` alongside its public key. No private key is needed to verify them.
+To verify the distributed builds, copy the original wayline-0.5.13.nbt file into `release/` alongside its public key. No private key is needed to verify them.
 
 ```sh
 make verify
@@ -147,7 +147,7 @@ To sign a changed build use a fresh increasing VER and SEQ in the Makefile and t
 Use JDK 21, Android SDK 35 and the wrapper in android-auto. The Java source level is 17. For all UK tests supply the intact data ZIP. Without it, omit the property. Run inside android-auto.
 
 ```sh
-bash gradlew :app:testDebugUnitTest :app:assembleDebug :app:lintDebug -PwaylineUk=/absolute/path/to/Wayline-UK-20261227.zip
+bash gradlew :app:testDebugUnitTest :app:assembleDebug :app:lintDebug -PwaylineUk=/absolute/path/to/Wayline-UK-20261227-r2.zip
 node tests/nbt.cjs
 node tests/auto.cjs
 ```
@@ -164,7 +164,7 @@ From the project root, verify the locally built live APK using the SDK's apksign
 python3 tools/package.py --parked
 ```
 
-This command uses the signed 0.5.12 file, matching build/wayline.so, build/resources, SDK notices and live Gradle APK. It checks Gradle metadata, rejects a replay APK, verifies Manager's manifest, checks SHA-256 against INSTALL.txt and results.txt, then reads back every ZIP member and link. It does not require a second test APK or an AAB. A new build signed by a different owner must use its own audited fingerprints. The optional private proof generator runs as `node tools/proofs.cjs contact` or `node tools/proofs.cjs auto` after the native captures and Android tests are available in their specified directories. Historical desktop galleries and the old replay package are separate developer resources.
+This command uses the signed 0.5.13 file, matching build/wayline.so, build/resources, SDK notices and live Gradle APK. It checks Gradle metadata, rejects a replay APK, verifies Manager's manifest, checks SHA-256 against INSTALL.txt and results.txt, then reads back every ZIP member and link. It does not require a second test APK or an AAB. A new build signed by a different owner must use its own audited fingerprints. The optional private proof generator runs as `node tools/proofs.cjs contact` or `node tools/proofs.cjs auto` after the native captures and Android tests are available in their specified directories. Historical desktop galleries and the old replay package are separate developer resources.
 
 ### Test the phone reader through Manager
 
@@ -180,17 +180,18 @@ The temporary publisher replays a Linux service page with the current time on Ma
 
 ## Android Auto and Manager interoperability
 
-Build and test the Android project as above. Run these commands in the combined checkout after the core and UK tests. Use a Robolectric android-all JAR with a working org.json. The platform stub android.jar cannot execute these methods. The built-in synthetic meter fixture also exercises the older phone-to-car direction without a separate checkout or a dongle. Only the optional legacy encoder comparison in tests/LegacyMeter.java uses Wayline Android 0.76.
+Build and test the Android project as above. Run these commands in the combined checkout after the core and UK tests. Use a Robolectric android-all JAR with a working org.json. The platform stub android.jar cannot execute these methods.
 
 ```sh
-python3 tests/android.py android-auto /path/to/android-all.jar --pack Wayline-UK-20261227.zip
+python3 tests/android.py android-auto /path/to/android-all.jar --pack Wayline-UK-20261227-r2.zip
 make test-transfer test-link
 git -C deps/sdk -c url.https://github.com/.insteadOf=git@github.com: submodule update --init --depth 1 third_party/lvgl
 make -s -j4 -C deps/manager "$PWD/deps/manager/build/managerd-test"
-make test-worker JAVA=java UK_ZIP="$PWD/Wayline-UK-20261227.zip"
+make test-height
+make test-worker JAVA=java UK_ZIP="$PWD/Wayline-UK-20261227-r2.zip"
 ```
 
-The JVM generates the route, preview, reports and places. `make test-transfer` reads the Android unit test exports for each temperature, weather expiry and a custom vehicle profile. `make test-link` checks actual dial events, the older battery relay, verified and unverified BMW readings and fresh versus expired charging stops. The 64 MiB heap check covers ZIP and raw map streaming. The worker test uses Manager's disposable **localhost** fixture, including pairing, signed uploads and byte comparisons of all seven files. No car credentials or head unit are involved. A separate Manager checkout can be selected with `WAYLINE_MANAGER`. Keep extra space available for the worker's copy. Service tests inject transient diagnostic faults, speed loss and fresh recovery. The accelerated persistence case checks eight hours of repeated and new observations including a simulated 32-bit rollover. The Android worker fixture accepts the separate network when present.
+The JVM generates the route, preview, reports and places. `make test-transfer` reads the Android unit test exports for each temperature, weather expiry and a custom vehicle profile. `make test-link` checks actual dial events, verified and unverified BMW readings and fresh versus expired charging stops. The 64 MiB heap check covers ZIP and raw map streaming. The worker test uses Manager's disposable **localhost** fixture, including pairing, signed uploads and byte comparisons of the staged files including the elevation layer. No car credentials or head unit are involved. A separate Manager checkout can be selected with `WAYLINE_MANAGER`. Keep extra space available for the worker's copy. Service tests inject transient diagnostic faults, speed loss and fresh recovery. The accelerated persistence case checks eight hours of repeated and new observations including a simulated 32-bit rollover. The Android worker fixture accepts the separate network when present.
 
 ## Linux ARM and simulator checks
 
