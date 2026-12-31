@@ -100,6 +100,14 @@ jobs:
         run: |
           echo "498495120a03b9a6ab5d155f5de3c8f0d986a449153702fb80fc80e134484f17  gradle/wrapper/gradle-wrapper.jar" | sha256sum -c -
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;34.0.0"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/wayline-robolectric
+          key: robolectric-${{ hashFiles('tools/ci/robolectric.py') }}
+      - name: Stage and verify Android test runtimes
+        run: |
+          python3 -B tools/ci/test_robolectric.py
+          python3 -B tools/ci/robolectric.py "$RUNNER_TEMP/wayline-robolectric"
       - name: Verify the signed map catalogue, downloads and offline cache
         if: github.event_name == 'workflow_dispatch' && inputs.regional_maps
         run: |
@@ -115,7 +123,7 @@ jobs:
       - name: Test, lint and assemble the debug APK
         working-directory: android-auto
         run: |
-          options=()
+          options=("-PautoTestJars=$RUNNER_TEMP/wayline-robolectric")
           report=()
           if [[ -n "${REGIONAL_MAPS:-}" ]]; then
             options+=("-PwaylineUk=$UK_ZIP" "-PwaylineRegions=$REGIONAL_MAPS")

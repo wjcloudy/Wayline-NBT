@@ -41,6 +41,10 @@ To change the text sizes or type, review the font licence before changing `tools
 
 ## Hosted checks
 
+CI stages the two [Robolectric Android runtimes](https://robolectric.org/configuring/) before starting the tests. A cached copy is checked on every run. If Maven Central is unavailable the download script tries its Google Cloud mirror. Both copies must match the pinned file sizes and SHA-256 values. The test runner reads the files locally, so a missing runtime fails once during setup.
+
+To prepare the same files on a development machine, run `python3 -B tools/ci/robolectric.py build/aa/test-jars`. Use `--offline` to verify an existing cache without downloading. Supply that directory to the local PowerShell pipeline with `-TestJars`, or pass its absolute path to Gradle with `-PautoTestJars`. Gradle and Android SDK dependencies have their own caches.
+
 Pushes and pull requests use the small test maps in the checkout. Four Android tests that need the complete national and regional downloads are skipped. The job summary reports how many tests ran.
 
 For a release check, open **Actions → Build, test and update guide → Run workflow** on `main` and tick **Verify public downloads and run all regional Android tests**. The companion code fetches the signed public catalogue and about 1.8 GB of map files without a token. It checks the files, repeats the integrity checks offline and passes the same data to Gradle. This run fails if any Android test is skipped or the four map cases are missing. The runner discards the map files. Only test reports, build outputs and simulator captures are uploaded.
