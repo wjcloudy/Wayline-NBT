@@ -33,6 +33,12 @@ python3 -B tools/guide.py
 python3 -B tools/guide.py --check
 ```
 
+## Hosted checks
+
+Pushes and pull requests use the small test maps in the checkout. Four Android tests that need the complete national and regional downloads are skipped. The job summary reports how many tests ran.
+
+For a release check, open **Actions → Build, test and update guide → Run workflow** on `main` and tick **Verify public downloads and run all regional Android tests**. The companion code fetches the signed public catalogue and about 1.8 GB of map files without a token. It checks the files, repeats the integrity checks offline and passes the same data to Gradle. This run fails if any Android test is skipped or the four map cases are missing. The runner discards the map files. Only test reports, build outputs and simulator captures are uploaded.
+
 The [workflow](https://github.com/wjcloudy/Wayline-NBT/blob/main/.github/workflows/build.yml) skips all jobs for private repositories. For public builds, a pull request produces a preview. A successful main branch build updates only the marked README sections and the approved images under `docs/screens` if the branch is still at the tested revision. The final job needs permission to write to main. Branch protection may require applying its preview via a pull request instead. No release signing key goes to the runner. Edit `tools/guide.py` for captions, `tools/ci/header.cjs` for composition and [Artwork.md](https://github.com/wjcloudy/Wayline-NBT/blob/main/tools/ci/Artwork.md) for the image source. All captures use test fixtures. For the phone-size PDF, install ReportLab and run `python3 -B tools/ci/quickstart.py` after the screenshot checks. The guide is written to `output/pdf/Wayline-Start.pdf` and also ships in the public workflow preview.
 
 ## Run the desktop simulator

@@ -5,6 +5,11 @@ on:
     branches: ['**']
   pull_request:
   workflow_dispatch:
+    inputs:
+      regional_maps:
+        description: 'Verify public downloads and run all regional Android tests (about 1.8 GB)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -95,10 +100,30 @@ jobs:
         run: |
           echo "498495120a03b9a6ab5d155f5de3c8f0d986a449153702fb80fc80e134484f17  gradle/wrapper/gradle-wrapper.jar" | sha256sum -c -
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;34.0.0"
+      - name: Verify the signed map catalogue, downloads and offline cache
+        if: github.event_name == 'workflow_dispatch' && inputs.regional_maps
+        run: |
+          classes="$RUNNER_TEMP/wayline-map-classes"
+          maps="$RUNNER_TEMP/wayline-regions"
+          javac -encoding UTF-8 --release 17 -sourcepath android-auto/app/src/main/java -d "$classes" tools/ci/PublishedMaps.java
+          java -Xmx192m -cp "$classes" dev.wayline.PublishedMaps "$maps"
+          uk=("$maps"/Wayline-UK-*.zip)
+          test "${#uk[@]}" -eq 1
+          test -f "${uk[0]}"
+          echo "REGIONAL_MAPS=$maps" >> "$GITHUB_ENV"
+          echo "UK_ZIP=${uk[0]}" >> "$GITHUB_ENV"
       - name: Test, lint and assemble the debug APK
         working-directory: android-auto
         run: |
-          ./gradlew --no-daemon --max-workers=2 --console=plain :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+          options=()
+          report=()
+          if [[ -n "${REGIONAL_MAPS:-}" ]]; then
+            options+=("-PwaylineUk=$UK_ZIP" "-PwaylineRegions=$REGIONAL_MAPS")
+            report+=(--full-maps)
+          fi
+          ./gradlew --no-daemon --max-workers=2 --console=plain "${options[@]}" :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+          (cd .. && python3 -B tools/ci/android_results.py "${report[@]}") > "$RUNNER_TEMP/results.txt"
+          tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/results.txt"
           apk=app/build/outputs/apk/debug/app-debug.apk
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify "$apk"
           "$ANDROID_HOME/build-tools/34.0.0/zipalign" -c 4 "$apk"
@@ -127,6 +152,7 @@ jobs:
           name: android-test-reports
           path: |
             android-auto/app/build/reports/tests/
+            android-auto/app/build/test-results/testDebugUnitTest/TEST-*.xml
             android-auto/app/build/reports/lint-results-debug.txt
           if-no-files-found: warn
           retention-days: 5
