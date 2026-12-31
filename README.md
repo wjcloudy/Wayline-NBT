@@ -16,16 +16,37 @@
 ## Install Wayline on iDrive
 
 1. **Download [wayline-0.5.14.nbt](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.14/wayline-0.5.14.nbt)** on the phone you use for NBT Manager. In Manager open **More → Downloads → Add file**, choose the file and check its version and permissions. For this developer build, verify the [public key](release/wayline-public.pem) against the [installation record](release/INSTALL.txt). The short fingerprint is `aac9 9184 8083 eb97`.
-2. **Install in NBT Manager.** If you already have a build from the same publisher, update it in place to keep settings and learning. Grant **Car data** and **Diagnostics**. Open **Wayline → OPTION → Car readings**. The first fresh BMW speed signal starts local readings unless you previously switched them off. Compare battery and tyre readings with the car while parked.
-3. **For background learning**, grant **Service**, enable **Start with the car** and leave **Background car readings** on. The service can collect while Android Auto is in front, as long as Manager and the car keep supplying fresh readings.
+2. **Install in NBT Manager.** Update an existing installation from the same publisher in place to keep settings and learning. Allow **Car data** and **Diagnostics** for battery, tyre and speed readings. Allow **Service** to keep collecting when another app takes the screen. The service is included in the NBT file. Local readings need neither a phone connection nor an OBD adapter.
+3. **Set up Wayline in the car.** In NBT Manager, highlight Wayline and briefly press **OPTION** to open its settings. Use the recommendations below. Then open Wayline itself to check the readings.
 
-That’s all you need for the car dashboard. No phone app or OBD adapter is required for local readings. See the [quick start PDF](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.14/Wayline-Start.pdf), [compatibility](docs/Compatibility.md), [parked checks](docs/ParkedTest.md) and [test record](release/results.txt).
+### Recommended NBT Manager settings
+
+| Setting | Choose | What to expect |
+| --- | --- | --- |
+| Start with the car | **On** | Manager starts the service after boot. With Service allowed, your usual iDrive or Android Auto screen stays in front. |
+| Background car readings | **On** | Keep monitoring and learning while Wayline is minimised. Switching this off limits collection to the open screen. |
+| Start page | **Drive** | Show the instruments the first time you open Wayline. |
+| When reopened | **resume** | Return to your last page while the same service is running. |
+| Drive or Charging | **On** | Switch between driving and charging when the car changes state. |
+| Music tab | **Off** | Use BMW radio or Android Auto music. Turn this on for Wayline’s optional phone player controls. |
+| Route source | **auto** | Try the paired phone first. Install the matching offline map and routing file for directions without it. |
+
+**Check the readings inside Wayline**
+
+1. Open **OPTION → Car readings**. Leave it **On**. Wayline remembers if you turn it off. Readings start on a fresh BMW speed signal, including zero while parked. Check **OPTION → Data status** for the age of each reading and compare the battery and tyres with the car.
+2. Open **Efficiency → OPTION → Learn and save**. Leave it **On**. If the prompt says **Press to pause learning**, it’s already on. Check for **Also records when minimised** in the right panel. Learning needs speed, battery power and outside temperature.
+3. Leave **Send car data** **Off** for local use. Only switch it on to share readings with the phone.
+
+**To switch apps**, press **MENU** for All pages and choose **Minimise**, or press **MENU** again. Manager can close a paused window after two minutes. The [separate service](https://github.com/NBTFoundry/manager/blob/v0.60.6/docs/service-bridge.md) keeps collecting while the head unit is awake and fresh readings arrive. Stopping the app in Manager stops the service too. Compare the sampled miles in **Efficiency → Training** before and after a trip.
+
+[Quick start PDF](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.14/Wayline-Start.pdf) · [Compatibility](docs/Compatibility.md) · [Parked checks](docs/ParkedTest.md) · [Test record](release/results.txt)
 
 ### Optional phone link and offline maps
 
 - Install [Wayline Auto 0.87](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.14/Wayline-Auto-0.87.apk) on Android. **Pair Wayline separately**, even if the Manager app is paired. [Scan the car QR code and confirm six digits](#1-pair-wayline-while-parked).
 - Grant **Files** for [maps and directions](docs/Maps.md). Choose **Offline maps → Download a map instead**, select an area and tap **Send to iDrive**. To use a download from Drive, choose **Choose map files**. The [r2 packs](https://github.com/wjcloudy/Wayline-NBT/releases/tag/maps-20261231-r2) include terrain. Add the matching WLG for offline routing. **Install on this phone** updates Android separately.
-- Grant **Companion** for the local link. **Send car data** starts off. When enabled, all paired phones with Companion access can read current battery and tyre data until you turn sharing off or end the service. [Read the privacy guide](docs/Privacy.md).
+- For **live readings on Android**, grant **Companion**, turn on **Send car data** in Wayline on iDrive, then select **Car link → Car readings → Read from iDrive** on the phone. All paired phones with Companion access can read the feed until you turn sharing off or end the service. To keep the phone widget updating when Android Auto closes Wayline’s session, enable **Keep widget live** on the phone. [Read the privacy guide](docs/Privacy.md).
+- **Android Auto in the car** needs a [trusted install](docs/AndroidAuto.md#google-play-and-in-car-testing). The APK above is for the phone and desktop simulator. You can use the native dashboard, share readings and transfer maps without Android Auto.
 
 [Both installers with instructions](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.14/Wayline-i3-0.5.14-Auto-0.87-Parked.zip) · [Release and checksums](https://github.com/wjcloudy/Wayline-NBT/releases/tag/v0.5.14) · [All settings](docs/Settings.md) · [Build and test status](https://github.com/wjcloudy/Wayline-NBT/actions/workflows/build.yml)
 

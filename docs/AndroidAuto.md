@@ -13,6 +13,20 @@ The phone companion, projected navigation, Live i3 screen and widget are a singl
 
 For desktop work, follow [the DHU guide](DesktopHeadUnit.md). The [Android test requirements](https://developer.android.com/training/cars/testing) for a real receiver require a trusted source. The debug APK distributed here is for the phone and desktop tests. A privately signed APK alone cannot make a Car App Library app eligible for real projection.
 
+## Google Play and in-car testing
+
+The NBT Manager catalogue and Google Play review different apps. The catalogue builds the native car module. Google Play distributes the Android companion, which includes the projected navigation service and the phone widget. Installing one leaves the other unchanged.
+
+**For testers.** An invited tester can use [Play internal testing or Internal App Sharing](https://developer.android.com/training/cars/testing#test-real-vehicles) for a trusted install before public release. Android Auto’s unknown-sources switch does not cover Wayline’s Car App Library service. A trusted install still needs a compatible receiver. It cannot reserve a dashboard slot beside Google Maps.
+
+**Before a public Android release**
+
+1. Choose the permanent Android application ID and test migration from the preview. Version 0.87 uses `dev.wayline.autopreview` and a development certificate. A changed ID installs separately. A different signing identity can prevent an in-place update. Preserve settings and plan to pair again. Build a release Android App Bundle and use [Play App Signing](https://developer.android.com/studio/publish/app-signing).
+2. Check the [target API requirement](https://developer.android.com/google/play/requirements/target-sdk) before uploading. The preview targets API 35. The published requirement for new phone apps and updates from 31 August 2026 is API 36 or higher. Wayline projects from a phone. The Android Automotive OS exception applies to apps installed on the vehicle.
+3. Review the projected interface against [Google’s car quality rules](https://developer.android.com/docs/quality-guidelines/car-app-quality), especially PC-1, VC-1 and NF-1 through NF-7. Test voice destinations, simulated guidance, turn notifications, cluster updates, rotary input and handover to another navigator. Keep charge stops and arrival estimates relevant to the route. Standalone instruments on the projected display need a category review. Detailed graphs can stay on the phone and native NBT display.
+4. Give reviewers a trip they can try without an i3. Check permissions, foreground service use, location, the optional phone overlay, media access and every network provider against the [data flow guide](Privacy.md). Publish a privacy policy and complete the [Data safety form](https://support.google.com/googleplay/android-developer/answer/10787469).
+5. Test through Play before public rollout. [Open testing and production require passing car review](https://developer.android.com/training/cars/distribute). For [personal developer accounts created after 13 November 2023](https://support.google.com/googleplay/android-developer/answer/14151465), at least 12 testers must stay opted in to a closed test for 14 continuous days before applying for production access.
+
 ## What appears on the car display
 
 | What you open | What Wayline controls | What the host decides |
