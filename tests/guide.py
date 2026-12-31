@@ -7,7 +7,7 @@ from window import PREVIEWS, run
 
 def capture():
     # No BMW data, saved trips or clock-dependent phone requests are involved.
-    with TemporaryDirectory() as tmp, run(Path(tmp), "--lane", "--ember") as dial:
+    with TemporaryDirectory() as tmp, run(Path(tmp), "--guide-still", "--lane", "--ember") as dial:
         dial.shot("journey", 2, .9)
         dial.push(2)
         dial.shot("pages", delay=.7)
@@ -19,7 +19,7 @@ def capture():
         dial.key("h")
         dial.shot("controls", delay=.8)
         dial.key("h")
-    with TemporaryDirectory() as tmp, run(Path(tmp), "--lane") as dial:
+    with TemporaryDirectory() as tmp, run(Path(tmp), "--guide-still", "--lane") as dial:
         dial.choose(4, 0)
         dial.shot("car", 0, .9)
         dial.choose(0, 2)
@@ -34,11 +34,11 @@ def capture():
         dial.push(2048)
         dial.shot("drive-ice", 15, 1.1)
     # Use the live menu structure with an empty file tree and synthetic input.
-    with TemporaryDirectory() as tmp, run(Path(tmp), demo=False, files=Path(tmp)) as dial:
+    with TemporaryDirectory() as tmp, run(Path(tmp), "--guide-still", demo=False, files=Path(tmp)) as dial:
         dial.push(8)
         dial.turn(25)
         dial.shot("settings", 12, .9)
-    with TemporaryDirectory() as tmp, run(Path(tmp), "--lane", "--compact") as dial:
+    with TemporaryDirectory() as tmp, run(Path(tmp), "--guide-still", "--lane", "--compact") as dial:
         dial.shot("split", 2, .95)
     print("PASS simulated NBT screenshots in", PREVIEWS)
 

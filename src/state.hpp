@@ -571,7 +571,23 @@ struct State:Trip {
         return demo?(active().scenario==Charging&&active().seconds<active().duration()):sessions.charging(now);
     }
     bool followingDemo()const{return replay&&scenario!=Dropped&&scenario!=Charging;}
-    int clock()const{return demo&&(!followingDemo()||separate())?minute(active().seconds):ukMinute(book.utc);}
+#ifndef WAYLINE_HEADUNIT
+    // Only the README capture uses a fixed seat glow and example Settings
+    // clock. Input, service deadlines and page transitions keep real time.
+    bool guideStill=false;
+#endif
+    uint64_t seatLightTime()const{
+#ifndef WAYLINE_HEADUNIT
+        if(guideStill)return 650;
+#endif
+        return now;
+    }
+    int clock()const{
+#ifndef WAYLINE_HEADUNIT
+        if(guideStill&&!demo&&page==Options)return 14*60+19;
+#endif
+        return demo&&(!followingDemo()||separate())?minute(active().seconds):ukMinute(book.utc);
+    }
     double carLevel()const{
         if(demo||std::isfinite(sample.pack.soc))return sample.pack.soc;
         return verifiedCDS?car.value(Car::Reported,now):NAN;

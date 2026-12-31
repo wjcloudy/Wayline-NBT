@@ -194,14 +194,14 @@ jobs:
           node tools/ci/header.cjs build/guide/phone
       - name: Check every capture and rebuild the marked README sections
         run: |
-          python3 tools/guide.py --phone build/guide/phone
-          python3 tools/guide.py --check --phone build/guide/phone
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-pil python3-reportlab
+          /usr/bin/python3 -B tools/ci/test_guide.py
+          /usr/bin/python3 -B tools/guide.py --phone build/guide/phone
+          /usr/bin/python3 -B tools/guide.py --check --phone build/guide/phone
           git diff --check -- README.md
       - name: Build phone-sized PDF from the checked captures
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends python3-reportlab
-          /usr/bin/python3 -B tools/ci/quickstart.py
+        run: /usr/bin/python3 -B tools/ci/quickstart.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: guide-preview

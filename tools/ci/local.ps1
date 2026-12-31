@@ -47,6 +47,7 @@ try {
     Invoke-WaylineCheck node.exe @('android-auto/tests/nbt.cjs')
     Invoke-WaylineCheck node.exe @('android-auto/tests/auto.cjs')
     Invoke-WaylineCheck node.exe @('tools/ci/header.cjs')
+    Invoke-WaylineCheck wsl.exe @('--exec','python3','-B','tools/ci/test_guide.py')
     Invoke-WaylineCheck wsl.exe @('--exec','python3','-B','tools/guide.py')
     Invoke-WaylineCheck wsl.exe @('--exec','python3','-B','tools/guide.py','--check')
     Write-Output "PASS local build, tests and illustrated guide with both banners. Phone APK at $apk"

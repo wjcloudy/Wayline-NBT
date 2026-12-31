@@ -304,7 +304,7 @@ void cabin(const State& t){
         bool open=t.doorsFresh()&&t.car.inputs.openCount();
         halo(425,285,417,238,skin(0x1056b5),135);
         halo(426,393,300,65,skin(0x1989ef),56);
-        if(!bodyModel.cutaway(screen,31,96,seat,doors,t.doorView,t.now))
+        if(!bodyModel.cutaway(screen,31,96,seat,doors,t.doorView,t.seatLightTime()))
             centre(426,271,3,dim,"Cutaway unavailable");
         cue(44,509,Control::Turn,"Actions");
         cue(288,509,Control::Press,t.doorView?"Climate":"Doors and boot");

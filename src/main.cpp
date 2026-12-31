@@ -199,6 +199,10 @@ int main(int argc,char** argv){
     long replayMetres=-1;
     for(int i=1;i<argc;i++){
         if(!strcmp(argv[i],"--compact"))cfg.host_width=CW;
+        if(!strcmp(argv[i],"--guide-still")){
+            trip.guideStill=true;
+            trip.station.paused=true; // This replay has its own clock.
+        }
         if(!strncmp(argv[i],"--finish=",9)&&strlen(argv[i])==11&&
            argv[i][9]>='0'&&argv[i][9]<='3'&&argv[i][10]>='0'&&argv[i][10]<='3'){
             trip.prefs.focus=argv[i][9]-'0';

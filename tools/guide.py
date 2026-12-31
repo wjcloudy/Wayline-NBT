@@ -5,8 +5,11 @@ The README outside the two bounded sections is hand-written.
 """
 import argparse
 import binascii
+from io import BytesIO
 from pathlib import Path
 import struct
+
+from PIL import Image, ImageChops
 
 ROOT = Path(__file__).resolve().parents[1]
 SCREENS = ROOT / "docs/screens"
@@ -96,6 +99,42 @@ def replace(source, name, content):
     return source.split(start)[0] + start + "\n\n" + content.strip() + "\n\n" + end + source.split(end)[1]
 
 
+def rounding_only(before, after):
+    """Ignore a few RGB rounding differences between rasterisers, never a changed glyph."""
+    if before.size != after.size or before.getchannel("A").tobytes() != after.getchannel("A").tobytes():
+        return False
+    histogram = ImageChops.difference(before.convert("RGB"), after.convert("RGB")).histogram()
+    # Cap at 1,024 channel samples even on the 3 MP banners. Up to 16 may
+    # differ by 2–5 levels. One stronger change always publishes the new file.
+    changed = sum(n for i, n in enumerate(histogram) if i % 256)
+    return (changed <= min(1024, before.width * before.height // 1000)
+            and sum(n for i, n in enumerate(histogram) if i % 256 > 1) <= 16
+            and not any(n for i, n in enumerate(histogram) if i % 256 > 5))
+
+
+def stable_capture(name, target, data):
+    """Keep the original PNG bytes when two verified captures look identical."""
+    validate(name, data)
+    if target.is_symlink():
+        raise ValueError(f"Refusing a linked screenshot {target}")
+    if not target.is_file():
+        return data
+    old = target.read_bytes()
+    if data == old:
+        return data
+    with Image.open(BytesIO(data)) as source:
+        current = source.convert("RGBA")
+    try:
+        validate(name, old)
+        with Image.open(BytesIO(old)) as source:
+            if source.getexif() or source.text:
+                return data
+            previous = source.convert("RGBA")
+    except (OSError, ValueError):
+        return data
+    return old if rounding_only(previous, current) else data
+
+
 def build(native, phone):
     files = {}
     for directory, names in ((native, NATIVE), (phone, PHONE), (native.parent, ART)):
@@ -103,9 +142,8 @@ def build(native, phone):
             source = directory / (name + ".png")
             if source.is_symlink() or not source.is_file():
                 raise ValueError(f"Missing test capture {source}")
-            data = source.read_bytes()
-            validate(name, data)
-            files[SCREENS / source.name] = data
+            target = SCREENS / source.name
+            files[target] = stable_capture(name, target, source.read_bytes())
     doc = ROOT / "README.md"
     current = doc.read_text(encoding="utf-8")
     hero = image("header", 1200) + "<br>" + image("features", 1200) + "\n\n*Simulated i3 data. Map © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).*"
