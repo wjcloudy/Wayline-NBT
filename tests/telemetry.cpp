@@ -188,9 +188,13 @@ int main(int argc,char** argv){
         sample.powerAt=sample.levelAt=14408000;
         assert(out.update(14408000,1800014400,car,sample));
         assert(strstr(out.energy," S 0 0 -9999 -9999 40418 -87 0 14408000 "));
-        out.stop();assert(!out.active(14408000)&&!out.energy[0]&&!out.wheels[0]);
+        sample.powerAt=sample.levelAt=93608000;
+        assert(out.update(93608000,1800093600,car,sample));
+        assert(out.active(93608000)&&strstr(out.energy," S 0 0 -9999 -9999 40418 -87 0 93608000 "));
+        assert(!strstr(out.energy,"LS1")&&!strstr(out.wheels,"LS1"));
+        out.stop();assert(!out.active(93608000)&&!out.energy[0]&&!out.wheels[0]);
         out.allow(10000);assert(!out.update(9999,1800000002,car,sample)&&!out.began);
-        puts("PASS HU opt-in, fresh signed power after four hours, stale masking, revocation and clock rollback");
+        puts("PASS HU opt-in, fresh signed power after 26 hours, stale masking, revocation and clock rollback");
     }
     using R=BusReadings;
     R r;

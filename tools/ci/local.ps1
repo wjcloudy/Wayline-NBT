@@ -49,7 +49,7 @@ try {
     Invoke-WaylineCheck node.exe @('tools/ci/header.cjs')
     Invoke-WaylineCheck wsl.exe @('--exec','python3','-B','tools/guide.py')
     Invoke-WaylineCheck wsl.exe @('--exec','python3','-B','tools/guide.py','--check')
-    Write-Output "PASS local build, tests and illustrated guide. Phone APK at $apk"
+    Write-Output "PASS local build, tests and illustrated guide with both banners. Phone APK at $apk"
 } finally {
     $env:PW = $priorPW
     Pop-Location

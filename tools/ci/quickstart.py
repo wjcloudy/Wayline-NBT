@@ -78,7 +78,7 @@ def write():
         label(M, 87, title, 31, WHITE, "semibold")
         rule(748)
         label(M, 770, f"NBT {CAR}    /    Android {PHONE}", 12, QUIET)
-        label(W-M, 770, "Parked test    ·    Simulated screens", 11, QUIET, end=True)
+        label(W-M, 770, "Beta    ·    Simulated screens", 11, QUIET, end=True)
 
     def section(y, title, copy, x=M, width=W-2*M):
         label(x, y, title, 18, ICE, "semibold")
@@ -107,7 +107,7 @@ def write():
                 f"Install Wayline-Auto-{PHONE}.apk to send maps and trips or see the car on Android. You can use the car dashboard without installing the APK.")
     assert y < 699, y
     rule(692)
-    label(M, 712, "Park with stable power. Disconnect other diagnostic readers.", 13, QUIET)
+    label(M, 712, "Beta. Use at your own risk. Park and stop other diagnostic readers.", 13, QUIET)
     label(M, 731, "Map © OpenStreetMap contributors   /   openstreetmap.org/copyright", 11, QUIET)
     c.linkURL("https://www.openstreetmap.org/copyright", (M, H-736, W-M, H-716))
     c.showPage()
@@ -126,7 +126,7 @@ def write():
               ("On iDrive", "Open Wayline → Settings. Check Car readings. Leave Phone OBD off. Turn on Send car data."),
               ("On Android", "Go to Car link → Car readings → Read from iDrive. Check for Live and compare the charge percentage."),
               ("Under other apps", "Keep widget live lets the phone keep checking. Stop it from the notification.")
-          ], "All paired phones with Companion access can read shared data. Turn off Send car data on iDrive to end sharing. Minimising can leave it active.")
+          ], "No timer. All paired phones with Companion access can read data. Turn off Send car data to end sharing. Minimising can leave it active.")
 
     phone(4, "Send an offline map",
           "Open Offline maps → Choose map files. Select one region in Drive. Keep the ZIP closed.",

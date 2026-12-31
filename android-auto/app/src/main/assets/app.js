@@ -36,9 +36,9 @@ function battery(p,w=23){
  return `<svg width="${w}" height="${w*.59}" viewBox="0 0 28 16"><rect x="1" y="1" width="23" height="14" rx="3.5" fill="none" stroke="#708096" stroke-width="1.5"/><path stroke="#708096" stroke-width="2" stroke-linecap="round" d="M27 6v4"/><rect x="3.5" y="3.5" width="${Math.max(0,p)*.18}" height="9" rx="1.5" fill="${p>=state.reserve?'#00a675':'#e28016'}"/></svg>`;
 }
 const examples=[
- {name:'Beaconsfield Services',brand:'GRIDSERVE',logo:'gridserve.jpeg',count:12,free:7,power:'350 kW',lat:51.58774,lon:-.62841,at:19.1,extra:1.0},
- {name:'Waterstock',brand:'Fastned',logo:'fastned.png',count:6,free:3,power:'150 kW',lat:51.739,lon:-1.096,at:42.9,extra:.8},
- {name:'Redbridge Park & Ride',brand:'IONITY',logo:'ionity.png',count:16,free:5,power:'350 kW',lat:51.730,lon:-1.247,at:52.6,extra:.3}
+ {name:'Beaconsfield Services',brand:'GRIDSERVE',logo:'GS',count:12,free:7,power:'350 kW',lat:51.58774,lon:-.62841,at:19.1,extra:1.0},
+ {name:'Waterstock',brand:'Fastned',logo:'FN',count:6,free:3,power:'150 kW',lat:51.739,lon:-1.096,at:42.9,extra:.8},
+ {name:'Redbridge Park & Ride',brand:'IONITY',logo:'IO',count:16,free:5,power:'350 kW',lat:51.730,lon:-1.247,at:52.6,extra:.3}
 ];
 const tripLength=sample.at(-1)[2];
 function demo(){return {name:'Oxford',lon:-1.2577,lat:51.752,line:sample,here:sample[0],progress:0,miles:tripLength,minutes:74,soc:68,efficiency:3.7,capacity:37.9,soh:100,reserve:12,valid:true,stops:[],source:'Demo',ble:'Simulated battery',ascent:523,descent:481,terrain:true,muted:true,metric:false}}

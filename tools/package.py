@@ -1,4 +1,4 @@
-"""Build checked Wayline private developer kits. Run in the NBT checkout."""
+"""Build checked Wayline developer kits. Run in the NBT checkout."""
 import argparse
 import hashlib
 import json
@@ -41,7 +41,7 @@ licences = [(p, "licences/toolchain/" + p.relative_to(tool).as_posix())
             for p in sorted(tool.rglob("*")) if p.is_file()]
 if not licences:
     raise RuntimeError("Missing toolchain licences")
-assets = [Path("assets") / s for s in ("Lato.txt", "MPL-2.0.txt", "NBTFoundry-NOTICE.txt", "i3-NOTICE.txt",
+assets = [Path("assets") / s for s in ("Runtime-NOTICE.txt", "Lato.txt", "MPL-2.0.txt", "NBTFoundry-NOTICE.txt", "i3-NOTICE.txt",
                                        "Tabler-LICENSE.txt", "Readings-NOTICE.txt", "Map-NOTICE.txt", "Wayline-NOTICE.txt")]
 guides, references, headers, projection, auto = reference_files()
 terms = [Path(n) for n in ("LICENSE.md", "NOTICE.md", "release/ICON-LICENSE.md", "release/icon.svg", "release/icon.png")]
@@ -73,7 +73,7 @@ files = [Path(s) for s in (
     f"release/notes/{version}.md", "maps/README.md", "maps/catalogue.txt", "docs/CockpitPlan.md",
     "assets/i3.wl3", "assets/i3s.wl3", "build/resources/i3.wl3", "build/resources/i3s.wl3",
     "assets/english.wlvoice", "assets/instruments.wli", "build/resources/english.wlvoice",
-    "build/resources/Map-NOTICE.txt", "build/resources/Wayline-NOTICE.txt", "build/resources/MPL-2.0.txt",
+    "build/resources/Runtime-NOTICE.txt", "build/resources/Map-NOTICE.txt", "build/resources/Wayline-NOTICE.txt", "build/resources/MPL-2.0.txt",
     "build/resources/NBTFoundry-NOTICE.txt", "build/resources/Lato.txt",
     "build/resources/Tabler-LICENSE.txt", "build/resources/Readings-NOTICE.txt",
     "build/resources/i3-NOTICE.txt", "tools/studio/README.md",

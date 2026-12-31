@@ -1,4 +1,4 @@
-"""Read back the local private release, then refresh release/SHA256SUMS.txt."""
+"""Read back the local beta release, then refresh release/SHA256SUMS.txt."""
 from hashlib import file_digest, sha256
 from html.parser import HTMLParser
 from io import BytesIO
@@ -64,7 +64,7 @@ def relative_links(archive, member, names):
 
 
 STUDIO = ("i3-NOTICE.txt", "i3.wl3", "i3s.wl3", "cabin.wl3", "cabins.wl3", "english.wlvoice",
-          "Tabler-LICENSE.txt", "Readings-NOTICE.txt", "Lato.txt", "NBTFoundry-NOTICE.txt",
+          "Tabler-LICENSE.txt", "Readings-NOTICE.txt", "Runtime-NOTICE.txt", "Lato.txt", "NBTFoundry-NOTICE.txt",
           "MPL-2.0.txt", "Map-NOTICE.txt", "Wayline-NOTICE.txt")
 
 
@@ -139,8 +139,7 @@ def verify_kit(name):
             for doc in ("AndroidAuto", "ParkedTest", "Receiver", "Hybrid"):
                 guide = Path("docs") / (doc + ".md")
                 require(z.read(guide.as_posix()) == guide.read_bytes(), f"{name}/{guide}")
-            require(z.read("previews/dhu/index.html") ==
-                    (ROOT / "dhu/Wayline-i3-screens.html").read_bytes(), name)
+            require(not any(n.startswith("previews/dhu/") for n in names), name)
             require(sha256(z.read(module)).hexdigest() in z.read("INSTALL.txt").decode(), name)
         if name == LIVE:
             only = {n for n in names if n.lower().endswith((".apk", ".aab", ".nbt", ".exe"))}
@@ -148,7 +147,7 @@ def verify_kit(name):
             require(z.read(ROTARY) == (ROOT / (PHONE + ".apk")).read_bytes(), "Live and regular APKs differ")
             guide = Path("tools/dhu/live.html").read_text(encoding="utf-8")
             require((ROOT / "Wayline-Auto-Live.html").read_text(encoding="utf-8") == guide, "Stale install guide")
-            guide = guide.replace('href="dhu/', 'href="').replace('src="../previews/dhu/', 'src="screens/')
+            guide = guide.replace('href="dhu/', 'href="')
             guide = guide.replace('src="../previews/auto/media/', 'src="screens/')
             require(z.read("START.html").decode() == guide, "Live guide differs")
             for item in ("Start Wayline Auto Live.cmd", "tools/dhu/live_car.py", "tools/dhu/i3.ini"):
@@ -173,8 +172,10 @@ def verify_kit(name):
             for file in ("NOTICE.md", "LICENSE.md", "release/ICON-LICENSE.md", "release/icon.png", "release/icon.svg"):
                 inputs.append((Path(file), file))
             for file in ("Wayline-NOTICE.txt", "Map-NOTICE.txt", "Readings-NOTICE.txt", "i3-NOTICE.txt",
-                         "NBTFoundry-NOTICE.txt", "Tabler-LICENSE.txt", "Lato.txt", "MPL-2.0.txt"):
+                         "NBTFoundry-NOTICE.txt", "Tabler-LICENSE.txt", "Runtime-NOTICE.txt", "Lato.txt", "MPL-2.0.txt"):
                 inputs.append((Path("assets") / file, "licences/" + file))
+            inputs.append((Path("android-auto/app/src/main/assets/credits/checker-mit.txt"),
+                           "licences/Android-Checker-MIT.txt"))
             inputs.append((Path("android-auto/app/src/main/assets/credits/apache-2.0.txt"),
                            "licences/Android-Apache-2.0.txt"))
             for source, member in inputs:

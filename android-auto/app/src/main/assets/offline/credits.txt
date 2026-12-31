@@ -20,12 +20,34 @@ Contains National Statistics data © Crown copyright and database right 2026.
 
 Phone planner and examples
 
-Routes use OSRM. Additional French charge data comes from the national IRVE database via data.gouv.fr, Licence Ouverte 2.0. Weather and elevation services use Open-Meteo, CC BY 4.0. Third-party marks, including BMW and the charging networks, are the property of their owners. See NETWORKS.md and NOTICE.md with the test kit.
+OSM charger data via Overpass on 19 December 2026 and service area polygons on 24 December 2026. © OpenStreetMap contributors, ODbL 1.0. Routes use OSRM. Online map tiles use OpenFreeMap and OpenMapTiles.
 https://project-osrm.org/
+https://openfreemap.org/
+https://openmaptiles.org/
+
+France’s Ministry of Transport and IRVE contributors. French charging sites and public connector IDs from the IRVE national database, 13 December 2026, retrieved on 19 December 2026. Grouped by station and filtered for CCS. Licence Ouverte 2.0.
 https://www.data.gouv.fr/datasets/base-nationale-des-points-de-recharge-pour-vehicules-electriques-en-france-irve
+https://www.etalab.gouv.fr/licence-ouverte-open-licence/
+
+Online lookups use IONITY, Electra, GRIDSERVE, eborn, Niek’s public Supercharger list and Supercharge.info. Confirm access and prices with the operator. Open-Meteo weather and elevation use CC BY 4.0, including Copernicus DEM GLO-90.
+https://github.com/wjcloudy/Wayline-NBT/blob/main/android-auto/NETWORKS.md
+https://github.com/Niek/tesla-superchargers
+https://supercharge.info/
 https://open-meteo.com/
 https://creativecommons.org/licenses/by/4.0/
 
+Vehicle illustrations and readings
+
+Bmw I3 by MattDoesBlender, CC BY 4.0. Wayline adapted the body, wheels, cabin, textures, lighting and camera angles. Additional artwork uses AI-generated illustrations. BMW and the network names belong to their owners. Independent beta without endorsement.
+https://sketchfab.com/3d-models/bmw-i3-1f1cddd0c46e4ea4a54e703c8a9f2e6b
+https://creativecommons.org/licenses/by/4.0/
+Adapted signal descriptions from OBDb BMW-i3 contributors, CC BY-SA 4.0. Wayline selects signals, converts units and checks values.
+https://github.com/OBDb/BMW-i3/tree/f66b9ba173501dc2b8848ceb20def162463bbee2
+https://creativecommons.org/licenses/by-sa/4.0/
+
 Typeface and software
 
-Lato by Łukasz Dziedzic, SIL Open Font License 1.1. AndroidX and the Android for Cars App Library by the Android Open Source Project, Apache License 2.0. Licence texts follow.
+Wayline © 2026 wjcloudy. See the project notices for distribution terms and data sources.
+https://github.com/wjcloudy/Wayline-NBT/blob/main/NOTICE.md
+
+Lato by Łukasz Dziedzic, SIL Open Font License 1.1. Checker Framework qualifiers, MIT. AndroidX and the Car App Library by the Android Open Source Project, Guava and its auxiliary libraries, J2ObjC and JSR-305 annotations, Kotlin standard library and JetBrains annotations, Apache License 2.0. Licence texts follow.

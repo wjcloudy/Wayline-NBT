@@ -14,9 +14,14 @@ This package contains code built with the NBTFoundry SDK (MPL 2.0).
 Source for this build of the SDK
 https://github.com/NBTFoundry/sdk/tree/cc79fbdf0afd2ec16b7bcc3ea38d1556feef0e24
 See NBTFoundry-NOTICE.txt and MPL-2.0.txt. See Lato.txt for the Lato
-typeface, Tabler-LICENSE.txt for adapted outline icons, i3-NOTICE.txt
+typeface, Runtime-NOTICE.txt for LLVM and picolibc,
+Tabler-LICENSE.txt for adapted outline icons, i3-NOTICE.txt
 for the vehicle renders, Readings-NOTICE.txt for OBDb signal descriptions
 and Map-NOTICE.txt for map and postcode data.
 
-For parked testing. Software and estimates are provided as is.
+English navigation prompts use AI-generated speech from OpenAI Sound.
+The rendered examples and studio artwork include AI-generated illustrations.
+
+Beta software for parked testing. Install and use at your own risk.
+Software and estimates are provided as is.
 Refer to the vehicle instruments and manufacturer's guidance.

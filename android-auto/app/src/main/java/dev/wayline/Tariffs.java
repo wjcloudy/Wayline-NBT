@@ -1,7 +1,5 @@
 package dev.wayline;
 
-import java.io.*;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.regex.*;
 import org.json.*;
@@ -14,7 +12,8 @@ final class Tariffs {
     final double custom;
     final String currency,brand;
     final boolean refresh;
-    JSONObject grid=new JSONObject();
+    private String sitemap;
+    private long sitemapAttempt;
     final Map<String,Rate> published=new HashMap<>();
     final Map<String,Long> attempts=new HashMap<>();
     static final long HOUR=3600000L;
@@ -27,10 +26,32 @@ final class Tariffs {
         brand=trip.optString("priceNetwork",trip.optString("preferred","")).trim().toLowerCase(Locale.ROOT);
         refresh=trip.optBoolean("refreshRates",true);
     }
-    void load(InputStream src)throws Exception{
-        try(Scanner scanner=new Scanner(src,StandardCharsets.UTF_8.name())){
-            grid=new JSONObject(scanner.useDelimiter("\\A").next());
+    static final String LOCATIONS="https://www.gridserve.com/location-sitemap.xml";
+    private static final Pattern LOCATION=Pattern.compile("<loc>"+Pattern.quote(GRID)+"([a-z0-9-]{1,100})/</loc>");
+    private static String place(String text){
+        return text.toLowerCase(Locale.ROOT).replaceFirst("^(?:eh-|hu-|gridserve[ -]+)","")
+            .replaceAll("\\bservices\\b","").replaceAll("[^a-z0-9]","");
+    }
+    static String location(String xml,Stop site){
+        String name=place(site.name),area=place(site.service);
+        String result="";
+        Matcher m=LOCATION.matcher(xml);
+        while(m.find()){
+            String page=place(m.group(1));
+            if(page.isEmpty()||!page.equals(name)&&!page.equals(area))continue;
+            String found=GRID+m.group(1)+"/";
+            if(!result.isEmpty()&&!found.equals(result))return "";
+            result=found;
         }
+        return result;
+    }
+    private synchronized String locations()throws Exception{
+        long now=System.currentTimeMillis();
+        if(sitemap==null&&(sitemapAttempt==0||now-sitemapAttempt>HOUR)){
+            sitemapAttempt=now;
+            sitemap=Network.read(LOCATIONS,null);
+        }
+        return sitemap==null?"":sitemap;
     }
     static final class Rate {
         final String unit,source;
@@ -49,12 +70,11 @@ final class Tariffs {
             return power<=0?-1:power<=25?0:power<=60?1:2;
         }catch(Exception e){return -1;}
     }
-    String url(Stop s){
+    String url(Stop s)throws Exception{
         if(!refresh)return "";
         if(s.frenchSite && "eborn".equalsIgnoreCase(s.network()) && band(s)>=0)return EBORN;
         if(!s.frenchSite && "GRIDSERVE".equalsIgnoreCase(s.network())){
-            String slug=grid.optString(s.coords());
-            if(slug.matches("[a-z0-9-]+"))return GRID+slug+"/";
+            return location(locations(),s);
         }
         return "";
     }

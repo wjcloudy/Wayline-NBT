@@ -75,7 +75,7 @@ public class UpdateTest {
         assertFalse(MapDownload.permitted(new URL("http://objects.githubusercontent.com/file")));
         assertFalse(MapDownload.permitted(new URL("https://example.org@raw.githubusercontent.com/file")));
         assertTrue(MapDownload.permitted(new URL("https://release-assets.githubusercontent.com/file")));
-        assertThrows(IOException.class,()->new MapDownload.GitHub("").open("https://example.com","text/plain"));
+        assertThrows(IOException.class,()->new MapDownload.GitHub().open("https://example.com","text/plain"));
         for(MapCatalogue.Edition e:catalogue.available.values()){
             NbtStorage s=NbtStorage.read(k->page(0,0,1600*M,0));
             assertEquals(e.disk(true),s.plan(e.files(true),1536).after);
@@ -255,6 +255,7 @@ public class UpdateTest {
             assertFalse(MapAccess.configured(app));
             PhoneFlowTest.item(screen,"On this phone");
             PhoneFlowTest.item(screen,"Choose map files");
+            PhoneFlowTest.item(screen,"Maps download from GitHub. No account or sign-in needed.");
             picture(panel,"offline-phone",1236);
             PhoneFlowTest.click(screen,"Data sources and licences");
             android.app.AlertDialog notice=org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();

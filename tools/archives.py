@@ -1,4 +1,4 @@
-"""Checked private archives for both Wayline targets."""
+"""Checked developer archives for both Wayline targets."""
 import hashlib
 from pathlib import Path, PurePosixPath
 from tempfile import NamedTemporaryFile
@@ -8,7 +8,6 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 def reference_files():
     """Keep the same relative documentation tree for offline phone and car kits."""
     from capture_auto import DATA, IMAGES, NATIVE
-    release = Path("release")
     guides = [Path("docs") / f"{name}.md"
               for name in ("Drive", "Setup", "Maps", "Compatibility", "Testing", "Artwork", "AndroidAuto",
                            "ParkedTest", "DesktopHeadUnit", "Receiver", "Hybrid", "NavigationMarker")]
@@ -19,8 +18,8 @@ def reference_files():
     references = [Path("tests") / f for f in ("receiver_keys.cpp", "receiver_keys.sh", "receiver_pair.sh",
                                               "receiver_panel.cpp", "receiver_panel.sh", "receiver_leg.cpp")]
     headers = [Path("receiver/next_stop.hpp"), Path("receiver/panel.hpp")]
-    # Carry the checked DHU gallery as one offline document. No APK or test data on the HU.
-    projection = [(release / "dhu/Wayline-i3-screens.html", "previews/dhu/index.html")]
+    # Personal Desktop Head Unit captures stay on the developer’s PC.
+    projection = []
     walk = Path("previews") / "auto"
     auto = [walk / "index.html", walk / "media" / DATA]
     auto.extend(walk / "media" / (name + ".png") for name in IMAGES + NATIVE)

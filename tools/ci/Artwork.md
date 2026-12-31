@@ -2,6 +2,8 @@
 
 The [header renderer](header.cjs) sets the type in the Lato fonts shipped with the APK. It places the [I0 monogram](../../release/icon.svg), [BMW i3 illustration](../../android-auto/app/src/main/res/drawable-nodpi/i3_studio.png) and two freshly tested app screens in a 2560 × 1024 scene. The desktop simulator supplies Drive in Ice. The phone screen uses a simulated battery, range and outside temperature. All wording, device frames, shadows and lighting around those elements are rendered locally with Chromium.
 
+The second panel continues the road into a 2560 × 1248 studio layout. It uses the test captures for Charging, Efficiency, Drive (Road instruments in Ember) and the Android charger list. The renderer checks the screen dimensions and spacing before saving each panel. Run `node tools/ci/header.cjs` followed by `python3 tools/guide.py` after the app tests to refresh both images.
+
 The [night road](../../android-auto/app/src/main/assets/wayline-night.png) is original background artwork created once with the built-in ImageGen tool in generation mode. It also appears on the handset. Builds reuse the file and require no image service account or API key. The image contains no simulated app text or vehicle. See [notices](../../NOTICE.md) for third-party credits.
 
 <details>

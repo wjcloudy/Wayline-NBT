@@ -1,0 +1,36 @@
+# What Wayline shares
+
+The NBT app runs in NBT Manager on a compatible head unit. The Android companion has a separate pairing and separate storage. **Pairing does not switch on car data sharing.** Enable each optional link only on car Wi-Fi you trust.
+
+## Inside the car
+
+- With Manager permission, local car readings start automatically on a fresh speed signal. **Car readings → Off** is remembered. Learning uses speed, battery power and outside air temperature. History, preferences, cached maps and routes may stay on iDrive after closing the screen.
+- **Send car data** is off by default. While enabled, all paired phones with Companion access can read the EV and tyre page. It carries timestamps, readings and their ages. It omits the VIN, vehicle position and trip history. Requests are signed. The local response is unencrypted.
+- There is no two-hour cut-off for fresh readings. Switch off **Send car data** or stop the service to end sharing. Minimising the viewer can leave the service running. Loss of permission, a sleeping car or Manager stopping the service interrupts collection. The service does not automatically resume sharing on a new session.
+- In the companion select **Car link → Car readings → Read from iDrive**. **Keep widget live** starts a foreground service with a persistent notification. Stale values disappear. A map transfer can temporarily occupy the connection. After the transfer the widget retries. A loss of contact for 45 seconds while polling ends the background link. A sender that explicitly expires a legacy session still controls that session.
+
+## Phone, navigation and map downloads
+
+- Pairing uses an Android Keystore key specific to Wayline. Identifying car Wi-Fi can require precise location permission. The background widget does not request GPS fixes. Navigation can use location. Forgetting a car stops the link. Remove that pairing from NBT Manager too.
+- Searching for a place and calculating routes can send search terms or trip coordinates to Android’s geocoder and OSRM. Tile, traffic, weather, elevation and availability queries can disclose an area, route points or charger IDs. Handing a trip to Google Maps shares its destination. See [Android Auto](AndroidAuto.md), [charger sources](../android-auto/NETWORKS.md) and [map details](Maps.md).
+- Sending trips to iDrive shares the selected destination, route and planning data. Starting phone navigation for iDrive can send BMW GPS and destination requests to the phone. Music sharing separately sends track and playback information. Disable each link or stop it from its notification when finished.
+- Public map downloads contact GitHub over HTTPS for the catalogue and selected files. No repository token is needed. The app verifies the signature and file digests. Choosing a saved file works offline. A previous private build may have saved a token on the phone. **Offline maps → Download a map instead → Remove old GitHub token** clears that local copy when present. Revoke the token on GitHub separately.
+
+## Reports and contributions
+
+Never include a real VIN, registration, phone identifier, Wi-Fi details, precise personal location, trace, pairing code, key or screenshot of a real trip in an issue or pull request. Reproduce the problem in the simulator and describe the app version, screen, action, expected result and what happened. Crop or recreate anything that includes a notification or account name.
+
+The published examples use the London–Oxford replay, public roads and landmarks, charger and postcode databases, invented readings and synthetic device addresses. The [data notices](../NOTICE.md) document their sources. The Desktop Head Unit gallery can be generated locally. Real phone captures are excluded.
+
+## Publication checks
+
+Stage the intended files first. Run from the repository root using Python 3 and Git.
+
+```sh
+python3 -B tools/ci/public_check.py --history
+gitleaks git --redact=100 --no-banner --log-opts="--all --full-history" .
+```
+
+The first check inspects the Git index and, with `--history`, reachable blobs and commit metadata. It checks for common personal paths and VIN formats, private keys, prohibited local files, PNG text and EXIF blocks, rendered marker ZIPs, required credits and broken guide links. It compares current map files and location or device literals with [reviewed fingerprints](../tools/ci/public-data.json). The broad pattern also catches some numeric drawing coordinates. A changed fingerprint requires a source review. Use `--report` to compare paths and hashes after inspecting the underlying data. Never approve a change from a hash alone.
+
+Review every new image visually, check binary sources and inspect release downloads separately. These tests do not recognise all sensitive data or verify permissions to redistribute a file. A CI job runs after a push, so do these checks locally before sharing. If a secret was committed, revoke it first and follow [GitHub’s removal guidance](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository).

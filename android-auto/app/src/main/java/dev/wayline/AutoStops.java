@@ -43,11 +43,11 @@ final class AutoStops extends Screen {
         brands.loadServices(app.getAssets().open("services.json"));
         OperatorDirectory data=new OperatorDirectory(app.getSharedPreferences("operators",Context.MODE_PRIVATE));
         SharedPreferences pref=app.getSharedPreferences("tesla-access",Context.MODE_PRIVATE);
-        TeslaAccess allowed=TeslaAccess.cached(pref.getStringSet("allowed",null),pref.getLong("checked",0),System.currentTimeMillis());
+        TeslaAccess allowed=TeslaAccess.cached(pref);
         Set<String> seen=new HashSet<>();
         for(String region:new String[]{"ccs","fr","tesla"}){
             if(region.equals("fr")&&(here.lat>51.7||here.lon< -6))continue;
-            InputStream raw=data.merge(region,app.getAssets().open(region+".jsonl"));
+            InputStream raw=region.equals("tesla")?allowed.rows():data.merge(region,app.getAssets().open(region+".jsonl"));
             try(BufferedReader in=new BufferedReader(new InputStreamReader(region.equals("ccs")?AutoPack.ccs(app,raw):raw,StandardCharsets.UTF_8))){
                 for(String line;(line=in.readLine())!=null;){
                     JSONArray a=new JSONArray(line);
@@ -59,7 +59,7 @@ final class AutoStops extends Screen {
                     s.frenchSite="fr".equals(region);
                     if(region.equals("tesla")){
                         if(!allowed.allows(a))continue;
-                        s.teslaSite=a.getString(7);
+                        s.teslaSite=a.getString(7);s.frenchSite=s.teslaSite.startsWith("FR:");
                     }else if(s.brand.toLowerCase(Locale.ROOT).contains("tesla"))continue;
                     if(!seen.add(s.coords()))continue;
                     JSONArray ids=a.optJSONArray(6);

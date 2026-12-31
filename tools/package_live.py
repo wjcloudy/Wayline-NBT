@@ -1,4 +1,4 @@
-"""Build the private Android Auto parked-test kit from the already signed APK."""
+"""Build the developer Android Auto parked-test kit from the already signed APK."""
 from hashlib import sha256
 from html.parser import HTMLParser
 from pathlib import Path
@@ -64,10 +64,9 @@ def build():
     with TemporaryDirectory(dir="build") as folder:
         work = Path(folder)
         guide = work / "START.html"
-        guide.write_text(html.replace('href="dhu/', 'href="').replace('src="../previews/dhu/', 'src="screens/').replace('src="../previews/auto/media/', 'src="screens/'),
+        guide.write_text(html.replace('href="dhu/', 'href="').replace('src="../previews/auto/media/', 'src="screens/'),
                          encoding="utf-8")
         items = [(guide, "START.html"), (APK, NAME), (Path("android-auto/app/src/main/assets/offline/credits.txt"),"Map credits.txt"),
-                 (Path("previews/dhu/aa-hubhigh.png"),"screens/aa-hubhigh.png"),
                  (Path("previews/auto/media/navigation-1440.png"),"screens/navigation-1440.png")]
         items.extend((Path(p),p) for p in ("Start Wayline Auto Live.cmd","tools/dhu/live_car.py","tools/dhu/i3.ini"))
         sums = work / "SHA256SUMS.txt"
@@ -86,7 +85,7 @@ def build():
             h,name=line.split("  ",1)
             if sha256(archive.read(name)).hexdigest()!=h:
                 raise ValueError("Failed verification of "+name)
-        for f in ("START.html","screens/aa-hubhigh.png","screens/navigation-1440.png"):
+        for f in ("START.html","screens/navigation-1440.png"):
             archive.extract(f,"build/aa/live-kit")
     hash_file=RELEASE/"Wayline-Auto-Live-SHA256.txt"
     hash_file.write_text("".join(digest(x)+"  "+x.as_posix()+"\n" for x in (KIT,APK,GUIDE)),encoding="utf-8")

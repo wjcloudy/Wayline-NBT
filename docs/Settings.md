@@ -13,7 +13,7 @@ Open **MENU → Settings** on iDrive. Turn to highlight a row. The right panel s
 | **Power updates** | Normal, Faster and Live change how often Wayline requests pack power. The car and the bridge determine the actual [refresh rate](Compatibility.md#refresh-and-speed-sources). |
 | **Learn and save** | Records efficiency on iDrive using speed, battery power and outside air temperature. The Training view shows where enough observations have accumulated. |
 | **Clear learning** | Clears the full speed and temperature history. Press again while parked to confirm, or press BACK to keep it. |
-| **Send car data** | While parked, enable this to share battery and tyre readings with **all** paired phones that have Companion access. Stop here or end the service to stop sharing. Minimising the screen can leave the service running. |
+| **Send car data** | While parked, enable this to share battery and tyre readings with **all** paired phones that have Companion access. There’s no time limit. Turn this off or end the service to stop sharing. Minimising the screen can leave the service running. |
 | **Phone OBD** | Receives readings from a separate adapter app. Leave this off for Wayline Auto and the i3's own sensors. |
 
 For the phone display, [pair Wayline Auto separately](../README.md) even if NBT Manager is paired. Then open **Car link → Car readings → Read from iDrive** on the phone. Phone permissions, routing and file transfer are separate choices.

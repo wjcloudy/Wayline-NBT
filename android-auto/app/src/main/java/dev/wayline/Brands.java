@@ -21,7 +21,7 @@ final class Brands {
         for(int i=0;i<rows.length();i++){
             JSONArray row=rows.getJSONArray(i);
             String[] entry={row.getString(0),row.getString(1)};
-            if(!entry[0].matches("[a-z]+\\.(png|jpeg|webp|svg|ico)"))throw new IOException("Invalid logo filename");
+            if(!entry[0].matches("[A-Z]{2}"))throw new IOException("Expected a two-letter label");
             for(int k=1;k<row.length();k++)marks.put(normalize(row.getString(k)),entry);
         }
     }

@@ -20,8 +20,9 @@ final class Network {
         c.setInstanceFollowRedirects(false);c.setConnectTimeout(10000); c.setReadTimeout(30000);
         boolean incident=url.startsWith(Traffic.ENDPOINT);
         if(incident){c.setUseCaches(false);c.setConnectTimeout(6000);c.setReadTimeout(9000);}
+        if(url.equals(TeslaAccess.SITES)){c.setConnectTimeout(4000);c.setReadTimeout(10000);}
         if(url.equals(TeslaAccess.URL)||url.equals(OperatorDirectory.ION)||url.equals(OperatorDirectory.ELECTRA)){c.setConnectTimeout(3000);c.setReadTimeout(4000);}
-        if(url.startsWith(Tariffs.GRID)||url.equals(Tariffs.EBORN)){c.setConnectTimeout(4000);c.setReadTimeout(6000);}
+        if(url.equals(Tariffs.LOCATIONS)||url.startsWith(Tariffs.GRID)||url.equals(Tariffs.EBORN)){c.setConnectTimeout(4000);c.setReadTimeout(6000);}
         if(url.startsWith(SpeedLimits.HOST))c.setRequestProperty("X-Client-Id","dev.wayline");
         c.setRequestProperty("User-Agent","WaylineEV/1.0 (dev.wayline Android personal route planner)");
         try{
@@ -179,12 +180,12 @@ final class Network {
                     if(!atStart && (m.along<progress+.04 || detour &&
                         (wider==null || m.away>OUTER_RADIUS || m.along>progress+WIDER_AHEAD)))continue;
                     JSONArray row=new JSONArray(line);
-                    if(region==1 && "checkAccess".equals(row.optString(7)))continue;
+                    if(region!=2 && "checkAccess".equals(row.optString(7)))continue;
                     Stop s=new Stop(site,row.getString(2),row.getString(3));
                     s.brand=row.getString(4);s.count=row.getInt(5);s.frenchSite=region==1;
                     if(region==2){
                         if(!access.allows(row))continue;
-                        s.teslaSite=row.getString(7);
+                        s.teslaSite=row.getString(7);s.frenchSite=s.teslaSite.startsWith("FR:");
                     }else if(s.brand.toLowerCase(Locale.ROOT).contains("tesla"))continue;
                     JSONArray ids=row.getJSONArray(6);
                     s.ids=new String[ids.length()];

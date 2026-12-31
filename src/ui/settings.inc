@@ -400,8 +400,8 @@ void settings(State& t){
         case ShareEV:
             rowLabel(Mark::Phone,217,6,t.sharing()?accent:white,t.sharing()?"Sharing car data":"Wayline Auto");
             text(910,265,2,dim,"All phones paired in Manager");
-            text(910,300,2,dim,"can read battery and tyre data");
-            text(910,335,2,t.sharing()?mint:dim,"until sharing or the service ends.");
+            text(910,300,2,dim,"can read battery and tyre data.");
+            text(910,335,2,t.sharing()?mint:dim,"No timer. Stop here or end service.");
             rowLabel(Mark::Lock,371,1,dim,"Location and vehicle ID stay private.");
             hintLine=!t.relayAvailable()?"Check Companion in NBT Manager.":t.fromPhone()?"Turn off Phone OBD first.":
                 t.sharing()?"Press to stop sharing.":!t.parkedEntry()?"Park and wait for speed data.":"Press to share car readings.";

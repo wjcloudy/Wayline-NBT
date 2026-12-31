@@ -18,7 +18,7 @@ Use one active area per device. Maps stop at the extract boundary. Use phone rou
 
 ## Update from Android
 
-Wayline Auto 0.84 includes a UK overview, M40 demonstration detail, a local charging file and GB postcode centres. These are starter data for the phone. No national databases are embedded in the NBT package.
+Wayline Auto 0.85 includes a UK overview, M40 demonstration detail, a local charging file and GB postcode centres. These are starter data for the phone. No national databases are embedded in the NBT package.
 
 ### From Google Drive or Files
 
@@ -29,7 +29,7 @@ Wayline Auto 0.84 includes a UK overview, M40 demonstration detail, a local char
 
 ### Download from the release catalogue
 
-Open **Offline maps → Download a map instead**. For a private release, **Set up GitHub access** accepts a fine-grained token scoped to `wjcloudy/Wayline-NBT` with **Contents → Read-only**. Use a short expiry. Android Keystore protects it on the phone. The token goes only to `api.github.com`. Remove it after use if preferred.
+Open **Offline maps → Download a map instead**. Public updates need no sign-in. The phone checks the catalogue signature and the download checksum. If you used a private beta, **Remove old GitHub token** clears the saved copy on this phone. Revoke it on GitHub separately.
 
 Choose the area and **Check for newer maps**. A date such as **27 Dec 2026 · r1** identifies the data snapshot and packaging revision. Use **Save offline routing for iDrive** to download directions data. **Update this phone** works at home. Send the saved files to iDrive when parked. **Update phone and iDrive** needs internet and the paired car network at the same time.
 
@@ -68,7 +68,7 @@ The optional road network is 905,141,716 bytes. The combined UK data is **1,314,
 
 ## Native route calculation
 
-Use **NAV → Nearby chargers** to start immediate guidance, or **NAV** to preview a BMW destination, search result or GB postcode. The start needs fresh BMW GPS. The active navigation service on Android can resolve an address or calculate with public OSRM. It is available from **Car link → Navigate from iDrive → Start iDrive navigation** in 0.84. An open review screen alone cannot promise direct routing. In auto mode, a phone failure or timeout can switch to the installed road network. BACK cancels a request. A late reply cannot start guidance after cancellation. A route will not automatically change just because the phone reconnects.
+Use **NAV → Nearby chargers** to start immediate guidance, or **NAV** to preview a BMW destination, search result or GB postcode. The start needs fresh BMW GPS. The active navigation service on Android can resolve an address or calculate with public OSRM. It is available from **Car link → Navigate from iDrive → Start iDrive navigation** in 0.85. An open review screen alone cannot promise direct routing. In auto mode, a phone failure or timeout can switch to the installed road network. BACK cancels a request. A late reply cannot start guidance after cancellation. A route will not automatically change just because the phone reconnects.
 
 The native engine reads the relevant 8 KiB pages with CRC checks and a bounded cache. The graph indexes directed road spans with precomputed shortcuts. A foreground worker searches near the supplied points, unpacks the route and builds local turn and roundabout prompts. A GPS fix more than 65 m from a suitable road or a destination more than 120 m away can be rejected. Nearby parallel carriageways, multiple entrances and private approaches are particularly uncertain. Verify the final pin. Press the offered recalculation after leaving a dial route. Use **NAV → End guidance** to return to the free 3D map.
 

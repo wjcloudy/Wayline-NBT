@@ -15,13 +15,13 @@ footer{border-top:1px solid #2a5475;margin-top:28px;padding-top:20px}strong{colo
 nav{display:flex;gap:10px 24px;flex-wrap:wrap}small{font-size:.85rem;color:#a9c5dc}
 </style></head>
 <body>
-<header>BMW i3 &nbsp; / &nbsp; NBT EVO<span>0.5.11 &nbsp; · &nbsp; Bridge 1.26</span></header>
+<header>BMW i3 &nbsp; / &nbsp; NBT EVO<span>0.5.12 &nbsp; · &nbsp; Bridge 1.26</span></header>
 <h1>Set up local car readings</h1>
-<p>Parked test build. Keep the vehicle awake, stop other diagnostic readers and read <a href="INSTALL.txt">installation and key checks</a> first. Use the vehicle instruments for driving.</p>
+<p><b>Beta for NBT Manager. Install and use at your own risk.</b> Test while parked. Keep the vehicle awake, stop other diagnostic readers and read <a href="INSTALL.txt">installation and key checks</a> first. Use the vehicle instruments for driving.</p>
 <main>
 <section><h2>01 &nbsp; Install in Manager</h2><ol>
 <li>Open <b>Media/Radio → App Manager</b> in the car. Check bridge 1.26 support.</li>
-<li>On the paired Manager phone choose <b>More → Downloads → Add file</b>. Install <b>wayline-0.5.11.nbt</b> (sequence 22) over the matching earlier package.</li>
+<li>On the paired Manager phone choose <b>More → Downloads → Add file</b>. Install <b>wayline-0.5.12.nbt</b> (sequence 23) over the matching earlier package.</li>
 <li>Check the developer fingerprint <b>aac9 9184 8083 eb97</b>. The only key needed is the supplied public key. Stop on a mismatch.</li>
 <li>Allow <b>Car data</b>, <b>Diagnostics</b>, <b>Service</b> and <b>Files</b>. Companion is optional for phone features. Live settings supports Manager preferences.</li>
 </ol></section>
@@ -43,7 +43,7 @@ nav{display:flex;gap:10px 24px;flex-wrap:wrap}small{font-size:.85rem;color:#a9c5
 <p>Allow Diagnostics for battery data, BMW range and extra speed readings. There is no additional MOST permission to enable. The phone music link is optional. BMW radio still plays through iDrive, without station text in this build.</p>
 <p>Try <b>Settings → Spoken turns</b> while parked. Accepted native routes can play English cues with Wayline on screen. Check speaker volume and the return of your usual audio. Leave speech off if the mix is unsuitable.</p>
 <h2>Map and offline directions</h2>
-<p>In Wayline Auto choose <b>Offline maps → Choose map files</b>. Select your original ZIP and the matching WLG for offline directions. Check storage, then <b>Send to iDrive</b> while parked. Keep the page open. <b>Install on this phone</b> updates the Android and Android Auto copy separately. Files from Drive need no GitHub token.</p>
+<p>In Wayline Auto choose <b>Offline maps → Choose map files</b>. Select your original ZIP and the matching WLG for offline directions. Check storage, then <b>Send to iDrive</b> while parked. Keep the page open. <b>Install on this phone</b> updates the Android and Android Auto copy separately. Direct downloads and saved files need no GitHub account.</p>
 <p>The full UK pack with routing needs 1.22 GiB on iDrive plus working space. The old December UK pack remains compatible. For USB, import a <a href="https://github.com/wjcloudy/Wayline-NBT/releases/tag/maps-20261231">regional ZIP</a> in Manager Files and rename its matching routing file to <b>uk.wlg</b> before import. Check the region and both dates under <b>OPTION → Map files</b>.</p>
 <p>Set Manager’s <b>Route source</b> to <b>auto</b>. This tries a ready phone first and can fall back to matching local roads. With fresh BMW GPS, select a charger to navigate directly or a destination to see a preview. Use <b>NAV → End guidance</b> to return to free driving. This is experimental routing. Check the intended entrance, traffic rules and charger access independently.</p>
 <footer><nav><a href="../docs/Drive.md">Setup and controller guide</a><a href="../docs/Maps.md">Map details</a><a href="results.txt">Test record</a></nav>

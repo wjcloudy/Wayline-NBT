@@ -278,7 +278,7 @@ footer{padding-bottom:13px}
 @media(max-width:370px){#routePlan,#more{font-size:13px;gap:3px}#mode{font-size:12px;padding:0 8px}}
 
 .networkTile{width:44px;height:44px;flex:none;display:grid;place-items:center;background:white;border:1px solid #e1e7ee;border-radius:14px;position:relative}
-.networkTile img{width:34px;height:34px;border-radius:9px;object-fit:contain}
+
 .networkTile.initials{color:var(--blue);background:var(--soft);border-color:var(--edge);font-size:15px;font-weight:750}
 .sequence{position:absolute;right:-5px;bottom:-4px;display:grid;place-items:center;background:#007e59;color:white;width:21px;height:21px;border-radius:50%;font-size:12px;border:2px solid white}
 .siteTitle{display:flex;align-items:center;gap:7px;min-width:0}
@@ -305,7 +305,7 @@ footer{padding-bottom:13px}
 #chargeBody .leg .row:not(:has(.networkTile))+.sub{margin-left:0}
 #chargeBody .siteTitle strong{white-space:nowrap}
 .driving .siteTabs button{font-size:15px!important}
-@media(max-width:380px){.networkTile{width:37px;height:37px;border-radius:11px}.networkTile img{width:30px;height:30px}.stop{gap:7px}.stop strong{font-size:15px}.siteTitle{gap:4px}.ports{font-size:11px;padding:0 4px}.stop small{font-size:12px}}
+@media(max-width:380px){.networkTile{width:37px;height:37px;border-radius:11px}.stop{gap:7px}.stop strong{font-size:15px}.siteTitle{gap:4px}.ports{font-size:11px;padding:0 4px}.stop small{font-size:12px}}
 /* Phone setup and navigation */
 #overlay.landing{align-items:stretch;background:#eef3f9}
 .landing article{width:min(100%,560px);height:100%;max-height:100%;border-radius:0;box-shadow:none;padding:0 clamp(16px,5vw,28px) 0}
@@ -899,7 +899,7 @@ article{overscroll-behavior:contain;scroll-padding:80px 0}
 #sheet .networkPicks label{display:flex;align-items:center;gap:7px;min-height:50px;margin:0;padding:6px;border:1px solid var(--edge);border-radius:12px;font-size:14px;cursor:pointer}
 #sheet .networkPicks label:has(input:checked){border-color:var(--accent);background:var(--sky)}
 #sheet .networkPicks input{margin:0;width:17px;height:17px;accent-color:#187b60;flex:none}
-.networkPicks img{width:27px;height:27px;border-radius:7px;object-fit:contain;background:white;padding:3px}
+.networkTag{display:grid;place-items:center;flex:none;font:600 12px/1 sans-serif;color:var(--blue);border:1px solid var(--edge);width:27px;height:27px;border-radius:7px;background:var(--soft)}
 .networkPicks span{overflow-wrap:anywhere}
 
 /* Keep destination choices in the main scroll area, away from trip controls. */
@@ -1110,7 +1110,7 @@ article{overscroll-behavior:contain;scroll-padding:80px 0}
 @media(max-width:370px){
  .nextCharger{padding:8px;gap:7px}
  .nextCharger .networkTile{width:33px;height:33px;border-radius:10px}
- .nextCharger .networkTile img{width:29px;height:29px}
+
  .nextCharger.timed .nextBody strong{font-size:16px}
  .nextCharger.timed .nextBody>span{font-size:12px}
  .nextAction>b{padding:12px 9px;font-size:14px}
@@ -1359,7 +1359,7 @@ article.reviewSheet:has(#reviewBody[data-stage="route"]){height:100%;max-height:
 .legMark>span:first-child{display:grid;place-items:center;min-width:19px;height:19px;border-radius:50%;background:#2254ce;color:white;font-size:12px;font-weight:750}
 .caution .legMark>span:first-child{background:#a24b0b}
 .legSite .networkTile{width:25px;height:25px;border-radius:7px;border:0;font-size:11px;overflow:hidden}
-.legSite .networkTile img{width:23px;height:23px}
+
 .legSite b{font-size:14px;line-height:18px;white-space:nowrap}
 .legSite small{display:block;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--sub);font-size:12px}
 .legSite:active{background:var(--edge)}

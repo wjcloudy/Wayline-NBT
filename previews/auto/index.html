@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Wayline · BMW i3 · Charger finder</title>
+<style>
+:root{--ink:#f1f3f4;--muted:#c4c7c5;--sky:#a8c7fa;--line:#44474d;--sea:#81c995;--glass:#202124;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font:16px/1.55 "Segoe UI",system-ui,sans-serif;background:#131416;min-height:100vh}
+main,header,footer{width:min(1180px,92%);margin:auto}
+header,footer,.rail,.brand,.nav,.chooser,.chips,.titlebar,.signal{display:flex;align-items:center}
+header,footer,.rail,.titlebar{justify-content:space-between;gap:15px}
+header{padding:22px 0;border-bottom:1px solid var(--line)}
+.brand{gap:11px;font-size:22px;font-weight:650;letter-spacing:-.55px}
+.brand svg{width:41px}
+.nav{gap:24px}
+a{color:var(--sky);text-underline-offset:4px}
+.nav a{font-size:14px;text-decoration:none;color:#d3d6db}
+a:hover{color:white}
+p,li{color:var(--muted);margin:.55rem 0}
+b,strong{color:var(--ink);font-weight:600}
+h1,h2,h3{letter-spacing:-.035em;margin:0;line-height:1.11;font-weight:550}
+h1{font-size:clamp(35px,4.2vw,58px)}
+h2{font-size:clamp(28px,2.9vw,37px)}
+h3{font-size:clamp(21px,2.3vw,29px)}
+small,.small{font-size:14px;color:var(--muted)}
+.eyebrow,.signal,.version{font-size:12px;line-height:1.4;letter-spacing:.135em;text-transform:uppercase;font-weight:650;color:var(--sky)}
+.eyebrow{margin:0 0 10px}
+.version{display:inline-block;color:#b5d5f0;border:1px solid #5b93b98a;border-radius:7px;padding:7px 10px;letter-spacing:.08em}
+.lede{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;padding:36px 0 23px}
+.lede p{max-width:49ch;margin:0 0 3px}
+.glass{border:1px solid var(--line);background:var(--glass);border-radius:24px;overflow:hidden}
+button{font:inherit;font-size:15px;font-weight:550;background:transparent;color:#d3d6db;line-height:1.35;border:1px solid var(--line);border-radius:99px;padding:11px 18px;cursor:pointer}
+button:hover{background:#ffffff10;color:white}
+button[aria-pressed="true"]{border-color:#637793;background:#374863;color:#e0ebff}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--sea);outline-offset:3px}
+.chips,.chooser{gap:8px;flex-wrap:wrap}
+.chips{margin-bottom:17px}
+.signal{gap:9px;color:var(--sea);letter-spacing:.075em}
+.signal:before{content:"";height:8px;width:8px;background:currentColor;box-shadow:0 0 12px currentColor;border-radius:50%}
+.signal.wait{color:#ffce83}
+.finder{display:grid;grid-template-columns:1.13fr .87fr}
+.card,.side{padding:clamp(20px,2.9vw,37px);min-width:0}
+.side{border-left:1px solid var(--line);background:#191b1e}
+.pin{width:45px;height:45px;padding:10px;color:var(--sky);background:#344761;border:1px solid #476085;border-radius:14px;flex-shrink:0}
+.stop{display:flex;gap:15px;align-items:center;margin-top:22px}
+.stop h3{font-variant-numeric:tabular-nums}
+.stop p{color:#d3d6db;margin:7px 0 0}
+.rule{height:1px;background:var(--line);margin:19px 0}
+.response{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap;margin-top:18px}
+.primary{background:var(--sky);border:0;padding:12px 23px;color:#04223e;font-weight:650;min-width:126px}
+.primary:hover{background:#b3ebff;color:#06284c}
+#what{max-width:43ch}
+#detail{white-space:pre-line}
+details{font-size:14px;color:var(--muted)}
+summary{cursor:pointer;color:var(--sky);padding:7px 0;width:fit-content}
+.readings{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:17px 0 13px}
+.readings div{padding:15px;border-left:2px solid var(--sky);background:#272a30}
+.readings strong{font-size:clamp(28px,3.1vw,41px);line-height:1.15;font-weight:480;display:block;font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+.readings small{display:block;margin-top:5px}
+.notice{display:flex;gap:10px;margin:13px 3px 0;color:var(--muted);font-size:14px}
+section{margin-top:50px}
+.titlebar{margin-bottom:16px;flex-wrap:wrap}
+img{display:block;max-width:100%;height:auto}
+figure{margin:0}
+.mapbase{display:grid;place-items:center;background:#101113;min-height:100px}
+#map{max-height:520px;object-fit:contain;width:100%;height:auto}
+.rail{border-top:1px solid var(--line);padding:17px 22px;flex-wrap:wrap}
+.rail span{color:#d3d6db;font-size:14px}
+.twins{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}
+.twins img{width:min(100%,400px);margin:22px auto;border-radius:14px}
+#widget{aspect-ratio:400/204}
+.twins p{max-width:52ch}
+.sideSelect{margin-top:17px;display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+[data-feed="lost"] .readings div{border-color:#e4ae55}
+.connect{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,29%);gap:30px}
+#car-screen{margin-top:18px;border-radius:10px;width:100%;border:1px solid #87b3d642}
+#phone{width:100%;border:1px solid #71a8d84d;border-radius:20px}
+ol{padding:0;counter-reset:steps;margin:22px 0 0}
+li{display:grid;grid-template-columns:32px auto;gap:12px;align-items:start;list-style:none;margin:13px 0}
+li:before{counter-increment:steps;content:counter(steps);text-align:center;border-radius:50%;font-size:15px;line-height:28px;border:1px solid #76b6df70;color:var(--sky);background:#29394f}
+footer{border-top:1px solid var(--line);padding:22px 0 32px;color:var(--muted);font-size:13px;margin-top:35px;flex-wrap:wrap}
+[hidden]{display:none!important}
+@media(max-width:920px){
+ .lede{align-items:start;flex-direction:column;gap:11px}.lede p{max-width:68ch}
+ .finder{grid-template-columns:1fr}.side{border:0;border-top:1px solid var(--line)}.side p,#what{max-width:none}
+ .readings{margin-top:10px}.readings div{padding:11px}
+ .twins{grid-template-columns:1fr}.connect{grid-template-columns:1fr}.phonewrap{max-width:320px;margin:auto}
+ .nav{gap:16px}.version{font-size:11px}
+}
+@media(max-width:610px){
+ header{padding:14px 0;flex-wrap:wrap;gap:13px}.nav{order:3;width:100%;justify-content:space-between}
+ .brand{font-size:20px}.brand svg{width:35px}.version{font-size:10px;padding:6px 8px}
+ .lede{padding:21px 0 18px}body{font-size:15px}
+ button{font-size:14px;padding:10px 12px}.chips{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+ .chips button:last-child{grid-column:1/-1}.glass{border-radius:16px}.card,.side{padding:18px}.stop{gap:10px;align-items:start}.pin{width:37px;height:37px;padding:7px}
+ .signal{font-size:11px}.readings{gap:6px}.readings small{font-size:12px}
+ #map{aspect-ratio:auto;max-height:none}.rail{padding:13px 16px}
+ .chooser{gap:6px}.chooser button{padding:10px}
+ section{margin-top:36px}li{grid-template-columns:27px auto;gap:10px}
+ .response{gap:9px}.primary{min-width:0}.small,.notice{font-size:13px}
+}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand"><svg viewBox="0 0 46 29" aria-hidden="true"><path d="M0 2h7l7 17L21 2h5l7 17 7-17h6L36 27h-6l-7-16-6 16h-7z" fill="#eff9ff"/><path d="M30 27 40 2h6L36 27Z" fill="#60d4ff"/></svg>Wayline</div>
+ <nav class="nav" aria-label="Sections"><a href="#find">Charger finder</a><a href="#maps">Maps</a><a href="#charge">Battery</a><a href="#setup">Setup</a></nav>
+ <span class="version">BMW i3 · Parked preview</span>
+</header>
+<main>
+ <div id="find" class="lede">
+  <div><div class="eyebrow">Android Auto &nbsp; / &nbsp; NBT EVO beta</div><h1>Find a charger</h1></div>
+  <p>Try the same stop with different battery and operator reports. These examples use a simulated BMW i3 on the route to Oxford.</p>
+ </div>
+ <div class="chips" role="group" aria-label="Test scenario">
+  <button data-sample="live" aria-pressed="true">Connected</button>
+  <button data-sample="low" aria-pressed="false">Low battery</button>
+  <button data-sample="busy" aria-pressed="false">Site full</button>
+  <button data-sample="unknown" aria-pressed="false">No site report</button>
+  <button data-sample="lost" aria-pressed="false">iDrive offline</button>
+ </div>
+ <div class="glass finder" id="scenario" aria-live="polite">
+  <div class="card">
+   <div class="eyebrow" id="kind">CCS on route</div>
+   <div class="stop"><svg class="pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" aria-hidden="true"><path d="M6 2v5m6-5v5M4 7h10v4a5 5 0 0 1-10 0Zm5 9v1a4.7 4.7 0 0 0 9.4 0v-3M21 2l-3 4h4l-3 4"/></svg>
+    <div><h3 id="site">Test CCS</h3><p id="summary"></p></div>
+   </div>
+   <div class="rule"></div>
+   <details><summary>View stop details</summary><p id="detail"></p></details>
+   <div class="response"><button class="primary" id="act">Add stop</button><span id="hint" class="small">Simulated route edit</span></div>
+   <p id="outcome" class="small" hidden></p>
+  </div>
+  <div class="side">
+   <div class="signal" id="signal">iDrive · SME</div>
+   <div class="readings"><div><strong id="now">67.3%</strong><small>Battery now</small></div><div><strong id="arrival">62%</strong><small>At the charger</small></div></div>
+   <strong id="charge-time" style="color:var(--sea)" hidden></strong><p id="what"></p>
+  </div>
+ </div>
+ <noscript>Enable JavaScript to switch between the locally captured states.</noscript>
+ <div class="notice">The stop text and actions come from AndroidX test templates. This walkthrough runs offline. Your Android Auto host controls the final layout.</div>
+ <section id="maps">
+  <div class="titlebar">
+   <div><div class="eyebrow">London to Oxford</div><h2>On the road</h2></div>
+   <div class="chooser" role="group" aria-label="Map marker">
+    <button data-vehicle="arrow" aria-pressed="true">Arrow</button><button data-vehicle="i3" aria-pressed="false">Blue i3</button>
+    </div>
+    <div class="chooser" role="group" aria-label="Map view">
+      <button data-map="1440" aria-pressed="true">Wide</button>
+<button data-map="960" aria-pressed="false">Compact</button><button data-map="680" aria-pressed="false">Side by side</button><button data-map="800" aria-pressed="false">North up</button>
+   </div>
+  </div>
+  <figure class="glass">
+   <div class="mapbase"><img id="map" src="media/navigation-1440.png" alt="Arrow on the M40 with simulated traffic, a speed limit and range to reserve"></div>
+   <figcaption class="rail" aria-live="polite"><b id="where">Loudwater · M40</b><span id="size">1440 × 540 · Simulated traffic</span></figcaption>
+  </figure>
+  <p class="notice">Android test renders show Wayline’s map surface. The host adds the manoeuvre and arrival panels. The default is the arrow. In Navigation options, open Map display to choose the i3. Select the charging icon during guidance, or choose Find a charger before starting a trip. Nearby distances are straight lines. An internet connection is needed to calculate a new route.</p>
+ </section>
+ <section id="charge">
+  <div class="eyebrow">BMW i3 · 120 Ah</div><h2>Battery and charging</h2>
+  <div class="twins">
+   <article class="card glass">
+    <h3>Charge monitor</h3>
+    <p>Compare the phone’s charging card, the power trace without a trip and the effect of outside temperature by speed band.</p>
+    <img id="curve" src="media/charge-card.png" alt="Simulated phone charge card with 41.1 kW flowing in, a 15 mV spread and cell temperatures from 19.3 to 21.2 degrees Celsius">
+    <div class="sideSelect" role="group" aria-label="Power chart"><button data-curve="charge-card" aria-pressed="true">Charging</button><button data-curve="connection" aria-pressed="false">Pack power</button><button data-curve="air-study" aria-pressed="false">Efficiency</button></div>
+    <p class="small">Net power includes regeneration. Positive power alone cannot confirm a charging session.</p>
+   </article>
+   <article class="card glass">
+    <h3>Battery widget</h3>
+    <p>In this separate test the arrival estimate is for the final destination. The widget shows when the car last reported.</p>
+    <img id="widget" src="media/widget.png" alt="Battery widget showing 67 percent now and 34 percent at destination">
+    <div class="sideSelect" role="group" aria-label="Widget state"><button data-widget="widget" aria-pressed="true">Reading</button><button data-widget="offline" aria-pressed="false">Link lost</button></div>
+    <p class="small">Widget support depends on the host. Opening Google Maps hands over the next destination. Wayline cannot put a panel over its projected map.</p>
+   </article>
+  </div>
+ </section>
+ <section id="setup">
+  <div class="eyebrow">First connection · Parked only</div><h2>Read from iDrive</h2>
+  <div class="connect glass card" style="margin-top:18px">
+   <div>
+    <p><b>The head unit supplies vehicle readings.</b> The phone handles routing, operator reports and projection. You can leave the Bluetooth OBD reader at home.</p>
+    <img id="car-screen" src="media/sharing.png" alt="Native iDrive screen with Send car data set to Sharing and Phone OBD off">
+    <div class="sideSelect" role="group" aria-label="Native sharing control"><button data-car="sharing" aria-pressed="true">Sharing on</button><button data-car="send-data" aria-pressed="false">Sharing off</button></div>
+    <ol>
+     <li><div>Read <b>INSTALL.txt</b> in the native kit. Install only if NBT Manager supports bridge 1.26 and grants the required access. Stop if the checks fail.</div></li>
+     <li><div>In native Wayline choose <b>OPTION → Car readings</b> if supported. Compare the reading with BMW. Turn on <b>Send car data</b> and leave <b>Phone OBD</b> off.</div></li>
+     <li><div>On trusted car Wi-Fi, open <b>Wayline Auto → Pair Wayline</b>. Pair in Manager, compare the code and turn on <b>Read from iDrive</b>. Check for a fresh battery reading.</div></li>
+     <li><div>Choose MENU → Minimise. Keep the car awake and check that the timestamp advances. Stop sharing and confirm that the estimated percentages disappear.</div></li>
+    </ol>
+    <p class="small">All paired phones with Companion access can read shared data. There is no timer. Turn sharing off or stop the service to end it. The local HTTP connection is unencrypted. Stop sharing when finished.</p>
+   </div>
+   <div class="phonewrap"><img id="phone" src="media/phone.png" alt="Wayline Auto phone home with the BMW iDrive battery, range and outside temperature test readings"></div>
+  </div>
+  <p><b>Before projecting</b> you need a working Android Auto receiver and a <a href="https://developer.android.com/training/cars/testing#test-real-vehicles">trusted install</a> for this navigation app. Use the debug APK with the phone or <a href="https://developer.android.com/training/cars/testing/dhu">Desktop Head Unit</a>. See the kit’s AndroidAuto.md for setup, optional UK map import and privacy details.</p>
+  <p class="small">Vehicle access and wireless projection together still need a parked hardware test. Use BMW instruments and established navigation. All readings, charger reports and traffic shown here are simulated.</p>
+ </section>
+</main>
+<footer><span>Wayline · Parked beta · December 2026</span><span>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></span></footer>
+<script src="media/finder.js"></script>
+<script>
+'use strict';
+const get=id=>document.getElementById(id);
+function pressed(group,val){
+  document.querySelectorAll('[data-'+group+']').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[group]===val)));
+}
+const why={
+ live:'The verified battery level supports the arrival estimate. The test operator reports three of four plugs free. Try adding the stop.',
+ low:'At 25%, the planner suggests a top-up to keep the arrival reserve. Add the stop to check the route via the charger and update the estimate.',
+ topUp:'After routing via the charger, the test journey needs a shorter top-up. This estimate includes time at the stop. It cannot control the charger.',
+ addedUnknown:'This stop was added manually. The operator has still given no availability report. Check access and working plugs before relying on this site.',
+ busy:'The battery estimate is still valid. A report of zero free plugs rules this site out of a new charge plan.',
+ unknown:'The route still fits the reserve. An unknown count does not confirm a free plug. Check with the operator before committing.',
+ lost:'After seven seconds without fresh iDrive data, the forecast disappears. The phone still has a location and a recent operator report.',
+ added:'The trip includes this stop. The expected arrival level already covers the next leg and the reserve. You can remove it again.'
+};
+function show(state){
+ const model=finder[state], lost=!model.live, title=model.actions[0]||'';
+ const previous={added:'live',topUp:'low',addedUnknown:'unknown'};
+ const next={live:'added',low:'topUp',unknown:'addedUnknown'};
+ const selected=Object.hasOwn(previous,state)?previous[state]:state;
+ get('scenario').dataset.feed=state;
+ get('kind').textContent=previous[state]?'CCS · Added to trip':state==='low'?'CCS · Suggested stop':'CCS on route';
+ get('site').textContent=model.title;
+ get('summary').textContent=model.line;
+ get('detail').textContent=model.message;
+ get('act').hidden=!title;
+ get('act').textContent=title;
+ get('act').onclick=()=>{
+  if(title==='Add stop'||title==='Remove'){show(previous[state]||next[state]);get('act').focus();return}
+  get('outcome').textContent='In the app this opens a destination proposal. Confirm before replacing a trip. This preview sends no destination.';
+  get('outcome').hidden=false;
+ };
+ get('hint').textContent=!title?'No stop offered':lost?'Directions only':'Simulated route edit';
+ get('outcome').hidden=true;
+ get('signal').textContent=lost?'Waiting for iDrive':'iDrive · SME';
+ get('signal').classList.toggle('wait',lost);
+ get('what').textContent=why[state];
+ get('charge-time').hidden=!(model.target>0&&model.minutes>0);
+ get('charge-time').textContent=model.target>0?'Charge to '+model.target+'% · about '+model.minutes+' min':'';
+ get('now').textContent=lost||model.now<0?'—':model.now+'%';
+ get('arrival').textContent=lost||model.arrival<0?'—':model.arrival+'%';
+ pressed('sample',selected);
+}
+const mapInfo={
+ '1440':['Loudwater · M40','1440 × 540 · Simulated traffic','M40 map with the current charge, roadworks and a mapped speed sign'],
+
+  '680':['Loudwater · M40','680 × 540 · Narrow map surface','Map area beside a second app'],
+ '960':['Loudwater · M40','960 × 540 · Simulated traffic in amber','Short amber traffic section on the M40'],
+ '800':['Street detail','800 × 480 · North up','North up vector map']
+};
+const alt={
+ 'air-study':'Saved efficiency by outside air temperature for the selected speed band',
+ widget:'Battery widget showing 67 percent and 34 percent at destination',
+ offline:'Widget waiting for iDrive without an estimate',
+ 'charge-card':'Power and temperature chart and 15 mV cell spread during a simulated charge',
+ connection:'Net pack power over time with a gap where no sample was received',
+ sharing:'Native iDrive app sharing data with authorised Manager phones',
+ 'send-data':'Native iDrive Send car data option switched off'
+};
+function swap(id,key){get(id).src='media/'+key+'.png';get(id).alt=alt[key]||''}
+let selectedMap='1440',vehicle='arrow';
+function renderMap(){
+  const [where,size,label]=mapInfo[selectedMap];
+  const useCar=vehicle==='i3';
+  swap('map',(selectedMap==='800'?'oxford-':'navigation-')+(useCar?'i3-':'')+selectedMap);
+  get('where').textContent=where;
+  get('size').textContent=size;
+  get('map').alt=(useCar?'High-angle blue i3':'Blue directional arrow')+' · '+label;
+}
+const groups={sample:show,map:v=>{selectedMap=v;renderMap()},vehicle:v=>{vehicle=v;renderMap()},widget:v=>swap('widget',v),curve:v=>swap('curve',v),car:v=>swap('car-screen',v)};
+for(const [group,render] of Object.entries(groups)){
+ const buttons=[...document.querySelectorAll('[data-'+group+']')];
+ buttons.forEach((b,i)=>{
+  b.addEventListener('click',()=>{const key=b.dataset[group];pressed(group,key);render(key)});
+  b.addEventListener('keydown',e=>{
+   if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
+   e.preventDefault();
+   const next=buttons[(i+(e.key==='ArrowLeft'?-1:1)+buttons.length)%buttons.length];
+   next.focus();next.click();
+  });
+ });
+}
+show('live');
+</script>
+</body>
+</html>

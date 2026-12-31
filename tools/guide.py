@@ -10,7 +10,10 @@ import struct
 
 ROOT = Path(__file__).resolve().parents[1]
 SCREENS = ROOT / "docs/screens"
-ART = {"header": "Wayline for BMW i3 with the NBT EVO dashboard and Android phone companion"}
+ART = {
+    "header": "Wayline beta for BMW i3 on NBT Manager, with the Android phone companion",
+    "features": "Charging curve, efficiency by road speed and outside temperature, charger finder and Drive performance instruments",
+}
 NATIVE = {
     "drive-ice": "Drive with the Ice map and live instruments",
     "drive": "Drive in Ember with the map, tyre temperatures and a power trace",
@@ -67,7 +70,7 @@ def validate(name, data):
         raise ValueError(f"{name} is truncated")
     w, h = size
     if name in ART:
-        valid = size == (2560, 1024)
+        valid = size == (2560, 1248 if name == "features" else 1024)
     elif name in NATIVE or name == "navigation-1440":
         valid = size == (960 if name == "split" else 1440, 540)
     else:
@@ -105,14 +108,14 @@ def build(native, phone):
             files[SCREENS / source.name] = data
     doc = ROOT / "README.md"
     current = doc.read_text(encoding="utf-8")
-    hero = image("header", 1200) + "\n\n*Simulated i3 data. Map © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).*"
+    hero = image("header", 1200) + "<br>" + image("features", 1200) + "\n\n*Simulated i3 data. Map © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).*"
     gallery = [
         "## Illustrated user guide\n\nOpen any screenshot to see it at full size. The examples use test data from the phone and iDrive simulators.",
         "### 1. Pair Wayline while parked\n\n**Already paired the NBT Manager app? Keep it paired. Wayline needs its own pairing as well.** It uses a separate key and one of [Manager’s four phone slots](https://github.com/NBTFoundry/manager/blob/main/PROTOCOL.md#L896-L904). You only need this for the phone link. Native BMW readings work without a phone.\n\nOn iDrive, open **NBT Manager → Settings → Pair a phone**. Join the car’s Wi-Fi on Android and choose **Pair Wayline** in the phone app. Check the suggested network. Tap **Request code**. Compare all six digits, confirm on iDrive, then tap **Check confirmation** on the phone. Pairing leaves readings and automatic trip transfers off.",
         " ".join(image(n, 248) for n in ("phone-start", "phone-pair", "phone-link")),
-        "### 2. See the car on your phone\n\nOn iDrive, choose **Wayline → Settings → Send car data**. On the phone, choose **Car link → Car readings → Read from iDrive**. Look for **Live** and compare the percentage with the car. The link shares with all paired Manager phones until stopped or the service exits. **Phone OBD** is for a separate adapter app. Leave it off.",
+        "### 2. See the car on your phone\n\nOn iDrive, choose **Wayline → Settings → Send car data**. On the phone, choose **Car link → Car readings → Read from iDrive**. Look for **Live** and compare the percentage with the car. All paired Manager phones with Companion access can read shared data. There’s no session timer. Stop sharing on iDrive or stop the service. Use **Keep widget live** for readings alongside another Android Auto app. Stale readings disappear. After a sustained disconnection, restart the widget link while parked. **Phone OBD** is for a separate adapter app. Leave it off.",
         " ".join(image(n, 248) for n in ("phone-readings", "phone-live", "phone")),
-        "### 3. Put a map on iDrive\n\nOn the phone, open **Offline maps → Choose map files**. In Drive or Files, pick the original regional ZIP and optionally its matching WLG for offline routing. Select both at once or pick the ZIP first and then **Choose different map files** for the WLG. The phone checks the files against the signed map list. You can do this at home. No GitHub token is needed for Drive files.\n\nIn the parked car, connect to its Wi-Fi and tap **Send to iDrive**. Review the area and space needed before confirming. Keep iDrive awake and the transfer page open. After about 15 seconds, check **Settings → Map files** on iDrive. **Install on this phone** updates Wayline on Android and Android Auto separately. See [downloads, storage and USB](docs/Maps.md).",
+        "### 3. Put a map on iDrive\n\nOn the phone, open **Offline maps → Choose map files**. In Drive or Files, pick the original regional ZIP and optionally its matching WLG for offline routing. Select both at once or pick the ZIP first and then **Choose different map files** for the WLG. The phone checks the files against the signed map list. You can do this at home. To download the area directly, choose **Download a map instead**. Neither method needs a GitHub account.\n\nIn the parked car, connect to its Wi-Fi and tap **Send to iDrive**. Review the area and space needed before confirming. Keep iDrive awake and the transfer page open. After about 15 seconds, check **Settings → Map files** on iDrive. **Install on this phone** updates Wayline on Android and Android Auto separately. See [downloads, storage and USB](docs/Maps.md).",
         " ".join(image(n, 245) for n in ("offline-phone", "phone-upload")),
         "### 4. Choose where to start a trip\n\n**Settings → Phone navigation** sets the default app for new trips on your phone. You can also tap **Change** in the trip planner. Wayline gives spoken directions, or you can choose Google Maps and keep the charging plan in Wayline. This setting leaves the current trip and iDrive navigation alone.\n\nYou can try **Demo** on the phone without a car. The example route and charger counts are simulated.",
         " ".join(image(n, 195) for n in ("phone-options", "phone-navigation", "phone-journey", "phone-chargers")),
@@ -146,7 +149,7 @@ def main():
     for path in changed:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(files[path])
-    print(f"PASS {len(files)-2} screenshots and header checked, {len(changed)} files updated")
+    print(f"PASS {len(NATIVE)+len(PHONE)} screenshots and both banners checked, {len(changed)} files updated")
 
 
 if __name__ == "__main__":

@@ -16,6 +16,6 @@ plates, wheel and tyre assemblies, sport option and camera rig.
 The battery and drivetrain are separately modelled illustrations. The diagrams
 do not identify individual cell or module readings.
 
-These are unofficial visualisations for a private car project. Verify the
-source archive, applicable licence and rights to textures and badges before
-redistributing the model or its renders. No BMW affiliation or endorsement.
+Original artwork includes AI-generated illustration references. The source
+archive is excluded. The render collection credits the base geometry under
+CC BY 4.0. BMW retains its trade marks. No affiliation or endorsement.

@@ -12,7 +12,7 @@ These are Wayline data files for **Wayline NBT 0.5.11 or later** and **Wayline A
 
 ### Install while parked
 
-1. In Wayline Auto choose **Offline maps → Choose map files**. Select the ZIP and optional matching WLG from Files or Drive. Use **Install on this phone** for the phone and Android Auto. For the car, pair Wayline separately from the NBT Manager app, check space, then choose **Send to iDrive**. Keep the page open and the car awake. To download with the app, choose **Download a map instead**. Private releases need GitHub read access for that option.
+1. In Wayline Auto choose **Offline maps → Choose map files**. Select the ZIP and optional matching WLG from Files or Drive. Use **Install on this phone** for the phone and Android Auto. For the car, pair Wayline separately from the NBT Manager app, check space, then choose **Send to iDrive**. Keep the page open and the car awake. To download with the app, choose **Download a map instead**. Wayline Auto 0.85 can fetch public map files without a GitHub account.
 2. For manual installation, pick the matching **ZIP** for roads, places and charging sites and **WLG** for optional offline routing. A UK pack also contains GB postcodes. Keep the archive intact. When importing the standalone WLG through Manager's Files page, first rename the downloaded WLG to `uk.wlg` even for other countries. Wayline Auto does this automatically. The filenames inside the ZIP are fixed Manager slots.
 3. Check **OPTION → Map files** on iDrive. Confirm the region, map date and offline road date. If interrupted, retry the same region before using guidance. Older UK files remain supported. Phone routes use the provider’s driving side per manoeuvre. Local directions follow the road file.
 

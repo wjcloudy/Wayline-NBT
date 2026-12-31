@@ -13,7 +13,7 @@ build/atlas.h build/resources/wayline.bin build/m40.wlmap &: tools/assets.py too
 	mkdir -p build/resources
 	$(ASSET_PY) tools/assets.py
 STUDIO := build/resources/i3.wl3 build/resources/i3s.wl3 build/resources/cabin.wl3 build/resources/cabins.wl3 build/resources/i3-NOTICE.txt build/resources/english.wlvoice build/resources/Tabler-LICENSE.txt build/resources/Readings-NOTICE.txt \
-          build/resources/Lato.txt build/resources/NBTFoundry-NOTICE.txt build/resources/MPL-2.0.txt \
+          build/resources/Lato.txt build/resources/Runtime-NOTICE.txt build/resources/NBTFoundry-NOTICE.txt build/resources/MPL-2.0.txt \
           build/resources/Map-NOTICE.txt build/resources/Wayline-NOTICE.txt
 $(STUDIO): build/resources/%: assets/%
 	mkdir -p build/resources
@@ -106,8 +106,8 @@ test-worker:
 	python3 tests/worker.py "$(JAVA)" "$(UK_ZIP)"
 
 MGR := $(abspath deps/manager)
-VER := 0.5.11
-SEQ := 22
+VER := 0.5.12
+SEQ := 23
 PACKAGE := release/wayline-$(VER).nbt
 NBT_MOD_ROOT := $(SDK)
 NBT_MOD_BUILD := $(SDK)/build

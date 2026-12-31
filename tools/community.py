@@ -42,7 +42,7 @@ def entry(commit):
                 build=BUILD, payload="build/wayline.so", assets="build/resources",
                 name=fields["--name"],
                 summary="BMW i3 EV dashboard with read-only car data, charging, offline maps, test directions, optional phone link and parked fault scans.",
-                license="LicenseRef-Wayline, MPL-2.0, MIT, OFL-1.1, CC BY 4.0, CC BY-SA 4.0, ODbL 1.0",
+                license="LicenseRef-Wayline, see NOTICE.md for third-party licences",
                 category="tool")
 
 

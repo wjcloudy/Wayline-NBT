@@ -21,6 +21,7 @@ public final class NbtDashboard extends Service {
     private final Handler timer=new Handler(Looper.getMainLooper());
     private final Runnable check=this::checkLink;
     private long deadline,lastContact;
+    private boolean transfer;
 
     static boolean running(){return active!=null;}
     static String label(){
@@ -81,6 +82,7 @@ public final class NbtDashboard extends Service {
         }
         active=this;
         lastContact=h.received;
+        transfer=false;
         deadline=h.linkUntil; // Respect old cars' explicit LS1 leases. New sessions have no clock cap.
         HeadUnitFeed.watch(this,this);
         checkLink();
@@ -92,10 +94,16 @@ public final class NbtDashboard extends Service {
         long now=SystemClock.elapsedRealtime();
         HuReading h=HeadUnitFeed.current();
         if(h!=null){
-            lastContact=h.received;
+            lastContact=Math.max(lastContact,h.received);
             deadline=Math.min(deadline,h.linkUntil);
         }
-        if(!HeadUnitFeed.enabled(this)||!allowed(this)||now>=deadline||now-lastContact>=RETRY_MS){
+        // Manager serialises file transfers and page reads on one worker. A map
+        // upload may take minutes. Expire samples normally, then allow a full
+        // reconnect window once the reader actually gets the worker back.
+        boolean sending=NbtLink.busy();
+        if(transfer&&!sending)lastContact=now;
+        transfer=sending;
+        if(!HeadUnitFeed.enabled(this)||!allowed(this)||now>=deadline||(!sending&&now-lastContact>=RETRY_MS)){
             end("Background widget ended. Reconnect while parked.");return;
         }
         timer.postDelayed(check,Math.min(2000,deadline-now));

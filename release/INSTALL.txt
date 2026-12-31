@@ -1,14 +1,15 @@
-Wayline 0.5.11   /   BMW i3 NBT EVO   /   Android 0.84
-Private parked test. No firmware is included.
+Wayline 0.5.12   /   BMW i3 NBT EVO   /   Android 0.85
+Beta software for NBT Manager. Install and use at your own risk.
+Test while parked. No firmware is included.
 
 If NBT Manager is installed
 1. On the parked i3 open Media/Radio > App Manager. Check that the Manager
    accepts bridge 1.26. Version 0.57.4 accepted the package in local tests.
    Version 0.43.0 cannot grant it. Never override a refusal.
 2. Use the paired NBT Manager phone app. More > Downloads > Add file,
-   select wayline-0.5.11.nbt, check version and permissions and install.
+   select wayline-0.5.12.nbt, check version and permissions and install.
    This is one signed package including the optional background service.
-   The version sequence is 22. The private signing key stays off the phone.
+   The version sequence is 23. The private signing key stays off the phone.
 3. A new developer key, if needed, is added under Car > Developer keys.
    Only import wayline-public.pem. Compare both devices with the expected
    fingerprint aac9 9184 8083 eb97. Stop on a mismatch.
@@ -56,7 +57,7 @@ Accepted native routes use English cues while Wayline is in front. Test
 volume and the radio or Bluetooth mix before use. No phone update needed.
 
 Optional phone and navigation
-Install phone/Wayline-Auto-0.84.apk. Keep the NBT Manager app paired.
+Install phone/Wayline-Auto-0.85.apk. Keep the NBT Manager app paired.
 Wayline needs a separate pairing. Join the car Wi-Fi. On iDrive open
 NBT Manager > Settings > Pair a phone. On Android tap Pair Wayline, check
 the network and tap Request code. Match all six digits. Accept on iDrive
@@ -74,6 +75,8 @@ Car link > Car readings > Read from iDrive on the phone.
 All authorised paired Manager phones can
 read this session until stopped or the service exits. Sharing is never
 automatic. Use trusted car Wi-Fi. Local traffic is unencrypted.
+There is no time limit on paired readings. Turn off Send car data or end
+the service to stop sharing. A map transfer may briefly pause readings.
 Stop optional phone links from their notifications when finished.
 A local APK works as a companion. Projection in a real vehicle requires
 a trusted installation. See https://developer.android.com/training/cars/testing
@@ -85,7 +88,7 @@ date and area. You can do this at home without a GitHub token.
 In the parked car, check iDrive storage, choose Send to iDrive and review
 the space needed. Keep this page open and the car awake. Install on this
 phone updates Android and Android Auto separately. Download a map instead
-can fetch updates with read access to the private GitHub repository.
+downloads public updates without a GitHub account.
 
 UK map with chargers and GB postcodes needs 391 MiB. With offline roads
 allow 1.22 GiB plus working space. The maximum is 1,024 MiB per file and
@@ -106,8 +109,8 @@ navigation. If Manager declines the package, check bridge 1.26 and
 permissions. Do not change the car firmware for a phone or desktop test.
 
 SHA-256
-4c28f790843096366b27eba9559446d83d151561ecc0e555a1bedc6bf19531da  wayline-0.5.11.nbt
-fab2b59e697dad77ee5783d523a9fad0bf8a482bbec326a00ff1ab95e7b52fad  phone/Wayline-Auto-0.84.apk
+8659abc203b73f8548f038a70c2427acce0c8ed6f25b516b0d23565730cb4d7f  wayline-0.5.12.nbt
+cbe9b623817b85f172e4da61a395f58dd58d8f3eb87c255814b6ab91d37f6a16  phone/Wayline-Auto-0.85.apk
 aac991848083eb978e957c8964a44aea0a13569039e07f48cea303796c622595  NBT public key DER
 54565e4171bea0d565a6395970ce6091d4d59f00dcd5174b0ebfb29fa4305f63  wayline-public.pem
 17795089ba34ea035b972003df94429451ba5f723e21a80b8551afdf1e4dacb0  Wayline-UK-20261227-r1.zip

@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="en-GB">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Wayline · BMW i3 · Screen gallery</title>
+<style>
+:root{color-scheme:dark;--line:#253b56;--paper:#f5faff;--muted:#adc1d8;--blue:#74d5ff}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 33% 0,#102947,transparent 65%),#040c18;color:var(--paper);font:16px/1.5 "Segoe UI",system-ui,sans-serif;min-height:100vh}
+main{width:min(94%,1440px);margin:auto;padding:clamp(14px,3vh,44px) 0}
+header,footer,nav,.line,.buttons,.brand,#compare{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,footer,.line{justify-content:space-between}
+header{margin-bottom:16px}
+.brand{font-size:25px;font-weight:600;letter-spacing:-.5px}.brand span{font-size:16px;font-weight:400;letter-spacing:0}
+span,p,footer{color:var(--muted)}small{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:var(--blue)}
+button,a{font:inherit;color:inherit;cursor:pointer;border:0;text-decoration:none;background:none}
+button{padding:9px 14px;border-radius:10px}
+button:hover,a:hover{color:var(--blue);background:#112945}
+button:focus-visible,a:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+button[aria-pressed=true]{color:var(--blue);background:linear-gradient(#19426a,#0b2440);box-shadow:0 0 0 1px #477aaa inset}
+nav{gap:4px;margin:0 0 14px -4px}
+nav button{color:var(--muted)}
+section{background:#071220;border-radius:20px;border:1px solid #395978;box-shadow:0 20px 60px #01040a66;overflow:hidden}
+figure{margin:0;display:grid;place-items:center;min-height:64px;position:relative;background:#020712;border-bottom:1px solid var(--line)}
+#frame{display:block;width:100%;height:auto;max-height:56vh;object-fit:contain}
+.info{padding:18px clamp(14px,2vw,30px) 20px}
+h1{font-size:clamp(20px,2vw,27px);font-weight:500;line-height:1.35;letter-spacing:-.45px;margin:0}
+p{margin:8px 0 0;max-width:1000px}
+.line .buttons>button{font-size:21px;color:var(--blue);background:#0f243b;min-width:46px;padding:5px 12px}
+#counter{font-variant-numeric:tabular-nums;margin:0 .3em}
+#compare{gap:0;padding:2px;border-radius:12px;border:1px solid var(--line);background:#030d1b}
+#compare[hidden]{display:none}
+#compare button{padding:7px 16px;font-size:15px}
+#shelf{display:flex;overflow:auto;gap:12px;padding:16px 3px;scrollbar-color:#375677 transparent;scrollbar-width:thin}
+#shelf button{flex:0 0 clamp(152px,16vw,205px);padding:6px;border:1px solid var(--line);overflow:hidden;text-align:left;font-size:14px;color:var(--muted)}
+#shelf button[aria-pressed=true]{color:white;border-color:var(--blue)}
+#shelf img{width:100%;aspect-ratio:8/3;object-fit:contain;background:#02060c;display:block;border-radius:5px;margin-bottom:6px}
+#shelf b{font-weight:500;margin-left:5px}
+footer{font-size:14px;margin-top:8px}footer a{padding:6px 10px;border-radius:8px;color:var(--blue)}
+@media(max-width:760px){.brand{font-size:21px}header small,footer span{font-size:11px}button{font-size:14px;padding:6px 9px}main{width:96%}nav{margin-left:0}.line{align-items:flex-start}p{font-size:14px}#compare button{font-size:13px;padding:7px 10px}#shelf{gap:8px}.line .buttons>button{padding:4px 9px;min-width:41px}}
+@media(max-height:650px) and (orientation:landscape){main{padding:6px 0}#frame{max-height:68vh}header,nav{margin-bottom:5px}header small{font-size:10px}.info{padding:10px 16px}}
+</style>
+<main>
+<header>
+<div class="brand"><svg width="45" height="27" viewBox="0 0 45 27" aria-hidden="true"><path fill="#f5fbff" d="M0 0h7l7 17 6-15h6l7 15-4 10h-2l-5-13-5 13h-6Z"/><path fill="#72d4ff" d="M37 0h8L33 27h-7Z"/></svg>Wayline <span>BMW i3 &nbsp; / &nbsp; NBT EVO</span></div>
+<small>Beta &nbsp; · &nbsp; Desktop captures</small>
+</header>
+<nav id="groups" aria-label="Screen groups"></nav>
+<section>
+<figure><img id="frame" src="lanes.png" alt="3D journey"></figure>
+<div class="info">
+<div class="line"><h1 id="title" aria-live="polite">3D journey</h1>
+<div class="buttons">
+<div id="compare" role="group" aria-label="Compare position markers"><button id="arrow">Arrow</button><button id="bmw">BMW i3</button></div>
+<span id="counter"></span><button id="prev" aria-label="Previous screen">‹</button><button id="next" aria-label="Next screen">›</button>
+</div></div>
+<p id="detail"></p>
+</div>
+</section>
+<div id="shelf" role="group" aria-label="Choose screen"></div>
+<footer><span>← → browse &nbsp; · &nbsp; M switches marker &nbsp; · &nbsp; C switches journey width</span><a id="file" href="lanes.png" target="_blank" rel="noopener">Open original ↗</a></footer>
+<footer><span>Simulated routes and readings &nbsp; · &nbsp; Parked testing only</span><a href="auto/index.html">Android Auto charger finder ↗</a><span>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></span></footer>
+</main>
+<script>
+const groups=[
+ [
+  "Navigation",
+  [
+   [
+    "lanes",
+    "3D journey",
+    "M40 towards Oxford. The camera looks down the route. The right panel shows the suggested lane at the exit."
+   ],
+   [
+    "north-up",
+    "North up",
+    "Press the controller on Journey to switch between north up and the 3D camera. Tilt up or down for zoom."
+   ],
+   [
+    "map-marker",
+    "Map marker",
+    "From Journey or Overview, press OPTION. Press, rotate to Arrow or BMW i3, then press to save. BACK cancels."
+   ],
+   [
+    "journey",
+    "Turn guidance",
+    "Tilt right from Journey to open Places. Turn for the other pages."
+   ],
+   [
+    "overview",
+    "Overview",
+    "A wider view of the route. Press to open Journey."
+   ],
+   [
+    "plan",
+    "Energy plan",
+    "The route line includes modelled consumption, stop dwell and reserve. Press to see charging options."
+   ],
+   [
+    "chargers",
+    "Route chargers",
+    "Planned stops and any recent occupancy reports sent by Wayline on Android."
+   ],
+   [
+    "nearby",
+    "Nearby",
+    "The offline directory gives straight-line distances. Tilt up to change the connector filter."
+   ],
+   [
+    "winter",
+    "Cold weather",
+    "Winter replay with lower starting charge and lower efficiency."
+   ],
+   [
+    "offline",
+    "Signal loss",
+    "A missing position suppresses guidance. Unavailable readings use dashes."
+   ],
+   [
+    "recovered",
+    "Reconnected",
+    "The replay recovers a route position after losing the signal."
+   ],
+   [
+    "unverified-route",
+    "Check battery source",
+    "With no direct pack value, a generic BMW reading stays outside the estimate until verified. Directions still work."
+    ],
+    [
+    "via-charge",
+    "After a planned charge",
+    "This replay starts at 44%. The 72% arrival assumes charging to 80%. The route goes below the 12% reserve before that stop."
+    ],
+    [
+    "charge-plan",
+    "Charging and reserve",
+    "The mint line marks the planned top-up. Check the lowest point before the stop as well as the arrival figure."
+    ],
+    [
+    "saved-charge",
+    "Saved route",
+    "The same itinerary a day later. A saved stop remains on the map. The old top-up and its 19 minutes are excluded."
+    ],
+    [
+    "saved-plan",
+    "Without the top-up",
+    "The same 44% start gives just 1% on arrival with no charging. Send a fresh plan from Wayline Auto."
+    ],
+    [
+    "no-route",
+    "No route",
+    "Press the dial to open Places, or send a route from Android."
+   ]
+  ]
+ ],
+ [
+  "Vehicle",
+  [
+   [
+    "vehicle",
+    "BMW i3",
+    "Press for tyre information. Tilt up or down for the other angle."
+   ],
+   [
+    "side",
+    "Side view",
+    "The side illustration uses a uniform scale. The position marker setting only affects the map and lane panel."
+   ],
+   [
+    "tyres",
+    "Tyres",
+    "Readings by wheel. Turn the controller to leave, or press to go back to Vehicle."
+   ],
+   [
+    "tyres-psi",
+    "Pressure units",
+    "Tilt up or down to switch between bar and psi."
+   ],
+   [
+    "cabin",
+    "Cabin",
+    "Cabin and exterior observations plus available climate settings. Press to switch to Trip."
+   ],
+   [
+    "trip",
+    "Trip",
+    "Observed moving time and energy in each direction during the monitoring session."
+   ],
+   [
+    "music",
+    "Phone music",
+    "Android playback controls for the active player. Bluetooth handles the audio."
+   ],
+   [
+    "reported",
+    "Car data",
+    "Injected car data with no diagnostic responses. Check the meaning of reported battery percentage on the i3."
+   ],
+   [
+    "partial",
+    "Missing charge",
+    "An invalid battery signal leaves charge blank while available readings remain."
+   ],
+   [
+    "waiting",
+    "Waiting",
+    "No car connection. There is no simulated fallback in the ARM app."
+   ]
+  ]
+ ],
+ [
+  "Battery & charging",
+  [
+   [
+    "charging",
+    "Charging",
+    "Net pack power and average cell temperature over time, plus voltage spread, extremes and estimated minutes to target."
+   ],
+   [
+    "battery",
+    "Battery",
+    "See the battery measurements and recent power. Press for Charging."
+   ],
+   [
+    "efficiency",
+    "Efficiency",
+    "Compare miles per kWh across outside temperatures at a similar speed. Tilt to switch speed band."
+   ],
+   [
+    "monitor",
+    "Diagnostics",
+    "Read-only monitoring needs permission. It starts off after a service restart."
+   ],
+   [
+    "vehicle-bridge",
+    "Battery feed",
+    "Vehicle data supplied by the simulated Manager service."
+   ],
+   [
+    "wheels-bridge",
+    "Wheel feed",
+    "The integration test supplies four tyre pressures and temperatures."
+   ],
+   [
+    "session-bridge",
+    "Charging feed",
+    "A short synthetic charging trace after the foreground screen reopened."
+   ],
+   [
+    "relay",
+    "Phone battery",
+    "Legacy Wayline Android 0.76 can use the paired phone’s OBD reader with a separate opt-in on each device. Direct car diagnostics stay off."
+   ],
+   [
+    "phone-charging",
+    "Meter sample",
+    "The service test delivers Android battery samples while the native diagnostic channel is unavailable. The first charge point is shown."
+   ]
+  ]
+ ],
+ [
+  "Destinations",
+  [
+   [
+    "places",
+    "Places",
+    "Press NAV or tilt right on Journey. Turn and press to choose a postcode, address, BMW destination, saved route or charger."
+   ],
+   [
+    "keyboard",
+    "Circular selector",
+    "Turn to choose a letter. Press to add. Tilt up to change the character set, left to delete, right for matches."
+   ],
+   [
+    "numbers",
+    "Numbers",
+    "The postcode selector anticipates digits. No online request is made for every letter."
+   ],
+   [
+    "pin",
+    "Map pin",
+    "Tilt right on a result to preview its location. A postcode gives an approximate location."
+   ],
+   [
+    "address",
+    "Address",
+    "Use the phone for a place or address. Tilt down to add a space."
+   ],
+   [
+    "results",
+    "Matches",
+    "A fixture stands in for Android geocoding. Check the pin before confirming."
+   ],
+   [
+    "route-request",
+    "Calculating",
+    "With previews enabled on the phone and a stationary GPS fix, press a destination to request a direct route."
+   ],
+   [
+    "route-preview",
+    "Review",
+    "This is a one-off route from the phone. BACK cancels. Press to accept."
+   ],
+   [
+    "route-accepted",
+    "Accepted",
+    "The route is active for this session. Use Settings → Stored routes → Latest to resume automatic selection."
+   ]
+  ]
+ ],
+ [
+  "Settings",
+  [
+   [
+    "settings",
+    "Read-only setup",
+    "Press OPTION for settings. Turn to a row and press to edit. Press again to save. BACK cancels."
+   ],
+   [
+    "verify-cds",
+    "Check BMW battery data",
+    "Compare the reported percentage with the dashboard at several levels before confirming. Unverified readings stay out of forecasts."
+    ],
+    [
+    "send-data",
+    "Send car data",
+    "Local consent in Wayline NBT. The Android Auto app uses its own paired Manager connection to read the available car data."
+   ],
+   [
+    "sharing",
+    "Sharing with phone",
+    "This simulated session includes direct read-only diagnostics. Sharing has no timer. Press here or stop the service to end it."
+   ],
+   [
+    "guide",
+    "Controller guide",
+    "Choose How to use and press repeatedly to move through the guide."
+   ],
+   [
+    "guide-dial",
+    "Dial guide",
+    "Handwriting and touchscreen input are unnecessary."
+   ],
+   [
+    "credits",
+    "Data credits",
+    "OpenStreetMap and OS Code-Point Open data. See Maps.md in the install kit for the full credits."
+   ],
+   [
+    "options",
+    "Simulator",
+    "The desktop demo has separate settings for reserve, playback and scenario."
+   ],
+   [
+    "marker-demo",
+    "Demo marker",
+    "Launch the desktop demo with run.sh to remember the marker choice."
+   ]
+  ]
+ ],
+ [
+  "Compact",
+  [
+   [
+    "compact-lanes",
+    "Compact journey",
+    "A 960 × 540 window reflows the view and preserves the shape of the map marker."
+   ],
+   [
+    "compact-charging",
+    "Charge curve",
+    "Temperature, voltage, current and cell delta are available alongside the curve."
+   ],
+   [
+    "compact-side",
+    "Side profile",
+    "A separate bottom row adds power, voltage and cell delta."
+   ],
+   [
+    "compact-dial",
+    "Compact selector",
+    "The circular selector follows the same controller gestures as the full-width view."
+   ],
+   [
+    "reserved",
+    "Left two thirds",
+    "Use Settings → Display → Left 2/3 to reserve space. The black area illustrates the layout. BMW controls widget visibility."
+   ]
+  ]
+ ]
+];
+const variants={'lanes':'lanes-i3','north-up':'north-up-i3','compact-lanes':'compact-lanes-i3'};
+const id=s=>document.getElementById(s);
+let g=0,i=0,arrow=true;
+const press=(el,b)=>el.setAttribute('aria-pressed',String(b));
+function button(container,name,action){
+ const el=document.createElement('button');
+ el.textContent=name;
+ el.onclick=action;
+ id(container).append(el);
+ return el;
+}
+groups.forEach(([label],n)=>button('groups',label,()=>choose(n,0)));
+function choose(a,b){
+ const pages=groups[a][1],change=g!==a||!id('shelf').childElementCount;
+ g=a;i=(b+pages.length)%pages.length;
+ const [key,name,description]=pages[i],alt=variants[key],src=(!arrow&&alt?alt:key)+'.png';
+ if(change){
+   id('shelf').replaceChildren();
+   pages.forEach(([k,label],n)=>{
+     const x=button('shelf','',()=>choose(a,n));
+     const img=document.createElement('img');img.alt='';img.src=k+'.png';
+     const caption=document.createElement('b');caption.textContent=label;
+     x.append(img,caption);
+   });
+ }
+ [...id('shelf').children].forEach((el,n)=>press(el,n===i));
+ [...id('groups').children].forEach((el,n)=>press(el,n===g));
+ const shelf=id('shelf'),selected=shelf.children[i];
+ shelf.scrollLeft=selected.offsetLeft-shelf.offsetLeft-(shelf.clientWidth-selected.offsetWidth)/2;
+ id('frame').src=src;id('frame').alt=name+' · '+description;id('file').href=src;
+ id('title').textContent=name;id('detail').textContent=description;
+ id('compare').hidden=!alt;
+ press(id('bmw'),!arrow);press(id('arrow'),arrow);
+ id('counter').textContent=(i+1)+' / '+pages.length;
+ const hash='#'+src.slice(0,-4);
+ if(location.hash!==hash)history.replaceState(null,'',hash);
+}
+function pickMarker(on){arrow=on;choose(g,i)}
+id('bmw').onclick=()=>pickMarker(false);
+id('arrow').onclick=()=>pickMarker(true);
+id('next').onclick=()=>choose(g,i+1);
+id('prev').onclick=()=>choose(g,i-1);
+addEventListener('keydown',e=>{
+ if(e.altKey||e.ctrlKey||e.metaKey)return;
+ if(e.key==='ArrowRight')choose(g,i+1);
+ else if(e.key==='ArrowLeft')choose(g,i-1);
+ else if(e.key.toLowerCase()==='m'&&!id('compare').hidden)pickMarker(!arrow);
+ else if(e.key.toLowerCase()==='c')choose(groups[g][0]==='Compact'?0:groups.length-1,0);
+ else return;
+ e.preventDefault();
+});
+function start(){
+ const oldKey=location.hash.slice(1);
+    const hash=({'arrow':'lanes','arrow-north':'north-up','compact-arrow':'compact-lanes'})[oldKey]||oldKey;
+ for(let n=0;n<groups.length;n++){
+   const j=groups[n][1].findIndex(([k])=>k===hash||variants[k]===hash);
+   if(j>=0){arrow=variants[groups[n][1][j][0]]!==hash;return choose(n,j)}
+ }
+ choose(0,0);
+}
+addEventListener('hashchange',start);start();
+</script>
+</html>

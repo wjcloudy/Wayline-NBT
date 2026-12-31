@@ -89,15 +89,32 @@ public class DashboardTest {
         SystemClock.sleep(NbtDashboard.RETRY_MS);service.checkLink();
         assertFalse(NbtDashboard.running());assertNull(HeadUnitFeed.current());
     }
-    @Test public void freshHeadUnitFeedCanRunBeyondFourHours(){
+    @Test public void freshHeadUnitFeedRunsThroughAMidnightAndBeyondADay(){
         reading(0,0);open();
-        for(int elapsed=20;elapsed<=14420;elapsed+=20){
+        for(int elapsed=20;elapsed<=93620;elapsed+=20){
             SystemClock.sleep(20000);
             reading(elapsed,0);service.checkLink();
             assertTrue(NbtDashboard.running());
         }
         assertTrue(NbtDashboard.label().contains("until stopped"));
         NbtDashboard.stop();assertFalse(NbtDashboard.running());
+    }
+    @Test public void mapTransferPausesPollingButCannotMakeOldDataLive()throws Exception{
+        reading(0,0);open();
+        java.util.concurrent.CountDownLatch release=new java.util.concurrent.CountDownLatch(1);
+        NbtLink.task(null,()->release.await(10,java.util.concurrent.TimeUnit.SECONDS));
+        try{
+            assertTrue(NbtLink.busy());
+            SystemClock.sleep(120000);service.checkLink();
+            assertTrue(NbtDashboard.running());assertNull(HeadUnitFeed.current());
+        }finally{release.countDown();}
+        NbtLink.worker.submit(()->{}).get(5,java.util.concurrent.TimeUnit.SECONDS);
+        service.checkLink();
+        assertTrue(NbtDashboard.running());assertNull(HeadUnitFeed.current());
+        SystemClock.sleep(4000);reading(124,0);service.checkLink();
+        assertNotNull(HeadUnitFeed.current());
+        SystemClock.sleep(NbtDashboard.RETRY_MS);service.checkLink();
+        assertFalse(NbtDashboard.running());
     }
     @Test public void unpairingOrRevokingReadEndsTheService(){
         reading(0,0);open();HeadUnitFeed.configure(app,false,false);

@@ -45,8 +45,9 @@ def build(root, source, dest):
         raise ValueError("Failed to write overview map")
     for name in ("gb.wlx", "uk.wlc"):
         shutil.copyfile(source / name, dest / name)
-    credits = (root / "docs/Maps.md").read_text(encoding="utf8").split("## Data credits")[-1]
-    (dest / "credits.txt").write_text(credits.strip()+"\n",encoding="utf8")
+    credits = root / "android-auto/app/src/main/assets/offline/credits.txt"
+    if credits.resolve() != (dest / "credits.txt").resolve():
+        shutil.copyfile(credits, dest / "credits.txt")
     print(f"Android Auto starter kit {date}: {len(items)} tiles, {size:,} bytes, national charger and postcode files")
 
 if __name__ == "__main__":

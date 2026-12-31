@@ -6,7 +6,7 @@ const folder = path.resolve(__dirname, "../../previews/dhu");
 const out = path.resolve(__dirname, "../../release/dhu");
 const preview = path.join(folder,"index.html");
 const destination = path.join(out,"Wayline-i3-screens.html");
-const html=fs.readFileSync(preview,"utf8");
+const html=fs.readFileSync(path.join(__dirname,"gallery-template.html"),"utf8");
 const scenes=JSON.parse(html.split("const scenes=")[1].split(";\nconst embedded=")[0]);
 let images={};
 for(const [,id] of scenes){
@@ -17,6 +17,7 @@ for(const [,id] of scenes){
     images[id]="data:image/png;base64,"+data.toString("base64");
 }
 fs.mkdirSync(out,{recursive:true});
+fs.writeFileSync(preview,html);
 fs.writeFileSync(destination,html.replace("const embedded={};","const embedded="+JSON.stringify(images)+";"));
 console.log("Packaged "+scenes.length+" screens");
 async function verify(){

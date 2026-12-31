@@ -15,13 +15,13 @@ footer{border-top:1px solid #2a5475;margin-top:28px;padding-top:20px}strong{colo
 nav{display:flex;gap:10px 24px;flex-wrap:wrap}small{font-size:.85rem;color:#a9c5dc}
 </style></head>
 <body>
-<header>BMW i3 &nbsp; / &nbsp; NBT EVO<span>0.5.11 &nbsp; · &nbsp; Android 0.84</span></header>
+<header>BMW i3 &nbsp; / &nbsp; NBT EVO<span>0.5.12 &nbsp; · &nbsp; Android 0.85</span></header>
 <h1>One car app. One companion.</h1>
-<p>Parked test build. Keep the vehicle awake, stop other diagnostic readers and read <a href="INSTALL.txt">installation and key checks</a> first. Use the vehicle instruments for driving.</p>
+<p><b>Beta for NBT Manager. Install and use at your own risk.</b> Test while parked. Keep the vehicle awake, stop other diagnostic readers and read <a href="INSTALL.txt">installation and key checks</a> first. Use the vehicle instruments for driving.</p>
 <main>
 <section><h2>01 &nbsp; Install in Manager</h2><ol>
 <li>Open <b>Media/Radio → App Manager</b> in the car. Check bridge 1.26 support.</li>
-<li>On the paired Manager phone choose <b>More → Downloads → Add file</b>. Install <b>wayline-0.5.11.nbt</b> (sequence 22) over the matching earlier package.</li>
+<li>On the paired Manager phone choose <b>More → Downloads → Add file</b>. Install <b>wayline-0.5.12.nbt</b> (sequence 23) over the matching earlier package.</li>
 <li>Check the developer fingerprint <b>aac9 9184 8083 eb97</b>. The only key needed is the supplied public key. Stop on a mismatch.</li>
 <li>Allow <b>Car data</b>, <b>Diagnostics</b>, <b>Service</b> and <b>Files</b>. Companion is optional for phone features. Live settings supports Manager preferences.</li>
 </ol></section>
@@ -32,10 +32,10 @@ nav{display:flex;gap:10px 24px;flex-wrap:wrap}small{font-size:.85rem;color:#a9c5
 <li>In Manager enable <b>Start with the car</b> and <b>Background car readings</b>. Choose <b>Drive</b>, <b>Resume</b> and automatic Drive and Charging. Hide Music if unused.</li>
 </ol></section>
 <section><h2>03 &nbsp; Pair the phone</h2><ol>
-<li>Install <b>phone/Wayline-Auto-0.84.apk</b> on Android. Use <b>Pair Wayline</b> even if the NBT Manager app is already paired. Keep both. On iDrive, open <b>NBT Manager → Settings → Pair a phone</b>. Connect the phone to car Wi-Fi and tap <b>Request code</b>.</li>
+<li>Install <b>phone/Wayline-Auto-0.85.apk</b> on Android. Use <b>Pair Wayline</b> even if the NBT Manager app is already paired. Keep both. On iDrive, open <b>NBT Manager → Settings → Pair a phone</b>. Connect the phone to car Wi-Fi and tap <b>Request code</b>.</li>
 <li>Compare all six digits. Confirm on the car, then tap <b>Check confirmation</b> on the phone. Open <b>Car link → Car connection → Check file access</b>. Allow Companion in Manager for the local link.</li>
 <li>To see readings on the phone, choose <b>Send car data</b> in the car and <b>Car link → Car readings → Read from iDrive</b> on the phone.</li>
-</ol><p>Sharing is optional and lasts until stopped or the service exits. All paired Manager phones with access can see shared readings. Use trusted car Wi-Fi.</p></section>
+</ol><p>Sharing is optional and has no timer. It ends when stopped or the service exits. All paired Manager phones with access can see shared readings. Use trusted car Wi-Fi.</p></section>
 <section><h2>04 &nbsp; Choose the display</h2>
 <p>On the phone choose <b>Car link → Navigate from iDrive → Start iDrive navigation</b> to handle requests with the phone locked. Choose <b>With traffic</b> if you have a TomTom key and want incident checks. For an active phone trip, choose <b>Trip → Send to iDrive</b>. <b>Settings → Phone navigation</b> sets the app for new phone trips.</p>
 <p>For Android Auto, open <b>Live i3</b> from the app launcher. Projection on a vehicle requires a <a href="https://developer.android.com/training/cars/testing">trusted installation</a>. The included APK is for the phone and desktop tests.</p>
@@ -51,7 +51,7 @@ nav{display:flex;gap:10px 24px;flex-wrap:wrap}small{font-size:.85rem;color:#a9c5
 <p>Allow Diagnostics for battery data, BMW range and extra speed readings. There is no additional MOST permission to enable. The phone music link is optional. BMW radio still plays through iDrive, without station text in this build.</p>
 <p>Try <b>Settings → Spoken turns</b> while parked. Accepted native routes can play English cues with Wayline on screen. Check speaker volume and the return of your usual audio. Leave speech off if the mix is unsuitable.</p>
 <h2>Map and offline directions</h2>
-<p>In Wayline Auto choose <b>Offline maps → Choose map files</b>. Select your original ZIP and the matching WLG for offline directions. Check storage, then <b>Send to iDrive</b> while parked. Keep the page open. <b>Install on this phone</b> updates the Android and Android Auto copy separately. Files from Drive need no GitHub token.</p>
+<p>In Wayline Auto choose <b>Offline maps → Choose map files</b>. Select your original ZIP and the matching WLG for offline directions. Check storage, then <b>Send to iDrive</b> while parked. Keep the page open. <b>Install on this phone</b> updates the Android and Android Auto copy separately. Direct downloads and saved files need no GitHub account.</p>
 <p>The full UK pack with routing needs 1.22 GiB on iDrive plus working space. The old December UK pack remains compatible. For USB, import a <a href="https://github.com/wjcloudy/Wayline-NBT/releases/tag/maps-20261231">regional ZIP</a> in Manager Files and rename its matching routing file to <b>uk.wlg</b> before import. Check the region and both dates under <b>OPTION → Map files</b>.</p>
 <p>Set Manager’s <b>Route source</b> to <b>auto</b>. This tries a ready phone first and can fall back to matching local roads. With fresh BMW GPS, select a charger to navigate directly or a destination to see a preview. Use <b>NAV → End guidance</b> to return to free driving. This is experimental routing. Check the intended entrance, traffic rules and charger access independently.</p>
 <footer><nav><a href="../docs/Drive.md">Setup and controller guide</a><a href="../docs/Maps.md">Map details</a><a href="results.txt">Test record</a><a href="START.html">Car only</a></nav>

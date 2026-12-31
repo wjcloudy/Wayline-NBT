@@ -1,12 +1,12 @@
 // Trip preferences are stored locally. Live lookups are requested separately.
 const budgets=[['gb','UK · £',.85],['fr','France · €',.60],['teslaGB','Tesla UK · £',.65],['teslaFR','Tesla FR · €',.50],['total','TotalEnergies FR · €',.65],['vadea','e-Vadea FR · €',.62]];
-const networkOptions=[['Tesla','tesla.svg'],['IONITY','ionity.png'],['GRIDSERVE','gridserve.jpeg'],['Fastned','fastned.png'],['TotalEnergies','total.png'],['e-Vadea','evadea.png'],['Electra','electra.png'],['eborn','eborn.png'],['Osprey','osprey.png'],['InstaVolt','instavolt.webp'],['bp pulse','pulse.png'],['Shell Recharge','shell.png']];
+const networkOptions=[['Tesla','TS'],['IONITY','IO'],['GRIDSERVE','GS'],['Fastned','FN'],['TotalEnergies','TE'],['e-Vadea','EV'],['Electra','EL'],['eborn','EB'],['Osprey','OS'],['InstaVolt','IV'],['bp pulse','BP'],['Shell Recharge','SH']];
 function extraFields(){
  const toggle=(id,label)=>`<label class="optRow"><input id="${id}" type="checkbox" ${prefs[id]?'checked':''}>${label}</label>`;
  return `<div id="drivePrefs" class="prefPage" hidden>
  <p>Wayline checks the IONITY and Electra maps daily when opened. Tap a site on the charger map for its last check. Availability is checked separately during a trip.</p>
  <p>Pick any number. Other networks stay available for range and backups.</p>
- <div class="networkPicks">${networkOptions.map(([brand,logo])=>`<label><input type="checkbox" name="fav" value="${brand}" ${prefs.favourites?.includes(brand)?'checked':''}><img src="marks/${logo}" alt=""><span>${brand}</span></label>`).join('')}</div>
+ <div class="networkPicks">${networkOptions.map(([brand,logo])=>`<label><input type="checkbox" name="fav" value="${brand}" ${prefs.favourites?.includes(brand)?'checked':''}><b aria-hidden="true" class="networkTag">${logo}</b><span>${brand}</span></label>`).join('')}</div>
  <label>Other preferred networks<input id="preferred" maxlength="100" placeholder="Comma-separated names" value="${escapeText(prefs.preferred||'')}"></label>
  <label>Prefer at least this many CCS connectors<input id="minimum" type="number" min="0" max="100" value="${prefs.minimum||0}"></label>
  <p>Each non-preferred stop adds five minutes to the ranking only. Displayed times show the actual estimate.</p>

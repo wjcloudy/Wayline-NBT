@@ -79,7 +79,7 @@ final class MapUpdater {
                 else if(failure instanceof NbtStorage.Limit)explain=failure.getMessage();
                 else if(failure instanceof NbtProtocol.Problem)explain=NbtLink.explain(failure);
                 else if(failure instanceof MapDownload.Access)
-                    explain="No download access. Choose files from Drive or set up GitHub access below.";
+                    explain="GitHub can’t supply this map right now. Try later or choose saved files from Drive.";
                 else if(failure instanceof MapDownload.Integrity||failure instanceof SignatureException||
                         failure instanceof NbtPack.Invalid)
                     explain="Map verification failed. Get a fresh copy before retrying.";
@@ -153,14 +153,14 @@ final class MapUpdater {
     }
     static void checkList(Context app){
         task("Catalogue",()->{
-            MapCatalogue latest=refresh(app,MapAccess.source(app));
+            MapCatalogue latest=refresh(app,new MapDownload.GitHub());
             return "Map list checked. "+latest.available.size()+" areas available.";
         });
     }
     static void update(Context app,MapCatalogue.Edition shown,boolean graph,boolean car,boolean offline){
         int cap=cap(app);
         task(offline?"Saved files":"Catalogue",()->{
-            MapDownload.Fetch source=offline?(path,accept)->{throw new FileNotFoundException();}:MapAccess.source(app);
+            MapDownload.Fetch source=offline?(path,accept)->{throw new FileNotFoundException();}:new MapDownload.GitHub();
             return install(app,shown,graph,car,offline,cap,source);
         });
     }

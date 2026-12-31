@@ -1,8 +1,10 @@
 # Building and testing Wayline
 
-**NBT 0.5.11 · Android 0.84**. Start in the repository root. Use a Linux workspace or WSL for native code. The Java build can also run from Windows with the SDK command-line tools. No BMW firmware is needed for these tests.
+**NBT 0.5.12 · Android 0.85**. Start in the repository root. Use a Linux workspace or WSL for native code. The Java build can also run from Windows with the SDK command-line tools. No BMW firmware is needed for these tests.
 
 ## Local pipeline
+
+Before pushing, stage the intended changes and run the [publication checks](https://github.com/wjcloudy/Wayline-NBT/blob/main/docs/Privacy.md#publication-checks). Public CI checks history and attributions before the build, simulator and phone jobs.
 
 The entire check runs locally without GitHub-hosted minutes, a connected phone, signing credentials or BMW firmware. On Windows, install Node 22 with npm, JDK 21 and the Android command-line tools. Point `ANDROID_HOME` at the Windows SDK with `platforms;android-35` and `build-tools;34.0.0`. Use Ubuntu in WSL with the packages under [Build from source](#build-from-source). From the checkout in PowerShell run
 
@@ -109,7 +111,7 @@ bash tools/evo.sh
 
 This pins [Manager](https://github.com/NBTFoundry/manager/tree/107cb9595957fd72d36453b900face69227aedc1), checks out the required submodules, downloads the SDK's checksum-pinned 1.6.0 toolchain and builds the verifier and `build/wayline.so`. The [native module toolchain](https://github.com/NBTFoundry/sdk/blob/cc79fbdf0afd2ec16b7bcc3ea38d1556feef0e24/docs/native-apps.md) can build this payload without BMW firmware or a QNX installation.
 
-To verify the distributed builds, copy the original wayline-0.5.11.nbt file into `release/` alongside its public key. No private key is needed to verify them.
+To verify the distributed builds, copy the original wayline-0.5.12.nbt file into `release/` alongside its public key. No private key is needed to verify them.
 
 ```sh
 make verify
@@ -131,7 +133,7 @@ node tests/nbt.cjs
 node tests/auto.cjs
 ```
 
-For the five-region test pass, add `-PwaylineRegions=/absolute/path/to/map-release-folder` to the Gradle command. Use the complete signed set of paired archives and WLG files from the map release. With a matching LU graph in build/regional/LU run `make test-luxembourg`. The test checks route geometry, two roundabout exits and stored direction after restoring a trip. `make test-core` checks Android and native region parity. The Android offline update tests use real release files and an injected local downloader. They cannot validate cellular service, a live private token on the phone or actual free space on an EVO.
+For the five-region test pass, add `-PwaylineRegions=/absolute/path/to/map-release-folder` to the Gradle command. Use the complete signed set of paired archives and WLG files from the map release. With a matching LU graph in build/regional/LU run `make test-luxembourg`. The test checks route geometry, two roundabout exits and stored direction after restoring a trip. `make test-core` checks Android and native region parity. The Android offline update tests use real release files and an injected local downloader. They cannot validate cellular service, an on-device transfer from GitHub or actual free space on an EVO.
 
 The wrapper also has a Windows gradlew.bat. The browser tests use Playwright. PW can point to the Playwright module and CHROME to a Chromium executable. AndroidX and Robolectric generate widget and car template checks in app/build/auto-checks. The widget tests exercise multiple dimensions, charge, regen, stale and missing data, route changes, screen reader text, Android parcel transport and all three face styles. A simulated host cannot verify placement on a particular car.
 
@@ -143,7 +145,7 @@ From the project root, verify the locally built live APK using the SDK's apksign
 python3 tools/package.py --parked
 ```
 
-This command uses the signed 0.5.11 file, matching build/wayline.so, build/resources, SDK notices and live Gradle APK. It checks Gradle metadata, rejects a replay APK, verifies Manager's manifest, checks SHA-256 against INSTALL.txt and results.txt, then reads back every ZIP member and link. It does not require a second test APK or an AAB. A new build signed by a different owner must use its own audited fingerprints. The optional private proof generator runs as `node tools/proofs.cjs contact` or `node tools/proofs.cjs auto` after the native captures and Android tests are available in their specified directories. Historical desktop galleries and the old replay package are separate developer resources.
+This command uses the signed 0.5.12 file, matching build/wayline.so, build/resources, SDK notices and live Gradle APK. It checks Gradle metadata, rejects a replay APK, verifies Manager's manifest, checks SHA-256 against INSTALL.txt and results.txt, then reads back every ZIP member and link. It does not require a second test APK or an AAB. A new build signed by a different owner must use its own audited fingerprints. The optional private proof generator runs as `node tools/proofs.cjs contact` or `node tools/proofs.cjs auto` after the native captures and Android tests are available in their specified directories. Historical desktop galleries and the old replay package are separate developer resources.
 
 ### Test the phone reader through Manager
 

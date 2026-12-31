@@ -1,13 +1,13 @@
 # Preparing a Wayline submission
 
-**Private candidate.** No application has been submitted or accepted. Use the current [submission instructions](https://github.com/NBTFoundry/community-apps#submit-an-application) and [icon rules](https://github.com/NBTFoundry/community-apps/blob/main/docs/app-icons.md) again before publishing. The eventual source revision must be public, buildable and reviewed. No second Wayline repository is required.
+**Public beta.** No application has been submitted or accepted. Use the current [submission instructions](https://github.com/NBTFoundry/community-apps#submit-an-application) and [icon rules](https://github.com/NBTFoundry/community-apps/blob/main/docs/app-icons.md) again before publishing. Pin an exact, reviewed commit for each submission.
 
 ## What would ship
 
 - The app ID is `wayline`. It targets NBT EVO QNX 6.5 ARMv7 little-endian, Bridge 1.26. An x86 NBT release has not been validated. Use category `tool`.
 - The community workflow supplies the SDK and toolchain. `make module` uses `NBT_SDK_DIR` to build `build/wayline.so` and `build/resources`. The SDK pin is `cc79fbdf0afd2ec16b7bcc3ea38d1556feef0e24`. Python 3 with NumPy and Pillow, Lato and the checked-in assets suffice for this target. No model source, private map key, APK, UK downloads, Manager checkout or publisher key is required.
-- `release/package.args` contains permissions, settings and `--icon release/icon.png`. The 256 × 256 RGBA icon and its editable [SVG](../release/icon.svg) live here. Read [permission for the icon](../release/ICON-LICENSE.md), the [limited licence](../LICENSE.md), [third-party notices](../NOTICE.md) and [0.5.11 notes](../release/notes/0.5.11.md).
-- Only the unsigned NBT module and its resources enter the community build. The Android app, maps, private signing key and credentials are outside its published payload. NBTFoundry signs the accepted app. Its package signature and community version sequence differ from the private channel. Check Manager’s publisher-switch process and data backup with maintainers before switching. Do not assume one channel will update the other in place.
+- `release/package.args` contains permissions, settings and `--icon release/icon.png`. The 256 × 256 RGBA icon and its editable [SVG](../release/icon.svg) live here. Read [permission for the icon](../release/ICON-LICENSE.md), the [limited licence](../LICENSE.md), [third-party notices](../NOTICE.md) and [0.5.12 notes](../release/notes/0.5.12.md).
+- Only the unsigned NBT module and its resources enter the community build. The Android app, maps, private signing key and credentials are outside its published payload. NBTFoundry signs the accepted app. Its package signature and community version sequence differ from the developer packages here. Check Manager’s publisher-switch process and data backup with maintainers before switching. Do not assume one channel will update the other in place.
 
 ## Permission review
 
@@ -25,7 +25,7 @@ Local reads default on after Manager approval and fresh speed. An explicit Off p
 
 ## Local rehearsal
 
-1. Audit the complete tracked tree and history. Resolve the open provenance items in [NOTICE](../NOTICE.md), remove private routes, device records, keys and logs from any public history, and check licensing again. Verify the map credits and availability of machine-readable derivatives. A successful build cannot certify rights.
+1. Audit the complete tracked tree and history. Run the [publication checks](Privacy.md), review any new media and confirm the terms in [NOTICE](../NOTICE.md). Verify the map credits and availability of machine-readable derivatives. A successful build cannot certify rights.
 2. In an isolated checkout with the community SDK and toolchain, run the exact `build` command generated below. Check SDK ancestry, the module ABI, resource paths, icon readability and installed size. Recheck [the Manager limits](https://github.com/NBTFoundry/manager) before increasing resources. Rehearse with temporary test keys only.
 3. Use an inspected local checkout of [community-apps](https://github.com/NBTFoundry/community-apps) and a fresh copy of [the reserved application list](https://github.com/NBTFoundry/NBTFoundry.github.io/blob/main/apps.json). Commit any changes first. Then run from this repository.
 
@@ -36,4 +36,4 @@ python3 -B -I tools/community.py --commit HEAD \
 
 The script writes `build/community-submission/apps/wayline.json`, `matrix.json` and `review.md`. Review the pinned source SHA, SDK, licence and every warning. It uses the official entry checker and source scanner and checks that the SDK is on upstream main. The script neither pushes nor signs. Without the two optional review paths it only generates a draft.
 
-4. After rights and release approval, make the reviewed source available publicly, rerun the checks on that exact commit, and prepare a pull request adding **only** `apps/wayline.json` to community-apps. Include a description of read-only access, privacy defaults, parked testing, compatibility and limitations. Do not upload credentials, packages or artwork to the catalogue repository. For an update, raise the version, write the new car-facing release note and regenerate the commit pin.
+4. After rights and release approval, rerun the checks on that exact public commit and prepare a pull request adding **only** `apps/wayline.json` to community-apps. Include a description of read-only access, privacy defaults, parked testing, compatibility and limitations. Do not upload credentials, packages or artwork to the catalogue repository. For an update, raise the version, write the new car-facing release note and regenerate the commit pin.

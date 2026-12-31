@@ -21,8 +21,6 @@ final class MapDownload {
              ||"raw.githubusercontent.com".equals(host)||"github-releases.githubusercontent.com".equals(host));
     }
     static final class GitHub implements Fetch {
-        private final String token;
-        GitHub(String value){token=value;}
         public InputStream open(String endpoint,String accept)throws IOException{
             if(!endpoint.matches("releases/assets/[1-9][0-9]*|contents/maps/catalogue[.]txt[?]ref=main"))
                 throw new IOException("Unexpected map endpoint");
@@ -36,8 +34,6 @@ final class MapDownload {
                 c.setRequestProperty("Accept-Encoding","identity");
                 c.setRequestProperty("User-Agent","Wayline-offline-maps/1");
                 c.setConnectTimeout(15000);c.setReadTimeout(45000);
-                // Never forward a credential to release storage or a signed URL.
-                if(hop==0&&!token.isEmpty())c.setRequestProperty("Authorization","Bearer "+token);
                 boolean close=true;
                 try{
                     int status=c.getResponseCode();
@@ -49,7 +45,7 @@ final class MapDownload {
                             }
                         };
                     }
-                    if(status==401||status==403||status==404)throw new Access();
+                    if(status==401||status==403||status==404||status==429)throw new Access();
                     if(status!=301&&status!=302&&status!=303&&status!=307&&status!=308)
                         throw new IOException("Map server unavailable");
                     String next=c.getHeaderField("Location");

@@ -844,7 +844,6 @@ public class Drive extends Service implements LocationListener {
             dest=new Point(options.getDouble("lon"),options.getDouble("lat"));
             energy=AutoProfile.vehicle(options);
             setPace(options.optInt("targetMph",70));tariffs=new Tariffs(options);
-            try{tariffs.load(getAssets().open("gridserve.json"));}catch(Exception ignored){}
             energy.checkInTarget=Crossing.target(booking);
             profile=options.optString("profile","My i3").trim();
             if(profile.isEmpty())profile="My i3";
@@ -859,7 +858,13 @@ public class Drive extends Service implements LocationListener {
                 startForeground(ID,first,types);
             }else startForeground(ID,first);
             teslaChecked=-1;
-            teslaAccess=io.submit(()->TeslaAccess.load(getSharedPreferences("tesla-access",MODE_PRIVATE)));
+            teslaAccess=io.submit(()->{
+                TeslaAccess updated=TeslaAccess.load(this);
+                ui.post(()->{
+                    if(!closed&&updated.checked!=teslaChecked)directoryChanged=true;
+                });
+                return updated;
+            });
             gps.requestLocationUpdates(LocationManager.GPS_PROVIDER,1000,0,this);
             if(gps.isProviderEnabled(LocationManager.NETWORK_PROVIDER))gps.requestLocationUpdates(LocationManager.NETWORK_PROVIDER,8000,0,this);
             if(autoSimulation){
@@ -1149,7 +1154,6 @@ public class Drive extends Service implements LocationListener {
                 minimum=v.getInt("minimum");preferred=v.getString("networks").trim();fields="minimum networks";break;
             case "tariffPrefs":
                 tariffs=new Tariffs(v);
-                try{tariffs.load(getAssets().open("gridserve.json"));}catch(Exception ignored){}
                 fields="rates priceNetwork refreshRates price currency";break;
             case "journeyPrefs":
                 fasterRoutes=v.getBoolean("fasterRoutes");spokenTraffic=v.getBoolean("spokenTraffic");
@@ -1560,11 +1564,12 @@ public class Drive extends Service implements LocationListener {
         for(Stop site:path){
             String id=site.coords();
             if(stamp-book.attempts.getOrDefault(id,0L)<Tariffs.HOUR)continue;
-            String url=book.url(site);
             book.attempts.put(id,stamp);
-            if(url.isEmpty() || "Manual".equals(book.forSite(site).source))continue;
+            if("Manual".equals(book.forSite(site).source))continue;
             io.execute(()->{
                 try{
+                    String url=book.url(site);
+                    if(url.isEmpty())return;
                     double price=Tariffs.parse(url,Network.read(url,null),site);
                     if(!(price>0 && price<=3))return;
                     Tariffs.Rate quote=new Tariffs.Rate(site.frenchSite?"EUR":"GBP",price,site.network(),System.currentTimeMillis());
@@ -1714,10 +1719,14 @@ public class Drive extends Service implements LocationListener {
         return rows;
     }
     TeslaAccess accessFor(Future<TeslaAccess> directory){
-        try{return directory.get(2,TimeUnit.SECONDS);}
+        try{
+            TeslaAccess ready=directory.get(2,TimeUnit.SECONDS);
+            return ready.current(System.currentTimeMillis())?ready:
+                TeslaAccess.cached(getSharedPreferences("tesla-access",MODE_PRIVATE));
+        }
         catch(Exception unavailable){
             android.content.SharedPreferences cache=getSharedPreferences("tesla-access",MODE_PRIVATE);
-            return TeslaAccess.cached(cache.getStringSet("allowed",null),cache.getLong("checked",0),System.currentTimeMillis());
+            return TeslaAccess.cached(cache);
         }
     }
     List<Stop> lookUpSites(Road r,double at,Point origin,Set<String> saved,TeslaAccess access)throws Exception{
@@ -1727,7 +1736,7 @@ public class Drive extends Service implements LocationListener {
         OperatorDirectory operators=new OperatorDirectory(getSharedPreferences("operators",MODE_PRIVATE));
         try(java.io.InputStream in=AutoPack.ccs(this,operators.merge("ccs",getAssets().open("ccs.jsonl")));
             java.io.InputStream fr=operators.merge("fr",getAssets().open("fr.jsonl"));
-            java.io.InputStream tesla=getAssets().open("tesla.jsonl")){
+            java.io.InputStream tesla=access.rows()){
             List<Stop> result=Network.stations(r,at,origin,in,fr,tesla,access,saved,wider,endOfLeg);
             if(brands!=null)for(Stop s:result)brands.apply(s,r.guide);
             return result;

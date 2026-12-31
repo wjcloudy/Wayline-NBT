@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en-GB">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Wayline · BMW i3 | Android Auto screen test</title>
+<style>
+:root{color-scheme:dark;--muted:#c4c7c5;--text:#f1f3f4;--sky:#a8c7fa;--border:#44474d}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#131416;color:var(--text);font:16px/1.4 "Segoe UI",system-ui,sans-serif}
+main{width:min(1440px,95vw);margin:auto;padding:22px 0 30px}
+header,.row,nav,.arrows{display:flex;align-items:center;gap:12px}
+header,.row{justify-content:space-between}
+h1{display:flex;gap:14px;align-items:center;margin:0;font-size:clamp(24px,2.2vw,33px);font-weight:600;letter-spacing:-.9px}
+mark{background:none;color:var(--sky);font-size:15px;letter-spacing:.04em;font-weight:500}
+header span,footer,small{color:var(--muted);font-size:14px}
+nav{margin:16px 0 12px;gap:6px;overflow:auto;scrollbar-width:thin;padding:3px 0}
+button,a{font:inherit;color:inherit;border:1px solid transparent;border-radius:10px;padding:8px 14px;background:none;cursor:pointer;text-decoration:none;white-space:nowrap}
+nav button{border-radius:100px;color:#d3d6db}
+button:hover,a:hover{background:#303236}
+nav button[aria-current=true]{color:var(--sky);background:#374863;border-color:#667b9b}
+button:focus-visible,a:focus-visible{outline:3px solid #9eddff;outline-offset:-3px}
+figure{width:100%;aspect-ratio:8 / 3;background:#191b1e;margin:0;border-radius:16px;overflow:hidden;outline:1px solid #44474d;position:relative;box-shadow:0 12px 28px #01060f55}
+figure img{display:block;object-fit:contain;position:absolute;inset:0;width:100%;height:100%}
+figure span{position:absolute;bottom:16px;left:18px;color:#d3d6db;font-size:13px;max-width:19%;line-height:1.55}
+.row{margin:17px 0 10px}
+h2{font-size:clamp(19px,1.7vw,26px);margin:0 0 3px;font-weight:600;letter-spacing:-.3px}
+h2 small{color:var(--sky);font-size:14px;font-weight:500;margin-right:15px;font-variant-numeric:tabular-nums}
+p{margin:0;color:#d3d6db;font-size:16px;max-width:87ch}
+.arrows{gap:6px}
+.arrows button,.arrows a{background:#25262a;border:1px solid var(--border);height:43px;font-size:15px;display:flex;align-items:center}
+.arrows button{font-size:22px}
+#film{display:flex;gap:10px;overflow-x:auto;padding:8px 0 11px;scroll-snap-type:x proximity;scrollbar-color:#59616e #131416;scrollbar-width:thin}
+#film button{margin:0;padding:5px 6px 7px;flex:0 0 182px;max-width:182px;font-size:13px;text-align:left;color:#d3d6db;overflow:hidden;text-overflow:ellipsis;scroll-snap-align:start}
+#film img{width:100%;aspect-ratio:8/3;object-fit:contain;background:#050b13;display:block;margin-bottom:6px;border-radius:5px}
+#film button[aria-current=true]{color:#e3f7ff;border-color:var(--sky);background:#374863}
+footer{margin-top:15px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+footer strong{color:#d3d6db}
+@media(max-width:810px){header,.row{flex-wrap:wrap}main{width:94vw;padding-top:10px}header{gap:6px}h1{gap:10px}nav button{padding:7px 10px}nav{margin:8px 0;flex-wrap:wrap}figure{border-radius:8px;aspect-ratio:var(--aspect,8 / 3);max-height:54vh}figure span{display:none}.row{gap:10px;margin:12px 0 6px}p{font-size:14px}#film button{flex-basis:142px;max-width:142px}.arrows{width:100%;justify-content:flex-end}.arrows a{margin-right:auto}mark{font-size:13px}}
+</style>
+<main>
+<header>
+<h1><svg width="45" height="30" viewBox="0 0 45 30" aria-hidden="true"><path fill="#eff8ff" d="M0 2h8l7 16L21 5h6l6 13 5-12h7l-10 22h-6L24 15l-6 13h-6z"/><path fill="#a8c7fa" d="M23 2h8L20 28h-8z"/></svg>Wayline <mark>BMW i3</mark></h1>
+<span id="source">Android Auto · local replay · 1440 × 540</span>
+</header>
+<nav id="cats" aria-label="Choose a section"></nav>
+<figure><img id="screen" alt=""><span id="split"></span></figure>
+<div class="row">
+<div aria-live="polite"><h2><small id="count"></small><span id="heading"></span></h2><p id="desc"></p></div>
+<div class="arrows"><a id="original" href="#" download>Save PNG</a><button id="prev" aria-label="Previous capture">←</button><button id="next" aria-label="Next capture">→</button></div>
+</div>
+<div id="film" aria-label="Screen captures"></div>
+<footer><span><strong>London → Oxford replay</strong> · Simulated vehicle, route progress, charging sites and availability.</span><span>Use ← and → to browse. These are captures, with no connection to the phone.</span></footer>
+<noscript>Enable JavaScript to browse the screen captures.</noscript>
+</main>
+<script>
+const scenes=[
+ [
+  "Navigation",
+  "aa-top",
+  "Exit to the A4142",
+  "The default arrow follows the A40. The next turn, lane guidance, speed, mapped limit and estimated arrival charge stay in view."
+ ],
+ [
+  "Navigation",
+  "aa-north",
+  "North up",
+  "Compare the fixed compass view with the forward-looking map."
+ ],
+ [
+  "Navigation",
+  "aa-flat",
+  "Follow the road",
+  "The flat map rotates with the route. The optional illustrated i3 marker can be changed using the controller."
+ ],
+ [
+  "Navigation",
+  "aa-route5",
+  "Trip overview",
+  "Review the Oxford journey, suggested charge, energy forecast and traffic. The list icon opens upcoming turns."
+ ],
+ [
+  "Navigation",
+  "aa-turnlist",
+  "Next turns",
+  "Numbered points link each instruction to the map. Turn the dial for the next group of manoeuvres."
+ ],
+ [
+  "Navigation",
+  "aa-road5",
+  "Roadworks ahead",
+  "A simulated incident highlights the affected part of the road and adds twelve minutes to the estimate. Live incidents require a configured provider."
+ ],
+ [
+  "Navigation",
+  "aa-info5",
+  "Traffic and conditions",
+  "Review the reported delay, the next incident and the exterior temperature from the simulated i3."
+ ],
+ [
+  "Chargers",
+  "aa-maplist",
+  "Route chargers",
+  "At 25% the planner suggests Denham. Each row links to a numbered marker. Power, availability and predicted battery on arrival are separate."
+ ],
+ [
+  "Chargers",
+  "aa-paged",
+  "Next chargers",
+  "Compare stations further ahead. A location can be visible even if the expected arrival is below the chosen reserve."
+ ],
+ [
+  "Chargers",
+  "aa-filter5",
+  "Charger filters",
+  "Use the dial to choose a reserve, power, availability or favourites filter."
+ ],
+ [
+  "Chargers",
+  "aa-plan5",
+  "Charge at Denham",
+  "The test plan predicts 17% on arrival. Adding this stop includes about 20 minutes to charge to 55%."
+ ],
+ [
+  "Chargers",
+  "aa-via5",
+  "Stop added",
+  "The confirmed stop is green. The predicted charge at Oxford includes the planned top-up."
+ ],
+ [
+  "Chargers",
+  "aa-schedule",
+  "Route energy",
+  "See remaining energy, predicted arrival, reserve and the planned charging stop beside the map."
+ ],
+ [
+  "Chargers",
+  "aa-guidance",
+  "Drive to the stop",
+  "The next charger is 11 miles away. The card at the bottom shows the trip to the final destination."
+ ],
+ [
+  "Battery",
+  "aa-hubhigh",
+  "Battery and range",
+  "Four controller choices lead to range, efficiency, pack and tyre data, or charging. The map remains visible alongside."
+ ],
+ [
+  "Battery",
+  "aa-estimate",
+  "Driving range",
+  "Compare the BMW range, Wayline estimate to empty and usable distance to the 12% reserve."
+ ],
+ [
+  "Battery",
+  "aa-pack4",
+  "Battery pack",
+  "Check pack measurements, temperature and voltage spread. The displayed data comes from the desktop replay."
+ ],
+ [
+  "Battery",
+  "aa-tyres4",
+  "Tyre readings",
+  "Four wheel positions on the blue i3 make it easier to compare pressure and temperature."
+ ],
+ [
+  "Battery",
+  "aa-charge4",
+  "Charging",
+  "Parked charging data is supplied by the simulator. The phone needs fresh measured readings to report pack power in the car."
+ ],
+ [
+  "Battery",
+  "aa-graph4",
+  "Charging trace",
+  "The power trace follows the net energy entering the battery. It can differ from the number on a charging station."
+ ],
+ [
+  "Battery",
+  "aa-nobattery",
+  "Feed interrupted",
+  "After the vehicle data expires, charge estimates disappear and route guidance continues."
+ ],
+ [
+  "Efficiency",
+  "aa-economy",
+  "Energy and efficiency",
+  "Review recent consumption, route forecast and current pack and outside temperatures."
+ ],
+ [
+  "Efficiency",
+  "aa-livegraph",
+  "Learning by speed",
+  "Colour indicates how many miles support a speed estimate. The comparison uses simulated travel samples."
+ ],
+ [
+  "Efficiency",
+  "aa-weather",
+  "Temperature effect",
+  "Compare outside temperatures in the same speed band against 15–19 °C. The sample values are illustrative."
+ ],
+ [
+  "Dashboard",
+  "aa-arrow-side",
+  "Wide map pane",
+  "Wayline adjusts to the width assigned by Android Auto. Only the Wayline pane is shown."
+ ],
+ [
+  "Dashboard",
+  "aa-compact",
+  "Compact map pane",
+  "The narrow pane prioritises the next manoeuvre. The other app is outside the capture."
+ ],
+ [
+  "Options",
+  "aa-navpref",
+  "Navigation options",
+  "Choose a map view, refresh the route or hand a stop to Google Maps. The simulator keeps handoff local."
+ ],
+ [
+  "Options",
+  "aa-viewpref",
+  "Map display",
+  "The arrow is selected. Use the dial to change the marker, mapped limits and zoom preferences."
+ ]
+];
+const embedded={};
+const $=id=>document.getElementById(id);
+const src=id=>embedded[id]||id+'.png';
+let active=0;
+const groups=[...new Set(scenes.map(s=>s[0]))];
+function button(parent,txt,act){
+    const b=document.createElement('button');
+    b.textContent=txt;
+    b.addEventListener('click',act);
+    $(parent).append(b);
+    return b;
+}
+const tabs=groups.map(group=>button('cats',group,()=>display(scenes.findIndex(s=>s[0]===group))));
+const thumbs=scenes.map(([group,id,title],i)=>{
+    const b=button('film',title,()=>display(i));
+    b.title=group+' · '+title;
+    const image=new Image();
+    image.src=src(id);
+    image.alt='';
+    b.prepend(image);
+    return b;
+});
+function select(nodes,i){
+    nodes.forEach((b,k)=>b.setAttribute('aria-current',String(k===i)));
+    const b=nodes[i],p=b.parentElement;
+    if(b.offsetLeft<p.scrollLeft+p.offsetLeft||b.offsetLeft+b.offsetWidth>p.scrollLeft+p.offsetLeft+p.clientWidth)
+        p.scrollLeft=Math.max(0,b.offsetLeft-p.offsetLeft-(p.clientWidth-b.offsetWidth)/2);
+}
+function display(n){
+    active=(n+scenes.length)%scenes.length;
+    const [group,id,title,desc]=scenes[active];
+    $('screen').alt=title+' — '+desc;
+    $('screen').onload=()=>{
+        const w=$('screen').naturalWidth;
+        $('screen').parentElement.style.setProperty('--aspect',w+' / 540');
+        $('source').textContent='Google DHU · local replay'+' · '+w+' × 540';
+        $('split').textContent=w<1440?'Wayline pane only. The adjacent app is cropped out.':'';
+    };
+    $('screen').src=src(id);
+    $('count').textContent=String(active+1).padStart(2,'0')+' / '+scenes.length;
+    $('heading').textContent=title;
+    $('desc').textContent=desc;
+    $('original').href=src(id);
+    $('original').download='Wayline-'+id+'.png';
+    select(tabs,groups.indexOf(group));select(thumbs,active);
+    if(location.hash!=='#'+id)location.replace('#'+id);
+}
+function follow(){display(Math.max(0,scenes.findIndex(s=>s[1]===location.hash.slice(1))))}
+$('prev').onclick=()=>display(active-1);
+$('next').onclick=()=>display(active+1);
+addEventListener('keydown',e=>{
+    if(e.ctrlKey||e.altKey||e.metaKey)return;
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+        e.preventDefault();display(active+(e.key==='ArrowLeft'?-1:1));
+    }
+});
+addEventListener('hashchange',()=>{if(location.hash!=='#'+scenes[active][1])follow()});
+follow();
+</script>
+</html>

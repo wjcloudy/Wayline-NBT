@@ -151,11 +151,11 @@ public class Main extends Activity {
             Brands brands=new Brands(getAssets().open("networks.json"));
             brands.loadServices(getAssets().open("services.json"));
             SharedPreferences cache=getSharedPreferences("tesla-access",MODE_PRIVATE);
-            TeslaAccess access=TeslaAccess.cached(cache.getStringSet("allowed",null),cache.getLong("checked",0),System.currentTimeMillis());
+            TeslaAccess access=TeslaAccess.cached(cache);
             OperatorDirectory operators=new OperatorDirectory(getSharedPreferences("operators",MODE_PRIVATE));
             for(String file:new String[]{"ccs","fr","tesla"}){
                 if(isDestroyed())return;
-                ChargerDirectory.read(operators.merge(file,getAssets().open(file+".jsonl")),brands,file.equals("tesla")?access:null,rows->emit("mapSites",rows));
+                ChargerDirectory.read(file.equals("tesla")?access.rows():operators.merge(file,getAssets().open(file+".jsonl")),brands,file.equals("tesla")?access:null,rows->emit("mapSites",rows));
             }
             emit("mapReady",access.checked);
         }catch(Exception e){emit("mapFailed","");}

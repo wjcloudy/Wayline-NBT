@@ -1,17 +1,17 @@
 # Wayline on Google’s Desktop Head Unit
 
-Use [Drive.md](Drive.md) for the current 0.84 phone and 0.5.11 car build. The bench replay below is a separate developer tool. The earlier captures and filenames refer to past USB tests. No SIM application is included in the parked kit. The current native fixture waits for automatic local readings before separately enabling sharing with the simulated receiver.
+Use [Drive.md](Drive.md) for the current 0.85 phone and 0.5.12 car build. The bench replay below is a separate developer tool. The earlier captures and filenames refer to past USB tests. No SIM application is included in the parked kit. The current native fixture waits for automatic local readings before separately enabling sharing with the simulated receiver.
 
 This is the USB replay for the BMW i3 layout. The Pixel runs a separate Android Auto navigation app. It uses Wayline’s map, vehicle marker and charge planner. Android Auto supplies the turn card, ETA, controls, menus and multi-app layout. The phone overlay used with Google Maps stays on the phone. Native NBT remains a separate app.
 
-[Browse the earlier 0.77 host captures](../previews/dhu/index.html) or open `release/dhu/Wayline-i3-screens.html` offline. The gallery supports the left and right arrow keys. Each split-screen image is a crop of the Wayline pane. The final gallery page is from the Linux native build.
+The [illustrated guide](../README.md#illustrated-user-guide) uses simulated readings. Capture the Desktop Head Unit locally to check the host layout. Keep real phone screens, notification text and account details out of the repository.
 
 ## Run on this PC
 
 1. Plug the test phone into USB. Leave USB debugging authorised for this PC and enable Android Auto’s developer head unit server. Google's [Desktop Head Unit instructions](https://developer.android.com/training/cars/testing/dhu) cover the initial setup. No car or OBD adapter is involved.
 2. Double-click **Start Wayline SIM.cmd** from the checkout. It starts the native WSL replay, a local USB bridge and the Desktop Head Unit. It opens the installed **Wayline SIM** app. If missing, it installs the separate SIM debug APK. To deliberately update that APK from this checkout run `./tools/dhu/replay.ps1 -Install` in PowerShell.
 3. In the Desktop Head Unit, select **Wayline SIM**. If Android Auto shows two apps, select Wayline’s blue W in the dock to expand it. The dock and notifications are controlled by the phone. Check the highlight before pressing, as an incoming notification can take focus.
-4. When finished, double-click **Stop Wayline SIM.cmd**. This asks the local workers to stop and ends only the test app on the USB phone. Stop the Android Auto head unit server on the handset when done. The local workers also expire independently after just under two hours. Restart the launcher to renew the session.
+4. When finished, double-click **Stop Wayline SIM.cmd**. This asks the local workers to stop and ends only the test app on the USB phone. Stop the Android Auto head unit server on the handset when done. The PC test workers stop after just under two hours. Restart the SIM launcher for a longer replay. This development timeout does not apply to paired car readings.
 
 If the head unit waits for the phone, check that `adb devices -l` lists a single authorised USB device and restart the head unit server from Android Auto developer settings. Relaunch the Windows shortcut. If Wayline alone reports no battery link, choose **25%** on the test controller and inspect `python tools/dhu/bridge.py status` and the latest WSL logs in `build/dhu/live`. The PC and phone clocks must be within 15 seconds.
 

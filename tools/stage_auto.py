@@ -61,7 +61,7 @@ def stage():
             raise ValueError(target)
         staged.replace(target)
         print(digest(target), target)
-    files = [DHU / name for name in (ROTARY, REPLAY, "Wayline-i3-screens.html", "README.txt")]
+    files = [DHU / name for name in (ROTARY, REPLAY, "README.txt")]
     (DHU / "SHA256SUMS.txt").write_text("".join(digest(p)+"  "+p.name+"\n" for p in files), encoding="utf-8")
 
 

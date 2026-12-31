@@ -36,3 +36,21 @@ release/AUTO-SHA256.txt
 /tools/ci/node_modules/
 /output/pdf/Wayline-Start.pdf
 /tmp/pdfs/
+
+# Local-only material. Never publish host screenshots or generated phone logs.
+/previews/dhu/
+/release/dhu/*.html
+/release/dhu/SHA256SUMS.txt
+/release/Wayline-Auto-Live-SHA256.txt
+/concepts/
+/design-picker/
+/hybrid/
+*.log
+*.pcap
+*.pcapng
+*.kml
+*.gpx
+*.har
+local.properties
+*.wltrace
+*.adb

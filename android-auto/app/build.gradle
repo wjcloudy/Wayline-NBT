@@ -6,8 +6,8 @@ android {
         applicationId 'dev.wayline.autopreview'
         minSdk 26
         targetSdk 35
-        versionCode 84
-        versionName '0.84-auto'
+        versionCode 85
+        versionName '0.85-auto'
     }
     androidResources { noCompress += ['wlv', 'wlc', 'wlx'] }
     testOptions {

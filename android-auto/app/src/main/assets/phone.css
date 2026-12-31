@@ -308,3 +308,11 @@ html.night {
 .night #sheet :is(.match,.destinationCard,.reviewHero) {box-shadow:var(--shine)}
 .night #atlasSearch {background:#020d1cc7;box-shadow:0 1px #3a7096}
 .night #atlasInfo:not(:empty) {background:linear-gradient(173deg,#0e365a,#041325 80%);box-shadow:0 -2px 16px #0003,inset 0 1px #66c9ff6b}
+
+/* Network initials always use Wayline's own type and finish. */
+.night .networkTile.initials,.night .networkTag{
+ background:linear-gradient(154deg,#234868cf,#0a2038d9 61%,#123652);
+ color:#d3f6ff;border:1px solid #6fcfff72;box-shadow:inset 0 1px 0 #b9e8ff30,0 2px 8px #0003;
+ font-family:Wayline,sans-serif;font-weight:600;letter-spacing:.01em
+}
+.night .legSite .networkTile.initials{font-size:11px}

@@ -516,12 +516,13 @@ function draw(stamp){
  });
  marks.forEach(([x,y],i)=>{
    if(!inView(x,y)||Math.hypot(x-ex,y-ey)<25 || Math.hypot(x-hx,y-hy)<34 || placed.some(([a,b])=>Math.hypot(x-a,y-b)<30))return;
-   const site=visibleStops()[i],logo=siteMapImage(site);
+   const site=visibleStops()[i],letters=networkTag(site);
    placed.push([x,y]);shadow();circle(x,y,16,'white');clean();
    circle(x,y,14.5,reachable(site)?'#008966':'#a36213');
-   if(logo){
-     circle(x,y,12.5,'white');c.save();c.clip();
-     c.drawImage(logo,x-10,y-10,20,20);c.restore();
+   if(letters){
+     circle(x,y,12.5,'#091c32');c.save();c.fillStyle='#d9f4ff';
+     c.font='bold 11px sans-serif';c.textAlign='center';c.textBaseline='middle';
+     c.fillText(letters,x,y+.5,21);c.restore();
    }else{
      c.save();c.translate(x,y);c.fillStyle='white';
      c.fill(new Path2D('M1 -8 L-6 1 H-1 L-2 8 L6 -2 H1 L3 -8Z'));c.restore();

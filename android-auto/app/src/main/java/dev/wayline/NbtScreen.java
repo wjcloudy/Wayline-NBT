@@ -118,7 +118,7 @@ public final class NbtScreen extends PhonePage {
             return;
         }
         explain("Keep the widget updated?",
-            "While parked, start the read-only link to keep iDrive readings available when Maps takes over. Android requires precise location to identify your paired Wi-Fi. This link never requests GPS. Stop here or from the notification. The link ends when sharing stops or the car stays disconnected.",
+            "While parked, start the read-only link to keep iDrive readings available when Maps takes over. Android requires precise location to identify your paired Wi-Fi. This link never requests GPS. There’s no session timer. Stop here or from the notification. The link ends if sharing stops or the car stays disconnected.",
             "Keep connected",()->{NbtDashboard.start(this);refresh();});
     }
     private void musicLink(){
@@ -264,7 +264,7 @@ public final class NbtScreen extends PhonePage {
         relay=action(box,"Read from iDrive",true,()->{
             if(HeadUnitFeed.enabled(this)){HeadUnitFeed.configure(this,false,false);refresh();return;}
             explain("Show car data on this phone?",
-                "Use your own car Wi-Fi. The connection is unencrypted. This phone reads charge, power, temperatures, range and tyres while Wayline or Android Auto is open, or during a trip. It does not request your location from the car. Turn this off here or stop sharing on iDrive.",
+                "Use your own car Wi-Fi. The connection is unencrypted. Read charge, power, temperatures, range and tyres while Wayline or Android Auto is open, or during a trip. There’s no time limit. The car’s location stays private. Turn this off here or stop sharing on iDrive.",
                 "Read from iDrive",()->{HeadUnitFeed.configure(this,true,false);refresh();});
         });
         cds=action(box,"Check dashboard percentage",false,()->{

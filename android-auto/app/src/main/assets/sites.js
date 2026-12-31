@@ -1,7 +1,6 @@
 // The directory counts CCS connectors. Occupancy is a separate, expiring measure.
 const LARGE_SITE=8;
 let siteOrder='distance',favouritesOnly=false;
-const marks=new Map();
 function chargerPlace(s){
  const brand=s.teslaSite||/^tesla$/i.test(s.brand)?'Tesla Supercharger':s.brand;
  const parts=[brand,s.name,s.service].map(x=>(x||'').trim()).filter(Boolean);
@@ -43,11 +42,16 @@ document.addEventListener('click',e=>{
  if(phone?.viewCharger)phone.viewCharger(name,Number(lat),Number(lon));
  else phone?.viewSite?.(Number(lat),Number(lon));
 });
-const markURL=s=>/^[a-z]+\.(png|jpeg|webp|svg|ico)$/.test(s.logo||'')?'marks/'+s.logo:'';
+// Labels are plain text. Historic filenames and provider input never become URLs.
+function networkTag(s){
+ const code=String(s.logo||'');
+ if(/^[A-Z]{2}$/.test(code))return code;
+ const words=String(s.brand||'').toUpperCase().match(/[A-Z0-9]+/g)||[];
+ return words.length>1?words[0][0]+words[1][0]:(words[0]||'').slice(0,2);
+}
 function networkTile(s,number){
- const url=markURL(s);
- const initials=(s.brand||'').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase();
- return `<span class="networkTile${url?'':' initials'}">${url?`<img src="${url}" alt="">`:initials?escapeText(initials):icon('plug',21)}${number?`<span class="sequence">${number}</span>`:''}</span>`;
+ const letters=networkTag(s);
+ return `<span class="networkTile initials">${letters||icon('plug',21)}${number?`<span class="sequence">${number}</span>`:''}</span>`;
 }
 function siteTitle(s,showStar=true){
  const big=s.count>=LARGE_SITE;
@@ -125,14 +129,4 @@ function refreshSites(){
  $('teslaStatus').hidden=!(isTrip&&state.teslaChecked===0);
  $('fallbackSummary').innerHTML=favouritesOnly?'':backupPanel();
  for(const b of document.querySelectorAll('[data-order]'))b.setAttribute('aria-pressed',String(siteOrder===b.dataset.order));
-}
-function siteMapImage(s){
- const url=markURL(s);
- if(!url)return null;
- if(!marks.has(url)){
-   const img=new Image();
-   img.onload=refreshMap;img.src=url;marks.set(url,img);
- }
- const img=marks.get(url);
- return img.complete&&img.naturalWidth?img:null;
 }

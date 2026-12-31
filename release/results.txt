@@ -1,14 +1,15 @@
 Wayline for BMW i3   /   31 December 2026
-NBT 0.5.11, sequence 22, bridge 1.26   /   Android 0.84, versionCode 84
+NBT 0.5.12, sequence 23, bridge 1.26   /   Android 0.85, versionCode 85
 
+Beta software for NBT Manager. Use at your own risk.
 Parked developer test. The checks below used local simulators, the Android
 test framework and a loopback NBT Manager. No real phone installation,
 vehicle test, live traffic key, Play submission or BMW firmware was used.
 
 Current artefacts and SHA-256
-4c28f790843096366b27eba9559446d83d151561ecc0e555a1bedc6bf19531da  wayline-0.5.11.nbt  57277344 bytes
-fab2b59e697dad77ee5783d523a9fad0bf8a482bbec326a00ff1ab95e7b52fad  Wayline-Auto-0.84.apk  69043477 bytes
-5dc985f4b0febde0b96805292b5939540d65be0f4c4f573e26ad814d512178a9  build/wayline.so
+8659abc203b73f8548f038a70c2427acce0c8ed6f25b516b0d23565730cb4d7f  wayline-0.5.12.nbt  57303962 bytes
+cbe9b623817b85f172e4da61a395f58dd58d8f3eb87c255814b6ab91d37f6a16  Wayline-Auto-0.85.apk  68661922 bytes
+eef888862d7bd0c90ba6e08ed53d0411db440f4b36bd828b0eb2f1206a9a99ee  build/wayline.so
 3a716bf54f7f16bfcf7095ecf98b533b11b22c3dbee09845c753f55c4abbf318  APK signing certificate
 17795089ba34ea035b972003df94429451ba5f723e21a80b8551afdf1e4dacb0  Wayline-UK-20261227-r1.zip
 a1d73a8da1ea0186ea357f33c97a8be89c813b64030d3bd002bbeccd54cd6011  Wayline-UK-20261227.zip
@@ -19,17 +20,17 @@ Build and guide
   Gradle 8.9, full UK and regional map inputs and local Chromium (Edge).
   The ARM module checksum matched the signed build after recompiling.
 - Passed the throwaway signing and verification check and the 64 MiB
-  installer size check. Published NBT installer 54.62 MiB, compared
-  with 63.28 MiB in 0.5.9. Installed asset archive 85,811,200 bytes.
+  installer size check. Published NBT installer 54.65 MiB, compared
+  with 63.28 MiB in 0.5.9. Installed asset archive 86,200,320 bytes.
 - Manager 0.57.4 accepted the package. Missing controller access and
   Manager 0.43.0 with bridge 1.23 were refused. Read-only access only.
 - The desktop gallery and Android tests exported 30 checked screenshots.
-  Composed a 2560 x 1024 header and verified repeat guide generation.
-  The prepared GitHub workflow skips all jobs on private repositories.
-- 107 Android tests passed. No skipped tests, failures or errors. Lint
+  Composed both 2560-wide panels and verified repeat guide generation.
+  Built the six-page setup PDF and checked the page layout.
+- 112 Android tests passed. No skipped tests, failures or errors. Lint
   reported four NestedWeights layout warnings in the three Android widget
   layouts and no errors. APK signature and zip alignment verified.
-  The APK uses the same local debug certificate as the 0.82 phone build.
+  The APK uses the same local debug certificate as the 0.84 phone build.
 
 Phone and head unit
 - Exercised the phone planner, car link, new-trip navigation preference,
@@ -38,6 +39,13 @@ Phone and head unit
 - Used simulated charge and tyre packets to check live values and chart
   output. Checked route requests, explicit acceptance, expired data and
   revocation in both foreground and service modes.
+- Advanced simulated time to 26 hours on the native and Android readers.
+  Verified that a file transfer can pause polling, hide stale readings and
+  leave the background link able to reconnect after the upload.
+- Rebuilt CCS indexes from Overpass and the national IRVE database. An
+  optional local schema replay matched 155 UK and 268 French Supercharger
+  sites, including 175 IRVE ID groups. This is a test snapshot, not a count
+  of available chargers. Operator snapshots stay out of the public build.
 - Paired the Android protocol with a real Manager test worker on loopback.
   The unpaired request was refused. Verified eight signed uploads including
   the UK map, GB postcodes and 905,141,716-byte road file, as well as the
@@ -59,7 +67,7 @@ Native simulator and ARM runner
 - Simulated normal and faster power updates at 0.5 and 1 Hz. Live achieved
   4 Hz with one request per pair and 3 Hz with separate reads in the
   low-latency fixture. For 10, 40 and 85 ms replies, paired reads reached
-  3.83, 3.32 and 2.71 Hz. Separate reads reached 2.82, 2.37 and 1.82 Hz.
+  3.83, 3.32 and 2.72 Hz. Separate reads reached 2.83, 2.37 and 1.83 Hz.
   These measurements cannot predict timing on a real gateway.
 
 Routing limits

@@ -4,7 +4,6 @@ import android.app.*;
 import android.content.*;
 import android.net.Uri;
 import android.os.*;
-import android.text.InputType;
 import android.view.*;
 import android.widget.*;
 import java.io.*;
@@ -97,8 +96,8 @@ public final class OfflineMaps extends PhonePage {
         combined=button(online,"Update phone and iDrive",false,()->update(false,true));
         note(online,"A phone update also changes the map in Wayline on Android Auto. The car keeps its own copy. Only one area is active on each device.");
         button(online,"Check for newer maps",false,()->{MapUpdater.checkList(app);started();});
-        note(online,"Downloads use GitHub. Private releases need read access. Files from Drive work without a token.");
-        access=button(online,"Set up GitHub access",false,this::credentials);
+        note(online,"Maps download from GitHub. No account or sign-in needed.");
+        access=button(online,"Remove old GitHub token",false,this::forgetAccess);
         disk=card(DRIVE,"iDrive storage");
         space=label(disk,"",15,DIM);usage=meter(disk);
         check=button(disk,"Check iDrive storage",false,()->{MapUpdater.disk(app);started();});
@@ -213,7 +212,7 @@ public final class OfflineMaps extends PhonePage {
         }else text(space,"Connect to the car’s Wi-Fi to check the space available for maps.");
         text(files,getString(R.string.maps_saved,format(stored)));
         visible(saveZip,MapArchive.available(app));visible(clear,stored>0);visible(saveRoads,haveRoads);
-        text(access,MapAccess.configured(app)?"Change or remove GitHub access":"Set up GitHub access");
+        visible(access,MapAccess.configured(app));
     }
     private void update(boolean offline,boolean car){
         MapCatalogue.Edition item=edition();
@@ -266,7 +265,7 @@ public final class OfflineMaps extends PhonePage {
     }
     private void credits(){
         StringBuilder text=new StringBuilder();
-        for(String name:new String[]{"offline/credits.txt","credits/lato-ofl.txt","credits/apache-2.0.txt"}){
+        for(String name:new String[]{"offline/credits.txt","credits/lato-ofl.txt","credits/checker-mit.txt","credits/apache-2.0.txt"}){
             try(BufferedReader in=new BufferedReader(new InputStreamReader(getAssets().open(name),StandardCharsets.UTF_8))){
                 String line;
                 while((line=in.readLine())!=null)text.append(line).append('\n');
@@ -291,27 +290,12 @@ public final class OfflineMaps extends PhonePage {
         confirm("Remove the road network?","Delete uk.wlg ("+format(size)+") from this paired iDrive. You’ll keep map display, chargers and phone routes. Local routing will stop.",
             "Remove",()->MapUpdater.removeRoads(app,size));
     }
-    private void credentials(){
-        EditText value=new EditText(this);
-        value.setHint("Fine-grained token");
-        value.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
-        value.setSaveEnabled(false);
-        value.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        value.setSingleLine();
-        AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle("GitHub access")
-            .setMessage("Use a token for wjcloudy/Wayline-NBT only, with Contents set to Read-only. It stays encrypted on this phone and is sent only to api.github.com.")
-            .setView(value).setNegativeButton("Cancel",null)
-            .setPositiveButton("Save",(d,k)->{
-                String text=value.getText().toString().trim();value.getText().clear();
-                MapUpdater.task("Private access",()->{
-                    try{MapAccess.save(app,text);return "Private access saved on this phone.";}
-                    catch(Exception error){throw new NbtStorage.Limit("Could not store access. Check your token and Android Keystore.");}
-                });started();
-            });
-        if(MapAccess.configured(app))b.setNeutralButton("Remove",(d,i)->{
-            MapUpdater.task("Private access",()->{MapAccess.clear(app);return "Private access removed.";});started();
-        });
-        AlertDialog dialog=b.create();dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);dialog.show();
+    private void forgetAccess(){
+        confirm("Remove old GitHub token?",
+            "Public downloads no longer use it. This removes the saved copy on this phone. Revoke the token on GitHub separately.",
+            "Remove",()->MapUpdater.task("Map downloads",()->{
+                MapAccess.clear(app);return "Old token removed from this phone.";
+            }));
     }
     private void save(boolean network){
         export=network?edition().stem():MapArchive.name(app);
