@@ -8,6 +8,7 @@ import binascii
 from io import BytesIO
 from pathlib import Path
 import struct
+from typing import NamedTuple
 
 from PIL import Image, ImageChops
 
@@ -49,7 +50,31 @@ PHONE = {
     "phone-journey": "Simulated navigation on the phone with an upcoming turn",
     "phone-chargers": "Charger list for the demo route",
     "phone-options": "Phone settings and car link",
-    "navigation-1440": "Wayline navigation surface for Android Auto",
+}
+
+
+class AutoCapture(NamedTuple):
+    source: str
+    size: tuple[int, int]
+    alt: str
+
+
+# Keep the UI test names separate from the stable links in the guide.
+AUTO = {
+    "navigation-1440": AutoCapture("guide-navigation-1440", (1440, 540),
+                                   "Wayline navigation on the M40 with roadworks, speed limit, battery and range"),
+    "navigation-960": AutoCapture("guide-navigation-960", (960, 540),
+                                  "Wayline map in a narrower Android Auto viewport"),
+    "widget-trip": AutoCapture("panel-drive-432", (432, 510),
+                               "Battery widget on a shared trip, 33 miles to go and about 41% on arrival"),
+    "widget-car": AutoCapture("panel-solo-432", (432, 510),
+                              "Battery widget without a route, showing power, pack voltage and cell temperatures"),
+    "widget-charge": AutoCapture("panel-charge-432", (432, 510),
+                                 "Charging widget at 41.1 kW with about 13 minutes to 80%"),
+    "widget-trip-wide": AutoCapture("panel-drive-396", (396, 192),
+                                    "Compact battery widget with arrival charge and miles to reserve"),
+    "widget-charge-wide": AutoCapture("panel-charge-396", (396, 192),
+                                      "Compact charging widget with time to target, cell temperature and voltage spread"),
 }
 
 
@@ -74,7 +99,9 @@ def validate(name, data):
     w, h = size
     if name in ART:
         valid = size == (2560, 1248 if name == "features" else 1024)
-    elif name in NATIVE or name == "navigation-1440":
+    elif name in AUTO:
+        valid = size == AUTO[name].size
+    elif name in NATIVE:
         valid = size == (960 if name == "split" else 1440, 540)
     else:
         valid = (w == 412 and h == 920) or (w == 1236 and 1100 <= h <= 7200)
@@ -83,7 +110,7 @@ def validate(name, data):
 
 
 def image(name, width):
-    alt = (NATIVE | PHONE | ART)[name]
+    alt = AUTO[name].alt if name in AUTO else (NATIVE | PHONE | ART)[name]
     path = f"docs/screens/{name}.png"
     return f'<a href="{path}"><img alt="{alt}" src="{path}" width="{width}"></a>'
 
@@ -137,12 +164,13 @@ def stable_capture(name, target, data):
 
 def build(native, phone):
     files = {}
-    for directory, names in ((native, NATIVE), (phone, PHONE), (native.parent, ART)):
+    for directory, names in ((native, NATIVE), (phone, PHONE), (phone, AUTO), (native.parent, ART)):
         for name in names:
-            source = directory / (name + ".png")
+            source_name = AUTO[name].source if name in AUTO else name
+            source = directory / (source_name + ".png")
             if source.is_symlink() or not source.is_file():
                 raise ValueError(f"Missing test capture {source}")
-            target = SCREENS / source.name
+            target = SCREENS / (name + ".png")
             files[target] = stable_capture(name, target, source.read_bytes())
     doc = ROOT / "README.md"
     current = doc.read_text(encoding="utf-8")
@@ -165,8 +193,13 @@ def build(native, phone):
         pair("instruments", "journey", "7. Use Drive or Journey", "Jog right in Drive to swap between instruments and map. Turn on the map to zoom. The Drive map shows 60 seconds of power history. Jog Down to change instrument layout. Press MAP or NAV repeatedly to step through navigation pages. Journey adds a lane view where route data supports it."),
         pair("battery", "charging", "8. Monitor a charge", "Battery tracks recent power. Charging plots charge speed over time with battery temperatures and cell voltage spread. The charge target only affects estimates."),
         pair("efficiency", "split", "9. Review efficiency and split screen", "On Efficiency, press to change chart. The mint marker follows the car. Choose Training to see which cells you have driven in. [Read how speed, temperature and hills affect the estimate](docs/Efficiency.md). In Settings, Screen layout can reserve the right third for a BMW widget."),
-        "### Android Auto\n\nProjection uses the same APK. Open Wayline Auto from a compatible Android Auto launcher. The host controls the available area. The image shows the app surface with simulated data. See [Android Auto setup](docs/AndroidAuto.md).",
+        "### Android Auto\n\nOpen **Wayline Auto** in the Android Auto launcher for navigation. This simulated M40 drive shows Wayline’s map with traffic, speed limit and range. Android Auto adds the turn card, arrival time and controls. [Android Auto setup](docs/AndroidAuto.md)",
         image("navigation-1440", 800),
+        "#### Battery widget\n\nThe same phone app includes **Wayline i3 battery**. On a shared trip the widget estimates charge on arrival. Without a route it shows pack voltage and cell temperatures. When charging it plots the charge curve and estimates time to target.",
+        " ".join(image(n, 262) for n in ("widget-trip", "widget-car", "widget-charge")),
+        "For background updates, choose **Car link → Car readings → Keep widget live** on the paired phone. Android Auto decides whether the widget can sit beside Google Maps. For an arrival estimate, [send the stop from Wayline](docs/Hybrid.md#hand-over-a-stop-from-wayline).",
+        "**Compact layouts** show the trip or charging figures when there’s less room. [Compare the map and widget side by side](docs/AndroidAuto.md#map-and-battery-widget).",
+        " ".join(image(n, 396) for n in ("widget-trip-wide", "widget-charge-wide")),
         "*Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). [Full credits](NOTICE.md) · [All settings](docs/Settings.md) · [Troubleshooting](docs/ParkedTest.md).*",
     ]
     result = replace(replace(current, "hero", hero), "guide", "\n\n".join(gallery))
@@ -187,7 +220,7 @@ def main():
     for path in changed:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(files[path])
-    print(f"PASS {len(NATIVE)+len(PHONE)} screenshots and both banners checked, {len(changed)} files updated")
+    print(f"PASS {len(NATIVE)+len(PHONE)+len(AUTO)} screenshots and both banners checked, {len(changed)} files updated")
 
 
 if __name__ == "__main__":

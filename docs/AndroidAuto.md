@@ -15,6 +15,18 @@ For desktop work, follow [the DHU guide](DesktopHeadUnit.md). The [Android test 
 
 When a live feed is connected the root can open directly on **Live i3**. You can also choose it in the app. The larger page keeps the car artwork, battery, BMW range, power and route information. **Battery details**, **Find charger** and **Navigate** are rotary targets. The host controls styling, the size of the image and dashboard eligibility. There is no custom overlay over another navigator.
 
+## Map and battery widget
+
+These two Android test captures show the map and a tall **Wayline i3 battery** widget side by side. The M40 drive and readings are simulated. Android Auto supplies the turn card and controls, and decides which widgets fit. We haven’t verified this arrangement on the i3.
+
+<a href="screens/navigation-960.png"><img alt="Wayline map approaching roadworks on the M40" src="screens/navigation-960.png" width="540"></a> <a href="screens/widget-trip.png"><img alt="Battery widget showing 33 miles to go and an estimated 41% on arrival" src="screens/widget-trip.png" width="257"></a>
+
+*Map © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). [Full-width navigation](screens/navigation-1440.png) · [More widget layouts](../README.md#battery-widget)*
+
+For readings while another app is open, first check that **Read from iDrive** shows live data. Select **Car link → Car readings → Keep widget live** on the paired phone. You can stop updates from the phone notification. Adding the widget alone leaves the reader off.
+
+For an arrival estimate alongside Google Maps, [send the stop from Wayline](Hybrid.md#hand-over-a-stop-from-wayline). The widget uses Wayline’s estimate for that stop. Google Maps can take a different route.
+
 ## Find a charger
 
 - **Without a route**, choose **Find a charger**. Wayline lists up to 50 eligible sites within 100 miles, ordered by straight-line distance from a recent phone fix. Selecting a site proposes a new destination. Confirm before replacing a trip. Direct distance is not a driving distance or proof of reachability.

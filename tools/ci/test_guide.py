@@ -44,6 +44,18 @@ class Guide(unittest.TestCase):
             with self.assertRaises(ValueError):
                 guide.stable_capture("phone", target, data[:-1])
 
+    def test_auto_captures_match_their_display_sizes(self):
+        for name, capture in guide.AUTO.items():
+            with self.subTest(name=name):
+                data = (guide.SCREENS / (name + ".png")).read_bytes()
+                guide.validate(name, data)
+                self.assertIn(capture.alt, guide.image(name, 396))
+        trip = (guide.SCREENS / "widget-trip.png").read_bytes()
+        with self.assertRaisesRegex(ValueError, "unexpected capture size"):
+            guide.validate("widget-trip-wide", trip)
+        with self.assertRaisesRegex(ValueError, "unexpected capture size"):
+            guide.validate("navigation-960", trip)
+
 
 if __name__ == "__main__":
     unittest.main()

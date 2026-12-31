@@ -525,6 +525,39 @@ public class MapTest {
         edge.remove("conditional_speed_limits");edge.remove("speed_limit");edge.put("speed",70);
         assertNull(new SpeedLimits(response,r.at[k+1]).at(r,progress,here,4,bearing));
     }
+    @Test public void navigationGuideWithoutHostChrome()throws Exception{
+        // Android Auto draws the manoeuvre card. Its inset would leave a hole in
+        // a standalone capture, so give Wayline the whole visible map here.
+        Road route=oxford();
+        double at=route.at[487]; // M40 bend at Loudwater
+        JSONObject state=motorway(at).put("kind","continue").put("roundExit",0)
+                .put("turn","Continue").put("progress",at).put("miles",route.miles-at);
+        state.remove("metres");
+        state.remove("sign");
+        Context app=RuntimeEnvironment.getApplication();
+        try(AutoTiles tiles=new AutoTiles(new AutoPack.Reader(app,"uk.wlv"))){
+            AutoRenderer painter=new AutoRenderer();
+            for(int width:new int[]{1440,960}){
+                Rect area=new Rect(10,10,width-10,530);
+                Bitmap b=Bitmap.createBitmap(width,540,Bitmap.Config.ARGB_8888);
+                painter.draw(new Canvas(b),new AutoRenderer.Frame(route,AutoRenderer.point(route,at),
+                        at,state,area,1.5f,0,0,true),tiles);
+                assertTrue(painter.tiles>0);
+                assertTrue("Missing arrow at the centre of the unobstructed map",
+                        Color.blue(b.getPixel(width/2,370))>215);
+                png(b,"guide-navigation-"+width);
+                b.recycle();
+            }
+        }
+    }
+    private static JSONObject motorway(double at)throws Exception{
+        return CarSessionTest.road().put("speed",68).put("gpsTime",android.os.SystemClock.elapsedRealtime())
+                .put("road","M40").put("limitUnit","mph").put("speedLimit",50).put("bmwRangeKm",156)
+                .put("capacity",34.11).put("efficiency",3.7).put("sign","Oxford · Birmingham")
+                .put("traffic",new JSONObject().put("age",1).put("delay",5).put("items",
+                        new JSONArray().put(new JSONObject().put("start",at+.14).put("end",at+.33)
+                        .put("matched",true).put("distance",.14).put("text","Roadworks"))));
+    }
     @Test public void projectedNavigationSurfaces()throws Exception{
         Context app=RuntimeEnvironment.getApplication();
         Road route=oxford();
@@ -532,13 +565,7 @@ public class MapTest {
             AutoRenderer painter=new AutoRenderer();
             for(int width:new int[]{1440,960,680}){
                 double at=route.at[482];
-                long stamp=android.os.SystemClock.elapsedRealtime();
-                JSONObject s=CarSessionTest.road().put("speed",68).put("gpsTime",stamp)
-                    .put("road","M40").put("limitUnit","mph").put("speedLimit",50).put("bmwRangeKm",156)
-                    .put("capacity",34.11).put("efficiency",3.7).put("sign","Oxford · Birmingham")
-                    .put("traffic",new JSONObject().put("age",1).put("delay",5).put("items",
-                            new JSONArray().put(new JSONObject().put("start",at+.14).put("end",at+.33)
-                            .put("matched",true).put("distance",.14).put("text","Roadworks"))));
+                JSONObject s=motorway(at);
                 Bitmap b=Bitmap.createBitmap(width,540,Bitmap.Config.ARGB_8888);
                 Rect area=new Rect(width==1440?390:width==960?265:10,8,width-8,532);
                 AutoRenderer.Frame f=new AutoRenderer.Frame(route,AutoRenderer.point(route,at),at,s,area,1.3f,0,0,true);

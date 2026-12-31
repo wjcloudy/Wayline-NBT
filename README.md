@@ -119,9 +119,21 @@ On Efficiency, press to change chart. The mint marker follows the car. Choose Tr
 
 ### Android Auto
 
-Projection uses the same APK. Open Wayline Auto from a compatible Android Auto launcher. The host controls the available area. The image shows the app surface with simulated data. See [Android Auto setup](docs/AndroidAuto.md).
+Open **Wayline Auto** in the Android Auto launcher for navigation. This simulated M40 drive shows Wayline’s map with traffic, speed limit and range. Android Auto adds the turn card, arrival time and controls. [Android Auto setup](docs/AndroidAuto.md)
 
-<a href="docs/screens/navigation-1440.png"><img alt="Wayline navigation surface for Android Auto" src="docs/screens/navigation-1440.png" width="800"></a>
+<a href="docs/screens/navigation-1440.png"><img alt="Wayline navigation on the M40 with roadworks, speed limit, battery and range" src="docs/screens/navigation-1440.png" width="800"></a>
+
+#### Battery widget
+
+The same phone app includes **Wayline i3 battery**. On a shared trip the widget estimates charge on arrival. Without a route it shows pack voltage and cell temperatures. When charging it plots the charge curve and estimates time to target.
+
+<a href="docs/screens/widget-trip.png"><img alt="Battery widget on a shared trip, 33 miles to go and about 41% on arrival" src="docs/screens/widget-trip.png" width="262"></a> <a href="docs/screens/widget-car.png"><img alt="Battery widget without a route, showing power, pack voltage and cell temperatures" src="docs/screens/widget-car.png" width="262"></a> <a href="docs/screens/widget-charge.png"><img alt="Charging widget at 41.1 kW with about 13 minutes to 80%" src="docs/screens/widget-charge.png" width="262"></a>
+
+For background updates, choose **Car link → Car readings → Keep widget live** on the paired phone. Android Auto decides whether the widget can sit beside Google Maps. For an arrival estimate, [send the stop from Wayline](docs/Hybrid.md#hand-over-a-stop-from-wayline).
+
+**Compact layouts** show the trip or charging figures when there’s less room. [Compare the map and widget side by side](docs/AndroidAuto.md#map-and-battery-widget).
+
+<a href="docs/screens/widget-trip-wide.png"><img alt="Compact battery widget with arrival charge and miles to reserve" src="docs/screens/widget-trip-wide.png" width="396"></a> <a href="docs/screens/widget-charge-wide.png"><img alt="Compact charging widget with time to target, cell temperature and voltage spread" src="docs/screens/widget-charge-wide.png" width="396"></a>
 
 *Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). [Full credits](NOTICE.md) · [All settings](docs/Settings.md) · [Troubleshooting](docs/ParkedTest.md).*
 
