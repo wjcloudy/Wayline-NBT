@@ -52,10 +52,12 @@ ReadingPlan ReadingPlan::visible(const State& t){
     case Places:r.feeds|=Location|Destination;break;
     case Options:
         if(t.menu==VerifyCDS)r.panels|=Cells|Voltages|Wheels;
+        if(t.menu==PowerRate&&r.rate==2)r.panels|=SpeedDial;
         break;
     case Drive:{
         if(t.tripView)break;
         if(!t.fullDrive()){r.panels|=Cluster|Cells|Wheels|Voltages;break;}
+        if(r.rate==2)r.panels|=SpeedDial;
         const int v=t.driveView();
         if(t.driveMap()){
             r.feeds|=Location;

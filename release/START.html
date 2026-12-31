@@ -15,13 +15,13 @@ footer{border-top:1px solid #2a5475;margin-top:28px;padding-top:20px}strong{colo
 nav{display:flex;gap:10px 24px;flex-wrap:wrap}small{font-size:.85rem;color:#a9c5dc}
 </style></head>
 <body>
-<header>BMW i3 &nbsp; / &nbsp; NBT EVO<span>0.5.8 &nbsp; · &nbsp; Bridge 1.26</span></header>
+<header>BMW i3 &nbsp; / &nbsp; NBT EVO<span>0.5.9 &nbsp; · &nbsp; Bridge 1.26</span></header>
 <h1>Set up local car readings</h1>
 <p>Parked test build. Keep the vehicle awake, stop other diagnostic readers and read <a href="INSTALL.txt">installation and key checks</a> first. Use the vehicle instruments for driving.</p>
 <main>
 <section><h2>01 &nbsp; Install in Manager</h2><ol>
 <li>Open <b>Media/Radio → App Manager</b> in the car. Check bridge 1.26 support.</li>
-<li>On the paired Manager phone choose <b>More → Downloads → Add file</b>. Install <b>wayline-0.5.8.nbt</b> (sequence 19) over the matching earlier package.</li>
+<li>On the paired Manager phone choose <b>More → Downloads → Add file</b>. Install <b>wayline-0.5.9.nbt</b> (sequence 20) over the matching earlier package.</li>
 <li>Check the developer fingerprint <b>aac9 9184 8083 eb97</b>. The only key needed is the supplied public key. Stop on a mismatch.</li>
 <li>Allow <b>Car data</b>, <b>Diagnostics</b>, <b>Service</b> and <b>Files</b>. Companion is optional for phone features. Live settings supports Manager preferences.</li>
 </ol></section>
@@ -37,7 +37,8 @@ nav{display:flex;gap:10px 24px;flex-wrap:wrap}small{font-size:.85rem;color:#a9c5
 <p>Jog <b>Up</b> for tabs, turn to choose and press to open. Turn past Car or press <b>MENU</b> for All pages. <b>Left</b> and <b>BACK</b> each return a level. Hold <b>OPTION</b> for the Control guide. MENU in All pages minimises to Manager.</p>
 <h2>Drive instruments and sound</h2>
 <p>On <b>Drive</b>, jog <b>Down</b>, turn to preview the layouts and press to save. <b>Right</b> switches to the shared map. Left or BACK cancels the preview. Start with Orbit for tyre and motor data or Vector for power and G-force. Peaks cover the last 60 seconds.</p>
-<p>Choose <b>Drive → OPTION → Power graph → Live</b>. Check the measured Hz, Paired or Separate, and the speed source. Live aims for 4 Hz with a combined reply and 3 Hz with two replies. Actual rates depend on the vehicle. Allow receive-only MOST for the additional speed source. BMW range now comes from Diagnostics. The app still needs Car data.</p>
+<p>In <b>Drive → OPTION → Power graph</b> press, select <b>Live</b> and press to save. Check the two measured update rates. Paired aims for four power readings per second. Separate aims for three. Speed uses the standard BMW signal (CDS), plus instrument-cluster readings when the car is moving and there is time between power requests. At rest, CDS alone is correct. Actual rates depend on the car.</p>
+<p>Allow Diagnostics for battery data, BMW range and extra speed readings. There is no additional MOST permission to enable. The phone music link is optional. BMW radio still plays through iDrive, without station text in this build.</p>
 <p>Try <b>Settings → Spoken turns</b> while parked. Accepted native routes can play English cues with Wayline on screen. Check speaker volume and the return of your usual audio. Leave speech off if the mix is unsuitable.</p>
 <h2>Map and offline directions</h2>
 <p>Keep the <a href="https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.7/Wayline-UK-20261227.zip">UK map ZIP</a> intact. If you already have the December pack, keep it. For offline routing add <a href="https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.7/uk.wlg">uk.wlg (905 MB)</a> separately. Import both through Manager Files from USB or use <b>Send UK files to iDrive</b> on the paired phone. Keep the transfer page open while parked. Look for <b>Offline roads</b> under <b>OPTION → Map files</b>.</p>

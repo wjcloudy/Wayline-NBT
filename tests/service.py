@@ -18,6 +18,7 @@ with tempfile.TemporaryDirectory() as d:
     packets=[]
     scans=[]
     power_times=[]
+    cluster_times=[]
     combined=[]
     reject_pair=False
     outside=8
@@ -60,7 +61,7 @@ with tempfile.TemporaryDirectory() as d:
            0xde8c:struct.pack('>hhhhh20x',2350,2450,2400,2500,2100),
            0xde86:struct.pack('>HHHBBHH',231,42,3710,137,0,0,0),
            0x6335:bytes([0,0,0,94]),
-           0xd10d:struct.pack('>II',48123,48123),
+           0xd10d:struct.pack('>II',48123,48123),0xd107:struct.pack('>H',884 if moving else 0),
            0xd111:struct.pack('>6H',1560,2170,0,65535,16700,96),
            0xdcdd:bytes([int(open_doors),0,0,0,0,int(open_doors),2,1,0,0,0,0]),
            0xddc0:struct.pack('>hhh',1925,2115,2020),0xddbf:struct.pack('>HH',3836,3851)}
@@ -93,11 +94,12 @@ with tempfile.TemporaryDirectory() as d:
                     continue
                 assert op==1 and timeout==800 and len(q)==9 and q[6]==0x22
                 did=int.from_bytes(q[7:9],'big')
-                assert ecu==(0x56 if did==0xdcdd else 0x60 if did in (0xd10d,0xd111)
+                assert ecu==(0x56 if did==0xdcdd else 0x60 if did in (0xd10d,0xd111,0xd107)
                              else 0x1a if did in (0xdea7,0xdea6,0xde8c) else 0x15 if did==0xde86
                              else 0x29 if 0xdc98<=did<=0xdc9b else 0x07)
                 answer=response(did)
                 packets.append(did)
+                if did==0xd107:cluster_times.append(time.monotonic())
                 if did==0xdd69:power_times.append(time.monotonic())
                 if inject and did==inject[0][0]:
                     _,failure=inject.pop(0)
@@ -244,6 +246,24 @@ with tempfile.TemporaryDirectory() as d:
         print('PASS music metadata and release on stop, no EV export')
         for k in ('u','d','Left','Return'):key(k) # Music 13 -> Vehicle 0
         time.sleep(.3)
+        assert not cluster_times
+        if arm:
+            # The ARM module sees diagnostics over the runner. It has no
+            # raw MOST socket. Verify both optional fast paths end to end.
+            for k in ('u','Right','Right','Right','Return'):key(k)
+            for k in ('o','Return','Right','Right','Return','o'):key(k)
+            wait_for(lambda:len(combined)>=8 and len(cluster_times)>=4,12)
+            print('PASS ARM combined pack reads and moving D107 speed through the diagnostic bridge')
+            n=len(cluster_times)
+            key('o')
+            wait_for(lambda:len(cluster_times)>n+2)
+            capture('arm-cluster-speed')
+            for k in ('Return','Left','Left','Return','o'):key(k)
+            for k in ('u','Left','Left','Left','Return'):key(k)
+            time.sleep(1)
+            n=len(cluster_times)
+            time.sleep(1.1)
+            assert n==len(cluster_times)
         if not arm:
             # Enter Battery from Vehicle. Time genuinely distinct current
             # replies, independent of the 20 fps drawing target.
@@ -267,6 +287,7 @@ with tempfile.TemporaryDirectory() as d:
                 assert (.9<=cadence<1.55 if not index else .24<=cadence<.54),cadence
                 capture('power-'+name.lower())
             assert len(combined)>=6
+            assert not cluster_times, 'Battery must not ask for speed assistance'
             reject_pair=True
             count=len(combined)
             wait_for(lambda:len(combined)>count)
@@ -286,6 +307,7 @@ with tempfile.TemporaryDirectory() as d:
                 drive_current=raw
                 before=len(power_times)
                 wait_for(lambda:len(power_times)>before)
+            wait_for(lambda:len(cluster_times)>=3)
             capture('driving-bridge')
             brake=True
             drive_current=8100
@@ -323,6 +345,10 @@ with tempfile.TemporaryDirectory() as d:
             moving=False;charging=False
             time.sleep(2.2)
             assert capture('drive-halt').getpixel((385,67))==(105,214,255)
+            n=len(cluster_times)
+            time.sleep(1)
+            assert len(cluster_times)==n
+            print("PASS Live moving speed requested only on a speed dial and released at rest")
             charging=True
             time.sleep(6)
             assert capture('drive-before-charge').getpixel((385,67))==(105,214,255)
@@ -540,7 +566,7 @@ with tempfile.TemporaryDirectory() as d:
         print("PASS saved Off and damaged preference both prevent background reads")
         assert not problems,problems
         expected={0xd111,0xd10d,0xdcdd,0xddbc,0xdd68,0xdd69,0xddc0,0xddbf,0xdc98,0xdc99,0xdc9a,0xdc9b}
-        expected.update([0xde86,0x6335])
+        expected.update([0xde86,0x6335,0xd107])
         if not arm:expected.update([0xdea7,0xdea6,0xde8c])
         assert set(packets)==expected,(set(packets)-expected,expected-set(packets))
         if arm:print("PASS ARM service and x86 desktop viewer")

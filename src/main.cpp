@@ -206,7 +206,11 @@ int main(int argc,char** argv){
     if(!life.is_check_mode()){
         if(!simulated)trip.manager.read(life.settings());
         trip.start(files,life.data_dir(),simulated,life.has_cap("service"));
+        // The 1.1 module ABI exposes diagnostic and HUD datagrams, not a
+        // raw MOST descriptor. Use CDS and optional KOMBI on this runner.
+#ifndef WAYLINE_HEADUNIT
         trip.radio.attach(!trip.demo&&life.has_cap("most"));
+#endif
 #ifndef WAYLINE_HEADUNIT
         if(lane)input(trip,'l');
 #endif

@@ -156,6 +156,7 @@ const pages = [
 async function controls(b){
     const version=fs.readFileSync('Makefile','utf8').match(/^VER := ([^\s]+)$/m)[1]
     const meter=fs.existsSync(file(nbt,'drive-feed-paired.png'))?'drive-feed-paired':'power-health'
+    if(meter==='drive-feed-paired')fs.copyFileSync(file(nbt,meter+'.png'), file(target,'Power-rate.png'))
     const cards=[
         ['wide-tabs','↑','Top tabs','Jog up from a page. Turn to highlight a tab and press to open it.',
          'Jog down to return without changing pages.'],
@@ -164,7 +165,7 @@ async function controls(b){
         ['drive-wide-picker','↓','Drive layouts','On Drive, jog down and turn to preview the 16 layouts. Press to save or go back to cancel.',
          'Jog right to show or hide the map. Turn on Drive to change the history window.'],
         [meter,'OPTION','Live readings','From Drive open Power graph. Press, turn to Live and press again to save.',
-         'Look for measured Hz, pack read mode and speed source. Gaps indicate interrupted readings.'],
+         'Check both rates. CDS is BMW speed. CDS + cluster adds a second read when moving.'],
         ['wide-choose-3d','TURN','Page actions','Turn on Vehicle to reveal its actions. Press to select. On the map, turn to zoom.',
          'On Efficiency, turn for outside air. Jog down to switch to speed. Press for the next chart.'],
         ['nearby','NAV','Find a charger','Choose Nearby chargers, turn to a site and press Navigate. Distances in the list are straight-line.',

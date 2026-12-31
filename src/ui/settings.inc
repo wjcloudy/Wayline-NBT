@@ -114,7 +114,7 @@ void settings(State& t){
                 hintLine="";
             }
         }else hintLine="Press for the next page.";
-        rowLabel(Mark::Info,498,12,blue,"NBT   /   0.5.8   /   %d of %d",t.guide+1,int(State::HelpPages));
+        rowLabel(Mark::Info,498,12,blue,"NBT   /   0.5.9   /   %d of %d",t.guide+1,int(State::HelpPages));
     }else if(t.modelMenu()){
         halo(1125,270,217,100,0x2369bf,135);
         if(!bodyModel.preview(screen,931,167))centre(1123,267,3,dim,"Preview unavailable");
@@ -174,24 +174,30 @@ void settings(State& t){
             const bool waiting=active&&h.last&&t.now>h.last+5500;
             rowLabel(Mark::Refresh,211,6,white,"%s",rates[t.prefs.rate]);
             text(-1342,210,2,blue,"%s target",t.prefs.rate==2?"3-4 Hz":t.prefs.rate==1?"1 Hz":"0.5 Hz");
-            rowLabel(Mark::Time,258,2,dim,"Last power");
-            if(live)text(-1342,258,3,mint,"%.1f s ago",(t.now-t.sample.powerAt)*.001);
-            else fit(-1342,258,2,active?amber:white,242,t.diagText());
-            rowLabel(Mark::Warning,299,2,dim,"Last issue");
-            text(-1342,299,2,h.issueAt?amber:white,"%s",h.reason());
-            rowLabel(Mark::History,340,2,dim,"Gaps over 5.5 s");
-            text(-1342,340,2,white,"%u",h.gaps+waiting);
-            rowLabel(Mark::Timer,378,2,dim,waiting?"Current gap":"Last gap");
-            if(waiting||h.gap)text(-1342,378,2,waiting?amber:white,"%.1f s",.001*(waiting?t.now-h.last:h.gap));
-            else text(-1342,378,2,dim,"--");
+            const double seconds=t.sessions.period(t.now),speed=t.speedRate.hz(t.now);
+            rowLabel(Mark::Power,254,2,dim,"Power");
+            if(t.fromPhone())text(-1342,254,2,blue,"Phone");
+            else if(live&&seconds>0&&t.now-t.sample.powerAt<6000)
+                text(-1342,254,2,mint,"%.2f Hz   /   %s",1./seconds,h.combined?"Paired":"Separate");
+            else text(-1342,254,2,dim,active?"Waiting for readings":"Inactive");
+            rowLabel(Mark::Speed,295,2,dim,"Speed");
+            const char* source=t.broadcastSpeed()?"MOST":t.speedRate.assisted(t.now)?"CDS + cluster":"CDS";
+            if(std::isfinite(speed))text(-1342,295,2,blue,"%.1f Hz   /   %s",speed,source);
+            else text(-1342,295,2,dim,std::isfinite(t.kph())?"Measuring":"No signal");
+            rowLabel(Mark::Time,336,2,dim,"Last power");
+            if(live)text(-1342,336,3,mint,"%.1f s ago",(t.now-t.sample.powerAt)*.001);
+            else fit(-1342,336,2,active?amber:white,242,t.diagText());
+            rowLabel(Mark::Warning,377,2,dim,"Last issue");
+            fit(-1342,377,2,h.issueAt?amber:white,252,h.reason());
             if(!t.editing)hintLine="Press to change graph speed.";
-            const double seconds=t.sessions.period(t.now);
             if(t.fromPhone())rowLabel(Mark::Phone,498,12,blue,"Applies to native readings only");
-            else if(live&&seconds>0&&t.now-t.sample.powerAt<6000){
-                rowLabel(Mark::Sample,498,1,blue,"%.2f Hz   /   %s   /   %s",1./seconds,
-                    h.combined?"Paired":"Separate",t.broadcastSpeed()?"MOST speed":
-                    std::isfinite(t.kph())?"CDS speed":"No speed");
-            }else rowLabel(Mark::Sample,498,12,dim,active?"Waiting for two power readings":"Car readings inactive");
+            else{
+                rowLabel(Mark::History,498,1,dim,"Gaps over 5.5 s");
+                const unsigned gaps=h.gaps+waiting;
+                if(waiting||h.gap)text(-1342,498,1,waiting?amber:blue,"%u   /   %s %.1f s",
+                                       gaps,waiting?"Now":"Last",.001*(waiting?t.now-h.last:h.gap));
+                else text(-1342,498,1,blue,"%u",gaps);
+            }
             break;
         }
         case Tariff:

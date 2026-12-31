@@ -75,6 +75,7 @@ static_assert(sizeof bands/sizeof *bands==FineGrid::Speeds,"speed labels");
 inline int minute(double seconds){return 9*60+36+int(seconds/60);}
 struct State:Trip {
     Car car;
+    DialRate speedRate;
     Controls remote;
     Player player;
     bool audioChosen=false;
@@ -523,7 +524,17 @@ struct State:Trip {
     }
     double kph()const{return demo?active().speed()*1.609344:car.speed(now);}
     bool broadcastSpeed()const{return !demo&&radio.road.usable(now,kph());}
-    double displayedKph()const{return broadcastSpeed()?radio.road.kph:kph();}
+    bool speedView()const{
+        return !directory&&!controlsVisible&&!carView.open&&
+               (fullDrive()||(page==Options&&menu==PowerRate));
+    }
+    bool clusterSpeed()const{
+        return !demo&&!broadcastSpeed()&&graphRate()==2&&
+            speedView()&&sample.drive.speedAgrees(now,kph(),car.fields[Car::Speed].at);
+    }
+    double displayedKph()const{
+        return broadcastSpeed()?radio.road.kph:clusterSpeed()?sample.drive.speedKph:kph();
+    }
     Moving tripTotals()const{
         if(!demo)return moving;
         Moving m;
@@ -846,7 +857,7 @@ struct State:Trip {
             priorFeeds=plan.feeds;
             if(car.connected&&(changed||now>=nextRead)){
                 car.poll(cds,now,false,false,plan.feeds);
-                nextRead=now+(page==Drive&&!tripView&&!directory&&!controlsVisible?
+                nextRead=now+(speedView()?
                     int(ReadingPlan::SpeedPeriod):page==Journey||plan.rate?175:500);
                 if(!service.attached)followLocalSignal();
             }
@@ -882,7 +893,8 @@ struct State:Trip {
             if(relay.began&&!relay.active(now)){
                 relay.stop();sessions.pause();sessions.peaks.clear();moving.pause();climate.resetStep();
             }
-            monitor.backgroundReads(localLearning.enabled,sessions.firstPositive||charging(),board.share.active(now));
+            monitor.backgroundReads(localLearning.enabled,sessions.firstPositive||charging(),board.share.active(now),
+                                    broadcastSpeed()?0:car.speedWindow(now));
             monitor.foregroundRate(plan.rate,now+1300,plan.panels);
             sample=fromPhone()?relay.sample(now):monitor.snapshot(now,&status,&health);
             if(!fromPhone())board.refresh(phone,now,book.utc,car,sample);
@@ -890,6 +902,11 @@ struct State:Trip {
             moving.step(sample.powerAt,kph(),sample.pack.kw());
             sessions.step(sample,kph(),now);
             }
+            if(speedView()&&std::isfinite(kph())){
+                const bool assisted=clusterSpeed();
+                speedRate.observe(now,broadcastSpeed()?radio.road.at:assisted?
+                    sample.drive.speedAt:car.fields[Car::Speed].at,assisted);
+            }else speedRate.clear();
             for(int i=0;i<DriveInputs::DoorCount;i++)
                 car.inputs.doors[i]=doorsFresh()?sample.doors[i]:NAN;
             remote.update(files,book.utc,now);

@@ -1,13 +1,13 @@
 Wayline for BMW i3   /   31 December 2026
-NBT 0.5.8, sequence 19, bridge 1.26   /   Android 0.82, versionCode 82
+NBT 0.5.9, sequence 20, bridge 1.26   /   Android 0.82, versionCode 82
 
 Parked developer test. No physical car, phone installation, live traffic
 key, real phone pairing, Play submission or matching QNX image was used.
 
 Current artefacts and SHA-256
-4680107d1deac96b6a759bf11c2648da783be3866cc4095dd7c866f6b1b267af  wayline-0.5.8.nbt  66354718 bytes
+86191fba38dd8b0f5974bee400e097ee99d656de37a2ce4eac7189b18b061dad  wayline-0.5.9.nbt  66357912 bytes
 8993c4e734a8a7666384d66407ac5b631077b7addd59a9501bb153e718012921  Wayline-Auto-0.82.apk  67574596 bytes
-5192fb8e2649a782bdf0e952764663dc2f1bb6550ef0f17ab6d56246062ffd40  build/wayline.so
+f8e99157e23af64de8ae2d2b972e3f7f37f4c6b8aa12b14b1b0b67079554cc4b  build/wayline.so
 3a716bf54f7f16bfcf7095ecf98b533b11b22c3dbee09845c753f55c4abbf318  APK signing certificate
 a1d73a8da1ea0186ea357f33c97a8be89c813b64030d3bd002bbeccd54cd6011  Wayline-UK-20261227.zip
 dec49e610219c9d86adc53b4d74702aa079ecf3057e51a03bf67895e4fa21dea  uk.wlg
@@ -25,51 +25,54 @@ Native package and controller
   free 3D, heading, GPU path and CPU fallback. The layout test covers
   16 choices with and without a shared map at 1440 and 960 x 540.
   Press to save, Left or BACK to cancel, jog Up to reach the tabs.
-- PASS. ARMv7 module under qemu-arm, 182 frames, 31 extra map draw
+- PASS. ARMv7 module under qemu-arm, 181 frames, 33 extra map draw
   submissions. The UK road network resolved a BMW destination on ARM.
   ARM service and desktop viewer exchanged readings. This uses test
   storage and graphics stubs. It does not benchmark QNX or the car.
 - PASS. UK speech pack, approach, turn, roundabout, repeat suppression,
   expired route, GPS loss, phone mirror exclusion and stereo resampling.
-  ARM fake audio received 98,304 stereo frames with 150,398 non-silent
+  ARM fake audio received 97,792 stereo frames with 150,398 non-silent
   samples, then closed. Speaker mixing is untested.
 
 Vehicle service
-- PASS. 106 OBDb recorded 2021 i3 frames including 9 unavailable pairs.
-  Seventeen read-only identifiers, triggered parked scans and no writes.
+- PASS. 109 OBDb recorded 2021 i3 frames including 9 unavailable pairs.
+  18 read-only identifiers, 15 on ARM. Manual scans and no writes.
   Consent defaults, damaged preference, first launch and restart,
   foreground without Service, minimisation and Manager background Off.
   Speed loss suspended polling and a fresh moving heartbeat resumed it.
-- PASS. A fresh 50-54 mph, 22-23 C bin gained 0.091 miles and
-  0.0252 kWh while the native window was absent. Old aggregate
+- PASS. A fresh 50-54 mph, 22-23 C bin gained 0.061 miles and
+  0.0168 kWh with the ARM service and no window. Old aggregate
   profiles retained. A separate accelerated 8-hour test recorded
   384 miles, 96 kWh and 481 checkpoints, including duplicate samples
   and a 32-bit timer boundary. Sharing packets tested beyond 4 hours.
 - PASS. Simulated ECUs with immediate replies delivered 0.50 Hz on
   Normal and 1.00 Hz on Faster. Live reached 4.00 Hz combined and
   3.00 Hz following a rejected request. Pulse maintained 3.00 Hz with
-  other readings active. Vehicle returned to 0.50 Hz. Five injected
-  transient failures recovered in 2.00-2.08 s. Suppressed unrelated
-  identifiers, screen changes, 12 V and battery health checked.
+  other readings active. Vehicle returned to about 0.50 Hz. Five
+  injected transient failures recovered within 2.2 seconds in this run.
+  Verified screen changes, 12 V, battery health and omitted reads.
 - PASS. Timed desktop Orbit test. Artificial delays varied around the
   values below. Readings per second measured in 13 s windows.
 
-  Added delay per response      Combined      Separate
-  10 ms                            3.84           2.83
-  40 ms                            3.39           2.39
-  85 ms                            2.72           1.82
+  Delay per reply   Combined (Hz)    Separate (Hz)    Extra speed reads*
+  10 ms                 3.83             2.83             29 / 18
+  40 ms                 3.31             2.37             23 / 13
+  85 ms                 2.72             1.80              0 /  0
 
-  Four wheel readings, motor, pack and temperature timing checked in
-  both runs. No actual gateway latency or car rate was measured.
-- PASS. Passive speed confirmation and expiry, synthetic MOST to CDS
-  fallback, G axes and longitudinal estimate expiry. The simulated
-  recording used 1,461 speed packets and 283 power pairs. Average rate
-  was 3.96 Hz including transitions. Zero and unavailable distinguished.
+  * Combined / separate. Live leaves the speed feed on CDS when there
+    is no time for a cluster read. All four tyres, motor, pack and
+    temperature timing checked. Vehicle latency remains unmeasured.
+- PASS. ARM service and desktop read KOMBI D107 through Diagnostics.
+  Confirmed rejection of bad speed, stop at rest, expiry, CDS priority,
+  measured and estimated acceleration. The simulated recording used
+  202 cluster replies and 284 pack samples at 3.96 Hz across transitions.
+  The measured rates count distinct samples, excluding animation frames.
 - PASS. Dual 60 s peak holds, wrap, gaps, stale input, charging and
   departure. 60,000 cubic positions, 40,800 interrupted gauge positions,
   1,500 forward-only graph frames under jitter. Display interpolation
   is independent of raw numeric values, history, peaks and training.
-- PASS. FM, DAB and radio text inputs used synthetic frames only.
+- PASS. Synthetic FM and DAB parser tests only. The ARM package does
+  not request raw MOST or display BMW station metadata.
 
 Navigation
 - PASS. Synthetic directed roads and one-way rules, corrupt graph
@@ -91,7 +94,7 @@ Navigation
 
 Android 0.82 carry-over
 The unchanged APK retains the prior Android tests below. It has not
-been installed on a phone during the 0.5.8 checks.
+been installed on a phone during the 0.5.9 checks.
 - PASS. Debug APK, Android v2 signature and 4-byte alignment,
   dev.wayline.autopreview, same certificate as private build 0.81.
 - PASS. 94 Android tests in 8 suites, no failures, errors or skips.
@@ -110,8 +113,8 @@ Current transfer test
 
 On-car checks still needed
 Verify Manager service lifetime during sleep and Android Auto handover,
-combined read support, MOST speed, G axes, range, motor signals, audio,
-ECU and GPS cadence, station metadata, fresh tyres, UK data installation,
+combined read support, KOMBI speed, G axes, range, motor signals, audio,
+ECU and GPS cadence, fresh tyres, UK data installation,
 routing time, turn accuracy and graphics on this specific i3. Projection
-requires a trusted install. Host widget placement and radio coverage vary.
+requires a trusted install. Host widget placement varies.
 Do not substitute this test build for official instruments or guidance.

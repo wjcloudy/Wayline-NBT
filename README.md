@@ -1,20 +1,20 @@
 # Wayline for BMW i3 · NBT EVO
 
-**NBT 0.5.8 · Android 0.82 · UK i3 120 Ah · parked developer test**
+**NBT 0.5.9 · Android 0.82 · UK i3 120 Ah · parked developer test**
 
-[Install both from one ZIP](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.8/Wayline-i3-0.5.8-Auto-0.82-Parked.zip) · [Car only](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.8/wayline-0.5.8.nbt) · [Phone APK](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.8/Wayline-Auto-0.82.apk) · [All release files](https://github.com/wjcloudy/Wayline-NBT/releases/tag/v0.5.8)
+[Install both from one ZIP](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.9/Wayline-i3-0.5.9-Auto-0.82-Parked.zip) · [Car only](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.9/wayline-0.5.9.nbt) · [Phone APK](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.9/Wayline-Auto-0.82.apk) · [All release files](https://github.com/wjcloudy/Wayline-NBT/releases/tag/v0.5.9)
 
-[Controls](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.8/iDrive-controls.png) · [48 native screens](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.8/Wayline-NBT.png) · [Widget gauges](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.8/Widget-gauges.png) · [Motion preview](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.8/wayline-motion.mp4)
+[Controls](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.9/iDrive-controls.png) · [48 native screens](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.9/Wayline-NBT.png) · [Widget gauges](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.9/Widget-gauges.png) · [Motion preview](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.9/wayline-motion.mp4)
 
-[Compare all Drive layouts](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.8/Wayline-Drive.html) · [Full width](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.8/Drive-wide.png) · [BMW split screen](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.8/Drive-split.png) · [Simulated instruments in motion](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.8/Simulated-Drive.mp4)
+[Compare all Drive layouts](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.9/Wayline-Drive.html) · [Full width](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.9/Drive-wide.png) · [BMW split screen](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.9/Drive-split.png) · [Simulated instruments in motion](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.9/Simulated-Drive.mp4)
 
 ## Already have Foundry?
 
-Install **wayline-0.5.8.nbt** in NBT Manager. Bridge 1.26 is required. Read [setup, data flow and controls](docs/Drive.md) before the first parked check.
+Install **wayline-0.5.9.nbt** in NBT Manager. Bridge 1.26 is required. Read [setup, data flow and controls](docs/Drive.md) before the first parked check.
 
 Open **Drive**. Jog **Down**, turn through the 16 instrument layouts and press to save. **Right** switches the map on or off. Try Orbit with tyres and motor output or Vector with G-force. The separate power and regeneration peaks cover 60 seconds. **Efficiency** opens at Contours. The bar chart has been retired.
 
-For faster readings choose **Drive → OPTION → Power graph → Live** and check the measured Hz. The app tries a single request for voltage and current and automatically falls back to separate reads. Grant optional receive-only MOST for a second speed source. Diagnostics now provides BMW range. See [sources, refresh targets and limits](docs/Compatibility.md#refresh-and-speed-sources). The higher speeds have been measured with a simulated gateway. Real rates depend on the car.
+For faster readings choose **Drive → OPTION → Power graph → Live**. Check the [measured power and speed rates](https://github.com/wjcloudy/Wayline-NBT/releases/download/v0.5.9/Power-rate.png). **Paired** means the car returned pack voltage and current together. **Separate** means Wayline reads them individually. **CDS + cluster** means the speed dial recently used a read-only instrument-cluster speed as well as BMW’s standard feed. Diagnostics also provides BMW range. See [signal sources and limits](docs/Compatibility.md#refresh-and-speed-sources). The rates shown are from simulation. No extra MOST grant is needed.
 
 **Settings → Spoken turns** adds optional English cues for accepted native routes, including offline routing, while the screen is open. Check audio while parked. The 0.82 APK and UK map files are unchanged.
 

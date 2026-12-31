@@ -68,23 +68,22 @@ def measure(together):
         prefs = b'WLC4' + bytes((12 << 4, 6, 2, 0, 3, 3))
         (root/'cockpit.bin').write_bytes(prefs + struct.pack('<I', zlib.crc32(prefs)))
         bus, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
-        tx, rx = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
         delayed = DelayedReply(bus, together)
-        sim = Simulator(root, delayed, tx)
+        sim = Simulator(root, delayed)
         # The desktop SDK requires diagnostic descriptor 10.
         fd = fcntl.fcntl(child.fileno(), fcntl.F_DUPFD_CLOEXEC, 10)
-        with bus, child, tx, rx, socket.socket(fileno=fd) as diag, run(root, demo=False, diag=diag, most=rx) as d:
+        with bus, child, socket.socket(fileno=fd) as diag, run(root, demo=False, diag=diag) as d:
             assert fd == 10, 'the desktop test requires FD 10 free'
             workers = [threading.Thread(target=f, daemon=True) for f in (sim.reply, sim.data)]
             for worker in workers:
                 worker.start()
             try:
                 d.shot("drive-latency-setup", 15, 3)
-                assert delayed.delivered, (sim.errors, dict(delayed.received), sim.speeds)
+                assert delayed.delivered, (sim.errors, dict(delayed.received), len(sim.cluster))
                 for milliseconds in (10, 40, 85):
                     delayed.delay = milliseconds
                     time.sleep(1.25)
-                    start = len(delayed.delivered)
+                    start, before = len(delayed.delivered), len(sim.cluster)
                     time.sleep(13)
                     assert not sim.errors, sim.errors
                     samples = delayed.delivered[start:]
@@ -92,9 +91,14 @@ def measure(together):
                     periods = sorted(b-a for a, b in zip(samples, samples[1:]))
                     rate = len(periods)/sum(periods)
                     p95 = periods[ceil(.95 * len(periods)) - 1]
-                    print('%-8s %2d ms per reply | %.2f Hz | %d samples | p95 %.0f ms | max %.0f ms'
+                    count = len(sim.cluster) - before
+                    if milliseconds == 10:
+                        assert count >= 5, 'Speed assistance missing in spare slots'
+                    if milliseconds == 85:
+                        assert not count, 'Speed checks must yield when power is slow'
+                    print('%-8s %2d ms per reply | %.2f Hz | %d samples | p95 %.0f ms | max %.0f ms | %d speed reads'
                           % ('Paired' if together else 'Separate', milliseconds, rate, len(samples),
-                             p95*1000, periods[-1]*1000), flush=True)
+                             p95*1000, periods[-1]*1000, count), flush=True)
                     assert rate <= (4.1 if together else 3.1) and periods[-1] < 1.55
                 d.shot(None, 15, .25)
             finally:

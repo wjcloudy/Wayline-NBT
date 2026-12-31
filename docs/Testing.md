@@ -1,6 +1,6 @@
 # Building and testing Wayline
 
-**NBT 0.5.8 · Android 0.82**. Start in the repository root. Use a Linux workspace or WSL for native code. The Java build can also run from Windows with the SDK command-line tools. No BMW firmware is needed for these tests.
+**NBT 0.5.9 · Android 0.82**. Start in the repository root. Use a Linux workspace or WSL for native code. The Java build can also run from Windows with the SDK command-line tools. No BMW firmware is needed for these tests.
 
 ## Run the desktop simulator
 
@@ -37,7 +37,7 @@ For a silent video of the controller tour set FFMPEG to an executable supporting
 
 The native tests include 60-second rolling power peaks, history gaps, independent polling, cache expiry and stable track interpolation. `tests/service.py` exercises a combined SME reply, rejection with separate reads and a minimised learner. `tests/state.cpp` checks cubic bounds, interrupted motion and a forward-only display clock with simulated jitter. `tests/spoken.cpp` covers route eligibility, replay suppression, cue selection, corrupt data, resampling and stereo output. These tests use local files and private sockets, with no live car connection.
 
-Run `make test-cadence` separately for a 95-second timed comparison. It starts the real desktop window twice with Orbit displayed and synthetic inputs. It delays each reply by 10, 40 and 85 ms plus a repeatable pattern of jitter. The second run refuses the first combined request. It checks the sampler's recovery, independent tyre, temperature, motor and power clocks, and suppression of unrelated queries. These timings illustrate latency sensitivity. The delays do not come from a physical vehicle.
+Run `make test-cadence` separately for a 95-second timed comparison. It starts the real desktop window twice with Orbit displayed and synthetic inputs. It delays each reply by 10, 40 and 85 ms plus a repeatable pattern of jitter. The second run refuses the first combined request. It checks the sampler's recovery, independent tyre, temperature, motor and power clocks, and suppression of unrelated queries. At the slowest setting it verifies that optional KOMBI speed has yielded to battery replies. The ARM service test also verifies both combined reads and D107 via the SDK diagnostic bridge without a raw MOST grant. These timings illustrate latency sensitivity. The delays do not come from a physical vehicle.
 
 To rebuild the layout comparison and the simulated instrument clip, set up the SDK, build the app, then use the same screenshots directory for Python and Node. Use Playwright Chromium or set `EDGE=1` for an installed Edge browser.
 
@@ -78,7 +78,7 @@ bash tools/evo.sh
 
 This pins [Manager](https://github.com/NBTFoundry/manager/tree/107cb9595957fd72d36453b900face69227aedc1), checks out the required submodules, downloads the SDK's checksum-pinned 1.6.0 toolchain and builds the verifier and `build/wayline.so`. The [native module toolchain](https://github.com/NBTFoundry/sdk/blob/cc79fbdf0afd2ec16b7bcc3ea38d1556feef0e24/docs/native-apps.md) can build this payload without BMW firmware or a QNX installation.
 
-To verify the distributed builds, copy the original wayline-0.5.8.nbt file into `release/` alongside its public key. No private key is needed to verify them.
+To verify the distributed builds, copy the original wayline-0.5.9.nbt file into `release/` alongside its public key. No private key is needed to verify them.
 
 ```sh
 make verify
@@ -110,7 +110,7 @@ From the project root, verify the locally built live APK using the SDK's apksign
 python3 tools/package.py --parked
 ```
 
-This command uses the signed 0.5.8 file, matching build/wayline.so, build/resources, SDK notices and live Gradle APK. It checks Gradle metadata, rejects a replay APK, verifies Manager's manifest, checks SHA-256 against INSTALL.txt and results.txt, then reads back every ZIP member and link. It does not require a second test APK or an AAB. A new build signed by a different owner must use its own audited fingerprints. The optional private proof generator runs as `node tools/proofs.cjs contact` or `node tools/proofs.cjs auto` after the native captures and Android tests are available in their specified directories. Historical desktop galleries and the old replay package are separate developer resources.
+This command uses the signed 0.5.9 file, matching build/wayline.so, build/resources, SDK notices and live Gradle APK. It checks Gradle metadata, rejects a replay APK, verifies Manager's manifest, checks SHA-256 against INSTALL.txt and results.txt, then reads back every ZIP member and link. It does not require a second test APK or an AAB. A new build signed by a different owner must use its own audited fingerprints. The optional private proof generator runs as `node tools/proofs.cjs contact` or `node tools/proofs.cjs auto` after the native captures and Android tests are available in their specified directories. Historical desktop galleries and the old replay package are separate developer resources.
 
 ### Test the phone reader through Manager
 

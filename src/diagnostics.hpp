@@ -38,6 +38,15 @@ struct Sample {
     struct DriveSensors {
         uint64_t shaftAt=0,motorAt=0,inverterAt=0,chargerAt=0,healthAt=0;
         double rpm=NAN,torque=NAN,request=NAN;
+        uint64_t speedAt=0;
+        double speedKph=NAN;
+        // Speed used for access checks, trip totals and training always
+        // remains the independent CDS speed. D107 can only refine the dial.
+        bool speedAgrees(uint64_t now,double cds,uint64_t cdsAt)const{
+            return speedAt&&speedAt<=now&&now-speedAt<720&&speedKph>0&&
+                cdsAt&&cdsAt<=now&&now-cdsAt<1500&&cds>0&&
+                (cdsAt<=speedAt||cdsAt-speedAt<150)&&fabs(speedKph-cds)<8;
+        }
         double motor[2]={NAN,NAN},phases[3]={NAN,NAN,NAN},converter=NAN;
         double supply=NAN,ac[3]={NAN,NAN,NAN},soh=NAN;
         static double hottest(const double* a,int n){
@@ -54,7 +63,8 @@ struct Sample {
             for(double v:motor)if(!validAt(motorAt,v,-60,225))return false;
             for(double v:phases)if(!validAt(inverterAt,v,-60,225))return false;
             for(double v:ac)if(!validAt(chargerAt,v,0,300))return false;
-            return validAt(shaftAt,rpm,-5000,16000)&&validAt(shaftAt,torque,-450,450)&&
+            return validAt(speedAt,speedKph,0,250)&&
+                   validAt(shaftAt,rpm,-5000,16000)&&validAt(shaftAt,torque,-450,450)&&
                    validAt(shaftAt,request,-450,450)&&validAt(inverterAt,converter,-60,225)&&
                    validAt(chargerAt,supply,5,20)&&validAt(healthAt,soh,1,100);
         }
@@ -63,6 +73,7 @@ struct Sample {
                 if(at&&at<=now&&now-at<limit)return false;
                 at=0;return true;
             };
+            if(stale(speedAt,720))speedKph=NAN;
             if(stale(shaftAt,3500))rpm=torque=request=NAN;
             if(stale(motorAt,25000))motor[0]=motor[1]=NAN;
             if(stale(inverterAt,30000))phases[0]=phases[1]=phases[2]=converter=NAN;
@@ -81,10 +92,11 @@ struct Sample {
 struct BusReadings:ReadingPlan {
     static unsigned did(int i){
         const unsigned codes[Count]={0xddbc,0xdd68,0xdd69,0xddc0,0xddbf,0xdc98,0xdc99,0xdc9a,0xdc9b,0xd111,0xd10d,0xdcdd,
-                                     0xdea7,0xdea6,0xde8c,0xde86,0x6335};
+                                     0xdea7,0xdea6,0xde8c,0xde86,0x6335,0xd107};
         return i>=0&&i<Count?codes[i]:0;
     }
     static uint8_t ecu(int i){
+        if(i==RoadVelocity)return 0x60;
         if(i==Health)return 0x07;
         if(i==Supply)return 0x15;
         if(i>=Shaft)return 0x1a;
@@ -120,7 +132,10 @@ struct BusReadings:ReadingPlan {
         if(!b || n<3 || b[0]!=0x62 || Pack::word(b+1)!=did(i))return false;
         const uint8_t* d=b+3;
         auto& motor=data.drive;
-        if(i==Shaft){
+        if(i==RoadVelocity){
+            if(n!=5||Pack::word(d)>2500)return false;
+            motor.speedKph=Pack::word(d)/10.;
+        }else if(i==Shaft){
             if(n!=10||Pack::word(d)==65535)return false;
             motor.rpm=bounded(.5*Pack::word(d)-5000,-5000,16000);
             if(!std::isfinite(motor.rpm))return false;
@@ -194,6 +209,7 @@ struct BusReadings:ReadingPlan {
     Sample view(uint64_t now)const{
         Sample s;
         s.drive=data.drive;
+        s.drive.speedAt=stamp[RoadVelocity];
         s.drive.shaftAt=stamp[Shaft];s.drive.motorAt=stamp[Motor];s.drive.inverterAt=stamp[Inverter];
         s.drive.chargerAt=stamp[Supply];s.drive.healthAt=stamp[Health];
         s.drive.expire(now);
@@ -271,9 +287,10 @@ public:
     bool init(){available_=bus_.init();return available_;}
     bool available()const{return available_;}
     bool active()const{return enabled_;}
-    void backgroundReads(bool learning,bool charging,bool sharing){
+    void backgroundReads(bool learning,bool charging,bool sharing,uint64_t speedWindow=0){
         pthread_mutex_lock(&lock_);
         background_=ReadingPlan::ongoing(learning,charging,sharing);
+        speedUntil_=speedWindow;
         pthread_mutex_unlock(&lock_);
     }
     void foregroundRate(unsigned rate,uint64_t until,unsigned panels=0){
@@ -308,7 +325,7 @@ private:
     pthread_mutex_t lock_;
     bool available_=false,running_=false,stop_=false,enabled_=false;
     unsigned panels_=0,background_=0;
-    uint64_t rateUntil_=0;
+    uint64_t rateUntil_=0,speedUntil_=0;
     unsigned rate_=0;
     unsigned generation_=0;
     int status_=Bus::kNoChannel,powerStatus_=Bus::kOk;

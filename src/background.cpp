@@ -435,7 +435,6 @@ int serve(Lifecycle& life){
         bool fromPhone=relay.active(now);
         reply.phoneMode=fromPhone?2:phone.available()?1:0;
         bool exporting=board.share.active(now);
-        monitor.backgroundReads(reply.learning.enabled,log.firstPositive||log.charging(now),exporting);
         if(collect&&(reply.automatic||monitor.active()||fromPhone||exporting)&&car.connected&&now>=nextCDS){
             car.poll(cds,now,true,exporting);nextCDS=now+(now<fastUntil?100:450);
             if(std::isfinite(car.speed(now)))lastRoadSignal=now;
@@ -457,6 +456,7 @@ int serve(Lifecycle& life){
             }
         }
         int status=0;
+        monitor.backgroundReads(reply.learning.enabled,log.firstPositive||log.charging(now),exporting,car.speedWindow(now));
         Sample sample=fromPhone?relay.sample(now):monitor.snapshot(now,&status,&reply.powerHealth);
         now=monotonic_ms();
         if(fromPhone&&board.share.began)board.revoke(phone);
@@ -473,6 +473,7 @@ int serve(Lifecycle& life){
             bool changed=shownPower!=sample.powerAt||shownLevel!=sample.levelAt||
                 shownTemp!=sample.tempAt||shownCell!=sample.cellAt||
                 shownAux!=sample.auxAt||shownOdo!=sample.odoAt||shownAccess!=sample.accessAt||
+                reply.sample.drive.speedAt!=sample.drive.speedAt||
                 reply.sample.drive.shaftAt!=sample.drive.shaftAt||reply.sample.drive.motorAt!=sample.drive.motorAt||
                 reply.sample.drive.inverterAt!=sample.drive.inverterAt||reply.sample.drive.chargerAt!=sample.drive.chargerAt||
                 reply.sample.drive.healthAt!=sample.drive.healthAt;

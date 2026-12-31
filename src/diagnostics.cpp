@@ -22,7 +22,7 @@ void Monitor::pause(uint64_t lostSpeedAt){
     if(lostSpeedAt)health_.report(lostSpeedAt,PowerHealth::LostSpeed,0);
     else health_={};
     enabled_=false;++generation_;readings_=BusReadings();
-    codeTicket_=0;parkedUntil_=rateUntil_=0;rate_=0;lastScan_=FaultResult();
+    codeTicket_=0;speedUntil_=parkedUntil_=rateUntil_=0;rate_=0;lastScan_=FaultResult();
     pthread_mutex_unlock(&lock_);
 }
 void Monitor::stop(){
@@ -85,7 +85,8 @@ void Monitor::loop(){
     uint64_t lastPair=0;
     // Some SME versions accept two identifiers in a single read. Only
     // try this on Live. A rejected pair falls back for this worker lifetime.
-    bool tryCombined=true;
+    bool tryCombined=true,trySpeed=true;
+    unsigned powerLatency=0;
     while(!stopped()){
         pthread_mutex_lock(&lock_);
         bool enabled=enabled_;
@@ -93,6 +94,7 @@ void Monitor::loop(){
         const bool view=monotonic_ms()<rateUntil_;
         unsigned rate=view?rate_:0;
         const unsigned panels=background_|(view?panels_:0);
+        const uint64_t speedWindow=speedUntil_;
         pthread_mutex_unlock(&lock_);
         if(!enabled){waitMs(100);continue;}
         // The same worker serialises manual reads with paired telemetry.
@@ -112,7 +114,7 @@ void Monitor::loop(){
             R::powerPeriod(rate,true):R::interval(R::Voltage,rate));
         int i=-1;
         for(int k=0;k<R::Count;++k){
-            if(k==R::Current||due[k]>now||!R::wanted(k,panels))continue;
+            if(k==R::Current||k==R::RoadVelocity||due[k]>now||!R::wanted(k,panels))continue;
             // A group of slow tyre responses must not starve power.
             if(k==R::Voltage){i=k;break;}
             if(i<0||due[k]<due[i])i=k;
@@ -122,6 +124,10 @@ void Monitor::loop(){
         // a slot even when this car replies slowly.
         if(rate==2&&i>=0&&i!=R::Voltage&&now+R::LiveSpacing>due[R::Voltage]&&
            due[i]&&now<due[i]+1700)i=-1;
+        if(i<0&&rate==2&&trySpeed&&!misses[R::Voltage]&&
+           R::wanted(R::RoadVelocity,panels)&&due[R::RoadVelocity]<=now&&
+           R::spareSpeedSlot(now,due[R::Voltage],lastPair,powerLatency,speedWindow))
+            i=R::RoadVelocity;
         if(i<0){
             uint64_t delay=due[R::Voltage]>now?due[R::Voltage]-now:1;
             waitMs(int(std::min<uint64_t>(rate?16:90,delay)));continue;
@@ -131,12 +137,14 @@ void Monitor::loop(){
         for(int j=i;j<=i+(i==R::Voltage&&!joint?1:0);++j){
             pthread_mutex_lock(&lock_);
             bool send=enabled_&&!stop_&&generation==generation_&&
+                      (j!=R::RoadVelocity||(rate_==2&&speedUntil_>monotonic_ms()))&&
                       R::wanted(j,background_|(monotonic_ms()<rateUntil_?panels_:0));
             pthread_mutex_unlock(&lock_);
             if(!send)break;
             unsigned did=R::did(j);
             const uint8_t request[]={0x22,uint8_t(did>>8),uint8_t(did),0xdd,0x69};
             uint8_t reply[96]={};size_t n=0;
+            const uint64_t sent=monotonic_ms();
             Bus::Status rc=bus_.request(R::ecu(j),request,joint?sizeof request:3,reply,sizeof reply,&n,800);
             if(stopped()||rc==Bus::kCancelled)return;
             now=monotonic_ms();
@@ -163,6 +171,8 @@ void Monitor::loop(){
             // any busy response. Yield to competing testers and progressively
             // slow repeated failures. Unsupported signals still get a minute.
             const bool transient=busy||rc==Bus::kTimeout||waiting;
+            if(j==R::RoadVelocity&&!ok&&!transient&&rc!=Bus::kNoChannel)
+                trySpeed=false; // An unsupported optional read need not be probed every minute.
             if(rc==Bus::kNoChannel){
                 // The channel is provided by Manager. No alternate transport.
                 quietUntil=now+30000;due[i]=quietUntil;break;
@@ -189,9 +199,15 @@ void Monitor::loop(){
             }
             consecutive=0;
             if(joint||j!=R::Voltage)misses[i]=0;
-            if(joint||j==R::Current)lastPair=now;
+            if(joint||j==R::Current){
+                lastPair=now;
+                powerLatency=unsigned(std::min<uint64_t>(800,now-sent));
+            }
             // All waits start after the reply, even on a slow gateway.
             due[i]=now+R::interval(i,rate);
+            // A quick SME reply cannot guarantee a quick KOMBI reply.
+            // Let power recover if the optional check takes too long.
+            if(j==R::RoadVelocity&&now-sent>58)due[i]=now+10000;
             if(j==R::Voltage&&!joint&&!waitMs(R::PairGap))return;
         }
         if(!waitMs(rate==2?R::LiveSpacing:R::IdleSpacing))return;

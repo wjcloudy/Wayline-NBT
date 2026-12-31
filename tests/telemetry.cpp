@@ -210,10 +210,28 @@ int main(int argc,char** argv){
         assert(r.view(6499).drive.rpm==716.5&&r.view(3001).drive.torque==-73.5);
         assert(std::isnan(r.view(2999).drive.rpm)&&std::isnan(r.view(6500).drive.torque));
         assert(!r.accept(R::Shaft,shaft,sizeof shaft-1,3100)&&!r.view(3101).drive.shaftAt);
-        for(int i=R::Access;i<R::Count;i++){
+        for(int i=R::Access;i<=R::Health;i++){
             assert(!R::wanted(i,0)&&R::wanted(i,1u<<(i-R::Access)));
             assert(!r.accept(i,shaft,3,3100));
         }
+        assert(R::ecu(R::RoadVelocity)==0x60&&R::did(R::RoadVelocity)==0xd107);
+        assert(!R::wanted(R::RoadVelocity,0)&&R::wanted(R::RoadVelocity,R::SpeedDial));
+        assert(R::spareSpeedSlot(1110,1250,1000,40,2150));
+        assert(!R::spareSpeedSlot(1110,1250,1000,85,2150));
+        assert(!R::spareSpeedSlot(1110,1250,1000,1,1100));
+        assert(!R::spareSpeedSlot(1110,1850,1000,1,1900));
+        assert(!R::spareSpeedSlot(1230,1250,1000,10,2150));
+        const uint8_t vss[]={0x62,0xd1,0x07,0x01,0xfe};
+        assert(r.accept(R::RoadVelocity,vss,sizeof vss,3300));
+        auto speed=r.view(3390).drive;
+        assert(speed.speedKph==51&&speed.speedAgrees(3390,51.4,3200));
+        assert(!speed.speedAgrees(3390,0,3300)&&!speed.speedAgrees(3390,68,3300));
+        assert(!speed.speedAgrees(3390,NAN,0)&&!speed.speedAgrees(3650,52,3550));
+        assert(!speed.speedAgrees(4020,51,3300)&&std::isnan(r.view(4020).drive.speedKph));
+        const uint8_t badSpeed[]={0x62,0xd1,0x07,0xff,0xff};
+        assert(!r.accept(R::RoadVelocity,badSpeed,sizeof badSpeed,3400));
+        assert(!r.accept(R::RoadVelocity,vss,4,3401)&&!r.view(3402).drive.speedAt);
+        puts("PASS spare-slot cluster speed, invalid, stale, contradictory and stationary fallbacks");
         assert(!R::wanted(R::Temperature,0)&&R::wanted(R::Current,0)&&!R::wanted(R::RearR,0));
         unsigned train=R::ongoing(true,false,false),share=R::ongoing(false,false,true);
         for(int j=0;j<R::Count;j++){
@@ -260,6 +278,7 @@ int main(int argc,char** argv){
                                             fabs(m.phases[2]-c)<.001&&fabs(m.converter-d)<.001);
                 if(index==R::Supply)assert(fabs(m.supply-a)<.001&&m.ac[0]==b&&m.ac[1]==c&&m.ac[2]==d);
                 if(index==R::Health)assert(m.soh==a);
+                if(index==R::RoadVelocity)assert(m.speedKph==a&&m.speedAt==1050);
                 if(index==R::Level)assert(fabs(s.pack.soc-a)<.001);
                 if(index==R::Voltage)assert(fabs(r.volts-a)<.001);
                 if(index==R::Current)assert(fabs(s.pack.amps-a)<.001);
@@ -317,6 +336,33 @@ int main(int argc,char** argv){
             return false;
         }
     } feed;
+    {
+        DialRate display;
+        for(unsigned i=0;i<17;i++){
+            uint64_t at=5000+250*i;
+            display.observe(at,at,(i%4)!=0);
+            display.observe(at+16,at,false);
+            display.observe(at+23,at-40,false);
+        }
+        assert(display.count==17&&display.hz(9000)==4&&display.assisted(9000));
+        assert(!display.assisted(10900)&&std::isnan(display.hz(11100)));
+        display.observe(12000,0,false);assert(!display.count);
+        for(int i=1;i<=80;i++)display.observe(12000+i*100,12000+i*100,false);
+        assert(display.count==40&&display.hz(20000)==10);
+        display.observe(1010,1000,false);assert(display.count==1);
+        puts("PASS measured dial frequency ignores redraws, repeated and older fallback samples");
+        Car paced; paced.inputs.enabled=true;
+        for(int n=1;n<=5;++n){
+            feed.seconds=n;paced.poll(feed,2000+100*n,false,false,0);
+        }
+        assert(!paced.speedWindow(2520)); // CDS is already delivering rapidly
+        assert(paced.speedWindow(2920)==4000&&!paced.speedWindow(4000));
+        feed.seconds=6;paced.poll(feed,3500,false,false,0);
+        assert(paced.speedWindow(3500)==5000);
+        paced.fields[Car::Speed].value=0;
+        assert(!paced.speedWindow(3500));
+        feed.seconds=1;
+    }
     struct Counts {
         int speed=0,outside=0,cabin=0,location=0,other=0;
         bool read(const char* key,char*,size_t,uint64_t*){

@@ -7,9 +7,7 @@ nbt_6.5_armv7
 --bridge-uses
 show,controller,runner
 --bridge-optional
-status,files,car-data,diag,companion,service,number-keys,most,live-settings
---bridge-most
-rx:05.*.221,rx:40.*.C0F,rx:40.*.C2B,rx:40.*.C2D,rx:43.*.420,rx:43.*.C13,rx:43.*.C2B,rx:E5.*.C41,rx:E5.*.C4C
+status,files,car-data,diag,companion,service,number-keys,live-settings
 --bridge-files
 wlmap,wltraf,wlr,wlf,wlv,wlc,wlp,wlx,wlg|1536|2304
 --bridge-cds
@@ -41,7 +39,7 @@ With Manager access, local readings start with fresh speed data. Turning them of
 --text
 Parked testing only. Manual read-only fault scans. Keep other diagnostic tools disconnected.
 --text
-UK maps, experimental offline or phone routing and read-only radio text. No vehicle commands.
+UK maps, experimental routing, optional voice guidance and phone media. No vehicle commands.
 --text
 Optional EV sharing with all paired Manager phones until stopped or the Wayline service exits.
 --text

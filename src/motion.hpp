@@ -77,7 +77,7 @@ struct Motion {
             const auto& motor=t.sample.drive;
             shaft.observe(motor.rpm,now,changed,560);
             roadSpeed.observe(t.displayedKph(),now,changed,t.broadcastSpeed()?
-                unsigned(limit(double(t.radio.road.interval)*.86,62.,175.)):172);
+                unsigned(limit(double(t.radio.road.interval)*.86,62.,175.)):t.clusterSpeed()?251:172);
             if(t.driveView()==Cockpit::Matrix){
                 const double readings[]={t.sample.pack.temp,motor.hotMotor(),motor.hotInverter(),motor.converter};
                 for(int k=0;k<4;++k)heat[k].observe(readings[k],now,changed,408);
@@ -92,7 +92,8 @@ struct Motion {
         unsigned glide=196;
         if(!t.demo&&recent.count>1){
             uint64_t period=recent[recent.count-1].time-recent[recent.count-2].time;
-            glide=unsigned(std::min<uint64_t>(384,std::max<uint64_t>(125,period+18)));
+            const unsigned limitMs=t.graphRate()==2&&period<750?560:384;
+            glide=unsigned(std::min<uint64_t>(limitMs,std::max<uint64_t>(125,period+18)));
         }
         needle.observe(kw,now,changed,glide);
         const Sessions& s=t.sessions;

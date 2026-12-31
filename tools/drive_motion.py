@@ -27,13 +27,13 @@ def signals(t):
 
 
 class Simulator:
-    def __init__(self, root, bus, most):
-        self.root, self.bus, self.most = root, bus, most
+    def __init__(self, root, bus):
+        self.root, self.bus = root, bus
         self.end = threading.Event()
         self.start = time.monotonic()
         self.samples, self.errors = [], []
-        self.speeds = 0
-        self.broadcast = True
+        self.cluster = []
+        self.rapid_cds = False
 
     def data(self):
         try:
@@ -42,15 +42,11 @@ class Simulator:
                 t = time.monotonic() - self.start
                 kph, accel, lateral, output = signals(t)
                 seq += 1
-                if self.broadcast:
-                    status = struct.pack("<4BHHBBHIIHH", 1, 3, 0, 12, 0, 0, 5, 1, 0x221, 0, 0, 2, 0)
-                    self.most.send(status + struct.pack(">H", round(kph * 64)))
-                    self.speeds += 1
                 if seq % 3 == 1:
                     reports = {"driving.acceleration": '{"lateral":%.2f,"longitudinal":%.2f}' % (lateral, accel),
                                "driving.acceleratorPedal": '{"position":%d,"ecoPosition":0}' % max(0, round(output / 1.22)),
                                "driving.brakeContact": int(output < -40)}
-                    if seq % 6 == 1:
+                    if self.rapid_cds or seq % 18 == 1:
                         reports["driving.speedActual"] = round(kph)
                     if seq % 60 == 1:
                         reports["sensors.temperatureExterior"] = "9.5"
@@ -89,6 +85,7 @@ class Simulator:
                     0xdea6: struct.pack(">hh", round(3650 + t * 4), round(3700 + t * 4.2)),
                     0xde8c: struct.pack(">hhhhh20x", 2800, 2840, 2880, 2700, 2460),
                     0x6335: bytes([0, 0, 0, 94]),
+                    0xd107: struct.pack(">H", round(kph * 10)),
                     0xd10d: struct.pack(">II", 48123, 48123),
                     0xd111: struct.pack(">6H", 1570, 2170, 0, 65535, 16700, 96),
                     0xdcdd: bytes([0, 0, 0, 0, 0, 0, 2, 1, 0, 0, 0, 0])}
@@ -99,6 +96,9 @@ class Simulator:
                 for j in range(7, len(q), 2):
                     did = int.from_bytes(q[j:j+2], "big")
                     answer.extend(q[j:j+2] + fields[did])
+                    if did == 0xd107:
+                        assert ecu == 0x60
+                        self.cluster.append(t)
                     if did == 0xdd69:
                         self.samples.append(t)
                 self.bus.send(struct.pack("<BBHBB", 0x81, ecu, seq, 0, 1) + answer)
@@ -116,9 +116,13 @@ def record(d, sim, output):
     d.shot("drive-live-check", 15)
     d.push(8)
     d.shot("drive-feed-paired", 12, 1.2)
-    sim.broadcast = False
-    d.shot("drive-feed-cds", 12, .93)
-    sim.broadcast = True
+    assert len(sim.cluster) >= 3
+    sim.rapid_cds = True
+    time.sleep(1.3)
+    n = len(sim.cluster)
+    d.shot("drive-feed-cds", 12, 1.3)
+    assert len(sim.cluster) <= n+1, "Fast CDS should suppress extra cluster reads"
+    sim.rapid_cds = False
     d.push(8)
     d.shot("drive-live-restored", 15, 1)
     if os.environ.get('WAYLINE_CHECK_ONLY'):
@@ -157,11 +161,10 @@ def main():
         prefs = b'WLC4' + bytes([10 * 16, 6, 2, 0, 3, 3])
         (root / 'cockpit.bin').write_bytes(prefs + struct.pack('<I', zlib.crc32(prefs)))
         bus, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
-        pub, sub = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
         os.dup2(child.fileno(), 10)
-        with bus, child, pub, sub, socket.socket(fileno=10) as channel:
-            sim = Simulator(root, bus, pub)
-            with run(root, demo=False, diag=channel, most=sub) as d:
+        with bus, child, socket.socket(fileno=10) as channel:
+            sim = Simulator(root, bus)
+            with run(root, demo=False, diag=channel) as d:
                 threads = [threading.Thread(target=f, daemon=True) for f in [sim.reply, sim.data]]
                 for task in threads:
                     task.start()
@@ -172,11 +175,11 @@ def main():
                     for task in threads:
                         task.join(2)
                 assert not sim.errors, sim.errors
-                assert len(sim.samples) > 20 and sim.speeds > 80, (len(sim.samples), sim.speeds)
+                assert len(sim.samples) > 20 and len(sim.cluster) > 4, (len(sim.samples), len(sim.cluster))
                 hz = (len(sim.samples)-2)/(sim.samples[-1]-sim.samples[1])
                 assert 2.7 <= hz < 4.15, hz
-                print("PASS mock input: %d speed packets and %d power samples, %.2f Hz with settings transitions"
-                      % (sim.speeds, len(sim.samples), hz))
+                print("PASS mock input: %d KOMBI replies and %d power samples, %.2f Hz with settings transitions"
+                      % (len(sim.cluster), len(sim.samples), hz))
 
 
 if __name__ == "__main__":

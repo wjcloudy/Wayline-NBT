@@ -209,12 +209,47 @@ struct DriveInputs {
         return knownCount()==DoorCount?"All closed":knownCount()?"Partial data":"No reading";
     }
 };
+// Short display-only counter. Count each selected timestamp once, even
+// when a fallback temporarily selects an older value. Repainting an
+// unchanged sample or reading it from the service twice is not a new event.
+struct DialRate {
+    uint64_t seen[40]={},recentCluster=0;
+    int count=0;
+    void clear(){count=0;recentCluster=0;}
+    void observe(uint64_t now,uint64_t at,bool cluster){
+        if(!at||at>now||now-at>=4000){clear();return;}
+        if(count&&(now<seen[count-1]||now-seen[count-1]>=4000))clear();
+        if(count&&at<=seen[count-1])return;
+        if(cluster)recentCluster=at;
+        if(count==40){memmove(seen,seen+1,39*sizeof *seen);--count;}
+        seen[count++]=at;
+    }
+    bool assisted(uint64_t now)const{
+        return recentCluster&&now>=recentCluster&&now-recentCluster<1850;
+    }
+    double hz(uint64_t now)const{
+        if(count<2||now<seen[count-1]||now-seen[count-1]>=2100)return NAN;
+        int first=0;
+        while(first<count-1&&now-seen[first]>5000)++first;
+        const auto span=seen[count-1]-seen[first];
+        return span>=480?(count-first-1)*1000./span:NAN;
+    }
+};
 struct Car {
     DriveInputs inputs;
     enum Field {Range,Reported,Outside,Cabin,Odometer,Speed,HeatDriver,SetDriver,FieldCount};
     Reading fields[FieldCount];
     Fix gps,destination;
     uint64_t polled=0,heartbeat=0,stationaryFix=0;
+    unsigned rapidSpeed=0;
+    // This is a freshness limit for an optional display-only request.
+    // A rapid stream of independent CDS updates already supplies speed.
+    uint64_t speedWindow(uint64_t now)const{
+        const auto& r=fields[Speed];
+        if(!(speed(now)>0)||!r.at||r.at>now||now-r.at>=1500)return 0;
+        if(rapidSpeed>=2&&now-r.at<330)return 0;
+        return r.at+1500;
+    }
     uint64_t revisit[FieldCount]={},positionDue=0,destinationDue=0;
     // GPSPosition is change-driven. Keep an unchanged park position while
     // fresh, independent speed samples have continuously reported zero.
@@ -299,7 +334,11 @@ struct Car {
                 if(i==HeatDriver&&fields[i].value!=floor(fields[i].value))fields[i].value=NAN;
             }
         }
-        if(polled&&previous!=fields[Speed].seq&&std::isfinite(speed(now)))heartbeat=now;
+        if(polled&&previous!=fields[Speed].seq&&std::isfinite(speed(now))){
+            rapidSpeed=heartbeat&&now>heartbeat&&now-heartbeat<=220?
+                std::min(rapidSpeed+1,3u):0;
+            heartbeat=now;
+        }else if(!std::isfinite(speed(now)))rapidSpeed=0;
         polled=now;
         if(minimal)return;
         if(inputs.enabled)inputs.forces.observe(fields[Speed]);
